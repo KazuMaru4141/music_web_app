@@ -159,11 +159,11 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     const percent = durationMs > 0 ? Math.min(100, (displayMs / durationMs) * 100) : 0;
 
     return (
-        <div className="bg-white/5 px-4 py-3 rounded-xl border border-white/10">
-            <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+        <div className="bg-white/5 px-4 py-3 rounded-xl border-2 border-[#f5efe6]/45">
+            <div className="h-2.5 bg-white/15 rounded-full overflow-hidden border border-white/15">
                 <div
-                    className="h-full rounded-full transition-[width] duration-300"
-                    style={{ width: `${percent}%`, background: 'linear-gradient(90deg, var(--acc-b), var(--acc-a))' }}
+                    className="h-full rounded-full transition-[width] duration-300 acc-bar"
+                    style={{ width: `${percent}%` }}
                 />
             </div>
             <div className="flex justify-between mt-1.5">
@@ -589,18 +589,23 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-4 p-4 min-[560px]:p-6 bg-[#0b0b10] rounded-2xl min-[560px]:rounded-3xl border border-white/10 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}
+        <div className={`flex flex-col min-[560px]:grid gap-4 p-4 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}
             style={{
-                backgroundImage: `radial-gradient(120% 480px at 12% -5%, ${palette.a}47, transparent 60%), radial-gradient(120% 480px at 92% -5%, ${palette.b}40, transparent 60%)`,
+                backgroundColor: '#171310',
+                backgroundImage: `radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
+                backgroundSize: '18px 18px, auto, auto',
+                fontFamily: "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif",
                 ['--acc-a' as any]: palette.a,
                 ['--acc-b' as any]: palette.b,
             }}>
             {/* Toast Notification */}
             {toast && <Toast message={toast} onClose={() => setToast(null)} />}
             <style>{`
+                @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
+                .acc-bar { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0 6px, transparent 6px 12px), linear-gradient(90deg, var(--acc-b), var(--acc-a)); }
                 .acc-text { color: var(--acc-a); }
                 .acc-soft { background: color-mix(in srgb, var(--acc-a) 16%, transparent); color: var(--acc-a); }
-                .acc-active { background: color-mix(in srgb, var(--acc-a) 20%, transparent); color: var(--acc-a); border: 1px solid color-mix(in srgb, var(--acc-a) 50%, transparent); }
+                .acc-active { background: color-mix(in srgb, var(--acc-a) 55%, white); color: #26221e; border: 2px solid #f5efe6; }
                 .acc-overlay { background: color-mix(in srgb, var(--acc-a) 30%, transparent); }
                 .acc-border { border-color: var(--acc-a); }
                 .acc-hover:hover { color: var(--acc-a); }
@@ -610,13 +615,15 @@ export default function NowPlaying() {
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
             <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="relative w-20 h-20 min-[560px]:w-28 min-[560px]:h-28 min-[901px]:w-32 min-[901px]:h-32 rounded-lg overflow-hidden shadow-lg border border-white/10 shrink-0 style={{ boxShadow: `0 12px 36px ${palette.a}55` }}">
-                    <Image
-                        src={track.image}
-                        alt={track.album}
-                        fill
-                        className="object-cover"
-                    />
+                <div className="w-20 h-20 min-[560px]:w-28 min-[560px]:h-28 min-[901px]:w-32 min-[901px]:h-32 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
+                    <div className="relative w-full h-full rounded-lg overflow-hidden">
+                        <Image
+                            src={track.image}
+                            alt={track.album}
+                            fill
+                            className="object-cover"
+                        />
+                    </div>
                 </div>
 
                 {/* Track Info */}
@@ -661,10 +668,10 @@ export default function NowPlaying() {
 
                     {/* Badges - Unified gray/white palette */}
                     <div className="flex flex-wrap gap-1 mt-1">
-                        <span className="px-2 py-0.5 bg-gray-700/50 text-gray-300 text-[10px] rounded-full border border-gray-600 capitalize">
+                        <span className="px-2 py-0.5 bg-[#f5efe6] text-[#26221e] text-[10px] font-bold rounded-full -rotate-1 shadow-[2px_2px_0_rgba(0,0,0,0.55)] capitalize">
                             {track.album_type || 'Album'}
                         </span>
-                        <span className="px-2 py-0.5 bg-gray-700/50 text-gray-300 text-[10px] rounded-full border border-gray-600 capitalize">
+                        <span className="px-2 py-0.5 bg-[#f5efe6] text-[#26221e] text-[10px] font-bold rounded-full -rotate-1 shadow-[2px_2px_0_rgba(0,0,0,0.55)] capitalize">
                             {(track.genre || 'Pop').split(' ').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                         </span>
                         {track.album_score !== undefined && (
@@ -709,7 +716,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className={`flex flex-col items-center py-6 bg-white/5 rounded-2xl border border-white/10 ${colDeck} min-[560px]:row-start-1`}>
+            <div className={`flex flex-col items-center py-6 bg-white/5 rounded-2xl border-2 border-[#f5efe6]/45 ${colDeck} min-[560px]:row-start-1`}>
                 <p className="text-gray-300 text-xs mb-3 uppercase tracking-[0.2em] font-medium">Rate This Track</p>
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -718,7 +725,7 @@ export default function NowPlaying() {
                             onClick={() => handleRate(star)}
                             className={`text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
                                 ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
-                                : 'text-gray-500 hover:text-gray-300 drop-shadow-[0_0_1px_rgba(255,255,255,0.3)]'
+                                : 'text-[#57534e] hover:text-[#a89a86]'
                                 }`}
                         >
                             ★
@@ -759,7 +766,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
-            <div className={`flex items-center justify-center bg-white/5 p-3 rounded-xl border border-white/10 ${colDeck} min-[560px]:row-start-3`}>
+            <div className={`flex items-center justify-center bg-white/5 p-3 rounded-xl border-2 border-[#f5efe6]/45 ${colDeck} min-[560px]:row-start-3`}>
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} className="text-gray-400 hover:text-white transition">
@@ -767,7 +774,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => handleControl(track.is_playing ? 'pause' : 'play')}
-                        className="w-12 h-12 flex items-center justify-center bg-white hover:bg-gray-200 text-black rounded-full transition shadow-lg"
+                        className="w-12 h-12 flex items-center justify-center bg-[#f5efe6] hover:bg-white text-[#26221e] rounded-full transition shadow-[3px_3px_0_rgba(0,0,0,0.5)]"
                     >
                         {track.is_playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     </button>
@@ -778,7 +785,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
-            <div className={`pt-4 border-t border-white/10 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
+            <div className={`pt-4 border-t border-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
                 {/* Tab Headers */}
                 <div className="flex space-x-1 mb-3">
                     <button
@@ -890,7 +897,7 @@ export default function NowPlaying() {
                     <div className="flex space-x-3 overflow-x-auto pb-2 custom-scrollbar">
                         {track.artist_albums.map((a: any) => (
                             <div key={a.id} className="flex-shrink-0 w-20 group">
-                                <div className="relative w-20 h-20 rounded-lg overflow-hidden mb-1 border border-white/10">
+                                <div className="relative w-20 h-20 rounded-lg overflow-hidden mb-1 border-2 border-[#f5efe6]/45">
                                     {a.image && (
                                         <img
                                             src={a.image}
@@ -935,7 +942,7 @@ export default function NowPlaying() {
                                 </div>
                             ) : relatedArtists.length > 0 ? (
                                 relatedArtists.map((artist: any, index: number) => (
-                                    <div key={index} className="group flex items-start space-x-3 p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-gray-800 transition relative">
+                                    <div key={index} className="group flex items-start space-x-3 p-2 rounded-lg bg-white/5 border-2 border-[#f5efe6]/45 hover:bg-gray-800 transition relative">
                                         {/* Artist Image (Circle) */}
                                         <div className="relative w-10 h-10 flex-shrink-0 rounded-full overflow-hidden bg-gray-700 border border-gray-600">
                                             {artist.image ? (
