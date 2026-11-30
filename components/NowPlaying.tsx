@@ -741,45 +741,8 @@ export default function NowPlaying() {
                 </div>
             </div>
 
-            {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
-            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg min-[560px]:col-span-2 min-[560px]:row-start-2 min-w-0`}>
-                {/* Left: Scrobble counts (basic info) */}
-                <div className="flex items-center space-x-3">
-                    <div className="flex items-center space-x-1.5 text-gray-400">
-                        <User size={12} className="text-gray-500" />
-                        <span className="font-bold text-white text-sm">{track.stats?.artist || 0}</span>
-                    </div>
-                    <div className="flex items-center space-x-1.5 text-gray-400">
-                        <Disc3 size={12} className="text-gray-500" />
-                        <span className="font-bold text-white text-sm">{track.stats?.album || 0}</span>
-                    </div>
-                    <div className="flex items-center space-x-1.5 text-gray-400">
-                        <Music size={12} className="text-gray-500" />
-                        <span className="font-bold text-white text-sm">{track.stats?.track || 0}</span>
-                    </div>
-                </div>
-                {/* Separator */}
-                <div className="w-px h-6 bg-gray-700"></div>
-                {/* Right: Total & Today (history) */}
-                <div className="flex items-center space-x-4">
-                    <div className="flex items-center space-x-1.5">
-                        <Hash size={12} className="text-gray-500" />
-                        <span className="font-bold text-white text-sm">{track.stats?.total || 0}</span>
-                    </div>
-                    <button
-                        onClick={() => setPeriod(period === 'today' ? 'month' : 'today')}
-                        className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full touch-manipulation active:scale-95 transition whitespace-nowrap shrink-0"
-                        title="表示期間を切り替え（今日 / 今月）"
-                    >
-                        <CalendarDays size={12} className="acc-text shrink-0" />
-                        <span className="text-[10px] font-bold acc-text whitespace-nowrap">{period === 'today' ? '今日' : '今月'}</span>
-                        <span className="font-bold acc-text text-sm whitespace-nowrap">{period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}</span>
-                    </button>
-                </div>
-            </div>
-
             {/* ===== DECK COLUMN (tablet): progress -> controls -> rating ===== */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-1 min-[560px]:justify-center ${colDeck} min-[560px]:row-start-1`}>
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-1 min-[560px]:justify-center ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
             <div className="flex flex-col items-center py-2 min-[560px]:order-3">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
@@ -863,7 +826,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
-            <div className={`pt-4 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
+            <div className={`pt-4 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {/* Tab Headers */}
                 <div className="flex flex-nowrap space-x-1 mb-3 overflow-x-auto custom-scrollbar">
                     <button
@@ -1087,6 +1050,43 @@ export default function NowPlaying() {
                         </div>
                     </div>
                 )}
+            </div>
+
+            {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
+            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0`}>
+                {/* Left: Scrobble counts (basic info) */}
+                <div className="flex items-center space-x-3">
+                    <div className="flex items-center space-x-1.5 text-gray-400">
+                        <User size={12} className="text-gray-500" />
+                        <span className="font-bold text-white text-sm">{track.stats?.artist || 0}</span>
+                    </div>
+                    <div className="flex items-center space-x-1.5 text-gray-400">
+                        <Disc3 size={12} className="text-gray-500" />
+                        <span className="font-bold text-white text-sm">{track.stats?.album || 0}</span>
+                    </div>
+                    <div className="flex items-center space-x-1.5 text-gray-400">
+                        <Music size={12} className="text-gray-500" />
+                        <span className="font-bold text-white text-sm">{track.stats?.track || 0}</span>
+                    </div>
+                </div>
+                {/* Separator */}
+                <div className="w-px h-6 bg-gray-700"></div>
+                {/* Right: Total & Today (history) */}
+                <div className="flex items-center space-x-4">
+                    <div className="flex items-center space-x-1.5">
+                        <Hash size={12} className="text-gray-500" />
+                        <span className="font-bold text-white text-sm">{track.stats?.total || 0}</span>
+                    </div>
+                    <button
+                        onClick={() => setPeriod(period === 'today' ? 'month' : 'today')}
+                        className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full touch-manipulation active:scale-95 transition whitespace-nowrap shrink-0"
+                        title="表示期間を切り替え（今日 / 今月）"
+                    >
+                        <CalendarDays size={12} className="acc-text shrink-0" />
+                        <span className="text-[10px] font-bold acc-text whitespace-nowrap">{period === 'today' ? '今日' : '今月'}</span>
+                        <span className="font-bold acc-text text-sm whitespace-nowrap">{period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}</span>
+                    </button>
+                </div>
             </div>
         </div>
     );
