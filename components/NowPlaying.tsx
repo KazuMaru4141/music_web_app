@@ -835,9 +835,9 @@ export default function NowPlaying() {
 
                 {/* Tab Content */}
                 {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-40 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-44 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} className={`flex items-center justify-between p-2 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
+                            <div key={t.id} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
@@ -847,7 +847,7 @@ export default function NowPlaying() {
                                 <div className="flex items-center space-x-1 shrink-0">
                                     <button
                                         onClick={() => handleAddToQueue(t.uri)}
-                                        className={`px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
+                                        className={`px-3.5 py-1 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
                                             ? 'acc-text'
                                             : 'text-gray-300 acc-hover'
                                             }`}
@@ -871,9 +871,9 @@ export default function NowPlaying() {
                 )}
 
                 {activeTab === 'top' && track.top_tracks && track.top_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-40 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-44 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
                         {track.top_tracks.map((t: any, index: number) => (
-                            <div key={t.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-800/50 transition">
+                            <div key={t.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-800/50 transition">
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <div className="flex flex-col truncate">
@@ -883,7 +883,7 @@ export default function NowPlaying() {
                                 </div>
                                 <button
                                     onClick={() => handleAddToQueue(t.uri)}
-                                    className={`px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
+                                    className={`px-3.5 py-1 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
                                         ? 'acc-text'
                                         : 'text-gray-300 acc-hover'
                                         }`}
