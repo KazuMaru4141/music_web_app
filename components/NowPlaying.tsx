@@ -298,8 +298,10 @@ export default function NowPlaying() {
                 // Track changed - fetch full data
                 await fetchFullTrackData();
             } else {
-                // Same track - just update playback state
-                setTrack((prev: any) => prev ? {
+                // Same track - just update playback state (only if the
+                // display still shows that track; a provisional next-track
+                // display must not receive the old track's progress)
+                setTrack((prev: any) => prev && prev.id === data.id ? {
                     ...prev,
                     is_playing: data.is_playing,
                     progress_ms: data.progress_ms
@@ -317,12 +319,39 @@ export default function NowPlaying() {
     // Poll until the track id actually changes (Spotify propagation lag).
     // Used after next/previous and at the predicted natural end of a track.
     const waitForTrackChange = async (prevId: string | null) => {
-        for (let i = 0; i < 5; i++) {
+        // Spotify's currently-playing view can lag ~10s behind the actual
+        // (instant) audio switch, so keep checking for about 12 seconds
+        // before falling back to the regular 15s poll.
+        for (let i = 0; i < 9; i++) {
             const id = await pollTrack();
             if (id && id !== prevId) return true;
-            if (i < 4) await new Promise(r => setTimeout(r, 700));
+            if (i < 8) await new Promise(r => setTimeout(r, 1200));
         }
         return false;
+    };
+
+    // Optimistic display: when the next/previous track is predictable from
+    // the album list, switch the display immediately and let the full fetch
+    // correct/confirm it once Spotify's API catches up.
+    const advanceProvisional = (direction: 'next' | 'previous') => {
+        const cur = trackRef.current;
+        const list = cur?.album_tracks;
+        if (!cur || !Array.isArray(list)) return false;
+        const idx = list.findIndex((t: any) => t.id === cur.id);
+        if (idx < 0) return false;
+        const target = direction === 'next' ? list[idx + 1] : list[idx - 1];
+        if (!target) return false;
+        setTrack((prev: any) => prev ? {
+            ...prev,
+            id: target.id,
+            name: target.name,
+            rating: target.rating || 0,
+            progress_ms: 0,
+            duration_ms: target.duration_ms ?? prev.duration_ms,
+            is_playing: true
+        } : prev);
+        setRating(target.rating || 0);
+        return true;
     };
 
     // Fetch related artists (only when artist changes or tab selected)
@@ -451,6 +480,8 @@ export default function NowPlaying() {
             }
 
             if (action === 'next' || action === 'previous') {
+                // Switch the display right away if the target is predictable
+                advanceProvisional(action);
                 // Give Spotify a moment to start switching, then poll until
                 // the track id actually changes (control stays locked meanwhile)
                 await new Promise(r => setTimeout(r, 300));
@@ -554,6 +585,7 @@ export default function NowPlaying() {
         if (remaining <= 0) return;
         const prevId = track.id;
         const timer = setTimeout(() => {
+            advanceProvisional('next');
             waitForTrackChange(prevId);
         }, remaining + 800);
         return () => clearTimeout(timer);
