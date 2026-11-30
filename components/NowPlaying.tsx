@@ -191,6 +191,7 @@ export default function NowPlaying() {
     const [relatedLoading, setRelatedLoading] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const lastArtistRef = useRef<string | null>(null);
+    const currentRowRef = useRef<HTMLDivElement | null>(null);
 
     // Hand mode for tablet layout (deck column side), persisted
     const [hand, setHand] = useState<'right' | 'left'>('right');
@@ -549,6 +550,12 @@ export default function NowPlaying() {
         };
     }, []);
 
+    // Keep the currently playing row visible in the album list
+    useEffect(() => {
+        if (activeTab !== 'album') return;
+        currentRowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, [track?.id, activeTab]);
+
     // Predict the natural end of the track and refresh right then,
     // instead of waiting for the next 15s poll.
     useEffect(() => {
@@ -838,7 +845,7 @@ export default function NowPlaying() {
             <div className="flex items-center justify-center p-1 min-[560px]:order-2">
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
-                    <button onClick={() => handleControl('previous')} disabled={controlLoading} className="text-gray-400 hover:text-white transition disabled:opacity-40">
+                    <button onClick={() => handleControl('previous')} disabled={controlLoading} className="p-2.5 text-gray-400 hover:text-white transition disabled:opacity-40 touch-manipulation" aria-label="previous">
                         <SkipBack size={20} fill="currentColor" />
                     </button>
                     <button
@@ -847,7 +854,7 @@ export default function NowPlaying() {
                     >
                         {track.is_playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     </button>
-                    <button onClick={() => handleControl('next')} disabled={controlLoading} className="text-gray-400 hover:text-white transition disabled:opacity-40">
+                    <button onClick={() => handleControl('next')} disabled={controlLoading} className="p-2.5 text-gray-400 hover:text-white transition disabled:opacity-40 touch-manipulation" aria-label="next">
                         <SkipForward size={20} fill="currentColor" />
                     </button>
                 </div>
@@ -856,7 +863,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
-            <div className={`pt-4 border-t border-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
+            <div className={`pt-4 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
                 {/* Tab Headers */}
                 <div className="flex flex-nowrap space-x-1 mb-3 overflow-x-auto custom-scrollbar">
                     <button
@@ -904,7 +911,7 @@ export default function NowPlaying() {
                 {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="space-y-1 max-h-44 min-[560px]:max-h-96 overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
+                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
