@@ -713,12 +713,12 @@ export default function NowPlaying() {
                     </div>
                     <button
                         onClick={() => setPeriod(period === 'today' ? 'month' : 'today')}
-                        className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full touch-manipulation active:scale-95 transition"
+                        className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full touch-manipulation active:scale-95 transition whitespace-nowrap shrink-0"
                         title="表示期間を切り替え（今日 / 今月）"
                     >
-                        <CalendarDays size={12} className="acc-text" />
-                        <span className="text-[10px] font-bold acc-text">{period === 'today' ? '今日' : '今月'}</span>
-                        <span className="font-bold acc-text text-sm">{period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}</span>
+                        <CalendarDays size={12} className="acc-text shrink-0" />
+                        <span className="text-[10px] font-bold acc-text whitespace-nowrap">{period === 'today' ? '今日' : '今月'}</span>
+                        <span className="font-bold acc-text text-sm whitespace-nowrap">{period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}</span>
                     </button>
                 </div>
             </div>
