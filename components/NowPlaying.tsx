@@ -269,15 +269,15 @@ export default function NowPlaying() {
     };
 
     // Minimal poll (lightweight - called every 15 seconds, and on return to foreground)
-    const pollTrack = async () => {
-        if (pollInFlightRef.current) return;
+    const pollTrack = async (): Promise<string | null | undefined> => {
+        if (pollInFlightRef.current) return undefined;
         pollInFlightRef.current = true;
         lastPollAtRef.current = Date.now();
         try {
             const res = await fetch('/api/player/now-playing?minimal=true');
             if (res.status === 401) {
                 setError('Please login');
-                return;
+                return undefined;
             }
             const data = await res.json();
 
@@ -285,7 +285,7 @@ export default function NowPlaying() {
                 // Nothing playing at all (paused tracks have an id - keep them)
                 setTrack(null);
                 lastTrackIdRef.current = null;
-                return;
+                return null;
             }
 
             // Check if track changed
@@ -300,11 +300,24 @@ export default function NowPlaying() {
                     progress_ms: data.progress_ms
                 } : prev);
             }
+            return data.id;
         } catch (e) {
             console.error(e);
+            return undefined;
         } finally {
             pollInFlightRef.current = false;
         }
+    };
+
+    // Poll until the track id actually changes (Spotify propagation lag).
+    // Used after next/previous and at the predicted natural end of a track.
+    const waitForTrackChange = async (prevId: string | null) => {
+        for (let i = 0; i < 5; i++) {
+            const id = await pollTrack();
+            if (id && id !== prevId) return true;
+            if (i < 4) await new Promise(r => setTimeout(r, 700));
+        }
+        return false;
     };
 
     // Fetch related artists (only when artist changes or tab selected)
@@ -412,6 +425,7 @@ export default function NowPlaying() {
     const handleControl = async (action: 'play' | 'pause' | 'next' | 'previous') => {
         if (controlLoading) return;
         setControlLoading(true);
+        const prevId = lastTrackIdRef.current;
 
         if (action === 'play' || action === 'pause') {
             setTrack((prev: any) => prev ? { ...prev, is_playing: action === 'play' } : prev);
@@ -432,7 +446,10 @@ export default function NowPlaying() {
             }
 
             if (action === 'next' || action === 'previous') {
-                setTimeout(fetchFullTrackData, 300);
+                // Give Spotify a moment to start switching, then poll until
+                // the track id actually changes (control stays locked meanwhile)
+                await new Promise(r => setTimeout(r, 300));
+                await waitForTrackChange(prevId);
             } else {
                 setTimeout(fetchFullTrackData, 1000);
             }
@@ -520,6 +537,22 @@ export default function NowPlaying() {
             window.removeEventListener('focus', onVisible);
         };
     }, []);
+
+    // Predict the natural end of the track and refresh right then,
+    // instead of waiting for the next 15s poll.
+    useEffect(() => {
+        if (!track?.id || !track.is_playing) return;
+        const duration = track.duration_ms || 0;
+        const progress = track.progress_ms || 0;
+        if (duration <= 0) return;
+        const remaining = duration - progress;
+        if (remaining <= 0) return;
+        const prevId = track.id;
+        const timer = setTimeout(() => {
+            waitForTrackChange(prevId);
+        }, remaining + 800);
+        return () => clearTimeout(timer);
+    }, [track?.id, track?.is_playing, track?.progress_ms, track?.duration_ms]);
 
     // Keyboard shortcuts: Alt+1〜5 (Rate), Alt+S (Save), Alt+R (Related)
     useEffect(() => {
@@ -792,7 +825,7 @@ export default function NowPlaying() {
             <div className={`flex items-center justify-center p-1 ${colDeck} min-[560px]:row-start-3`}>
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
-                    <button onClick={() => handleControl('previous')} className="text-gray-400 hover:text-white transition">
+                    <button onClick={() => handleControl('previous')} disabled={controlLoading} className="text-gray-400 hover:text-white transition disabled:opacity-40">
                         <SkipBack size={20} fill="currentColor" />
                     </button>
                     <button
@@ -801,7 +834,7 @@ export default function NowPlaying() {
                     >
                         {track.is_playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     </button>
-                    <button onClick={() => handleControl('next')} className="text-gray-400 hover:text-white transition">
+                    <button onClick={() => handleControl('next')} disabled={controlLoading} className="text-gray-400 hover:text-white transition disabled:opacity-40">
                         <SkipForward size={20} fill="currentColor" />
                     </button>
                 </div>
