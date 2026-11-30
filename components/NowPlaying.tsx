@@ -5,6 +5,102 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw } from 'lucide-react';
 
+// ---------------------------------------------------------------------------
+// Album-art palette extraction (A-dark theme)
+// Extracts up to two vibrant colors from the artwork and exposes them as
+// --acc-a / --acc-b CSS variables. Falls back to the previous pink/orange.
+// ---------------------------------------------------------------------------
+const DEFAULT_PALETTE = { a: '#ec4899', b: '#f59e0b' };
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const l = (mx + mn) / 2;
+    if (mx === mn) return [0, 0, l];
+    const d = mx - mn;
+    const s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    let h = 0;
+    if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return [h * 60, s, l];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+    h = ((h % 360) + 360) % 360;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const to = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+    return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+function normalizeColor(r: number, g: number, b: number): string {
+    const [h, s, l] = rgbToHsl(r, g, b);
+    const cs = Math.min(0.85, Math.max(0.55, s));
+    const cl = Math.min(0.60, Math.max(0.48, l));
+    return hslToHex(h, cs, cl);
+}
+
+function extractPalette(imageUrl: string): Promise<{ a: string; b: string }> {
+    return new Promise((resolve) => {
+        const img = new window.Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            try {
+                const size = 24;
+                const canvas = document.createElement('canvas');
+                canvas.width = size; canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) { resolve(DEFAULT_PALETTE); return; }
+                ctx.drawImage(img, 0, 0, size, size);
+                const data = ctx.getImageData(0, 0, size, size).data;
+                const bins = new Map<number, { w: number; r: number; g: number; b: number }>();
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2], alpha = data[i + 3];
+                    if (alpha < 200) continue;
+                    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                    if (mx < 25 || mn > 235) continue;
+                    const [h, s, l] = rgbToHsl(r, g, b);
+                    if (s < 0.25) continue;
+                    const wgt = s * (1 - Math.abs(l - 0.55));
+                    const bin = Math.floor(h / 15) % 24;
+                    const cur = bins.get(bin) || { w: 0, r: 0, g: 0, b: 0 };
+                    cur.w += wgt; cur.r += r * wgt; cur.g += g * wgt; cur.b += b * wgt;
+                    bins.set(bin, cur);
+                }
+                if (bins.size === 0) { resolve(DEFAULT_PALETTE); return; }
+                const sorted = [...bins.entries()].sort((x, y) => y[1].w - x[1].w);
+                const avg = (e: { w: number; r: number; g: number; b: number }) =>
+                    normalizeColor(e.r / e.w, e.g / e.w, e.b / e.w);
+                const topBin = sorted[0][0];
+                const a = avg(sorted[0][1]);
+                let b: string | null = null;
+                for (const [bin, e] of sorted.slice(1)) {
+                    const dist = Math.min(Math.abs(bin - topBin), 24 - Math.abs(bin - topBin));
+                    if (dist >= 3) { b = avg(e); break; }
+                }
+                if (!b) {
+                    const [h, s, l] = rgbToHsl(parseInt(a.slice(1, 3), 16), parseInt(a.slice(3, 5), 16), parseInt(a.slice(5, 7), 16));
+                    b = hslToHex(h + 45, Math.min(0.85, Math.max(0.55, s)), Math.min(0.60, Math.max(0.48, l)));
+                }
+                resolve({ a, b });
+            } catch {
+                resolve(DEFAULT_PALETTE);
+            }
+        };
+        img.onerror = () => resolve(DEFAULT_PALETTE);
+        img.src = imageUrl;
+    });
+}
+
 // Toast notification component
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
     useEffect(() => {
@@ -13,7 +109,7 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
     }, [onClose]);
 
     return (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-pink-500 text-white px-4 py-2 rounded-full shadow-lg z-50 animate-fade-in-up">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 text-white px-4 py-2 rounded-full shadow-lg z-50 animate-fade-in-up" style={{ background: 'linear-gradient(90deg, var(--acc-b), var(--acc-a))', }}>
             {message}
         </div>
     );
@@ -63,11 +159,11 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     const percent = durationMs > 0 ? Math.min(100, (displayMs / durationMs) * 100) : 0;
 
     return (
-        <div className="bg-gray-800/40 px-4 py-3 rounded-xl border border-gray-700/50">
+        <div className="bg-white/5 px-4 py-3 rounded-xl border border-white/10">
             <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
                 <div
-                    className="h-full bg-pink-500 rounded-full"
-                    style={{ width: `${percent}%` }}
+                    className="h-full rounded-full transition-[width] duration-300"
+                    style={{ width: `${percent}%`, background: 'linear-gradient(90deg, var(--acc-b), var(--acc-a))' }}
                 />
             </div>
             <div className="flex justify-between mt-1.5">
@@ -102,6 +198,15 @@ export default function NowPlaying() {
     useEffect(() => {
         localStorage.setItem('np-hand', hand);
     }, [hand]);
+
+    // A-dark theme palette (extracted from the current album artwork)
+    const [palette, setPalette] = useState(DEFAULT_PALETTE);
+    useEffect(() => {
+        if (!track?.image) return;
+        let cancelled = false;
+        extractPalette(track.image).then(p => { if (!cancelled) setPalette(p); });
+        return () => { cancelled = true; };
+    }, [track?.image]);
 
     // Track ID to detect song changes
     const lastTrackIdRef = useRef<string | null>(null);
@@ -484,14 +589,28 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-4 p-4 min-[560px]:p-6 bg-gradient-to-br from-gray-900 via-gray-800 to-black rounded-2xl min-[560px]:rounded-3xl border border-gray-700 shadow-2xl max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}>
+        <div className={`flex flex-col min-[560px]:grid gap-4 p-4 min-[560px]:p-6 bg-[#0b0b10] rounded-2xl min-[560px]:rounded-3xl border border-white/10 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}
+            style={{
+                backgroundImage: `radial-gradient(120% 480px at 12% -5%, ${palette.a}47, transparent 60%), radial-gradient(120% 480px at 92% -5%, ${palette.b}40, transparent 60%)`,
+                ['--acc-a' as any]: palette.a,
+                ['--acc-b' as any]: palette.b,
+            }}>
             {/* Toast Notification */}
             {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+            <style>{`
+                .acc-text { color: var(--acc-a); }
+                .acc-soft { background: color-mix(in srgb, var(--acc-a) 16%, transparent); color: var(--acc-a); }
+                .acc-active { background: color-mix(in srgb, var(--acc-a) 20%, transparent); color: var(--acc-a); border: 1px solid color-mix(in srgb, var(--acc-a) 50%, transparent); }
+                .acc-overlay { background: color-mix(in srgb, var(--acc-a) 30%, transparent); }
+                .acc-border { border-color: var(--acc-a); }
+                .acc-hover:hover { color: var(--acc-a); }
+                .group:hover .acc-group-hover { color: var(--acc-a); }
+            `}</style>
 
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
             <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="relative w-20 h-20 min-[560px]:w-28 min-[560px]:h-28 min-[901px]:w-32 min-[901px]:h-32 rounded-lg overflow-hidden shadow-lg border border-gray-700/50 shrink-0">
+                <div className="relative w-20 h-20 min-[560px]:w-28 min-[560px]:h-28 min-[901px]:w-32 min-[901px]:h-32 rounded-lg overflow-hidden shadow-lg border border-white/10 shrink-0 style={{ boxShadow: `0 12px 36px ${palette.a}55` }}">
                     <Image
                         src={track.image}
                         alt={track.album}
@@ -507,7 +626,7 @@ export default function NowPlaying() {
                     </h2>
                     <Link
                         href={`/artists/${track.artist_id}`}
-                        className="text-sm min-[560px]:text-base text-gray-300 hover:text-pink-400 transition truncate block"
+                        className="text-sm min-[560px]:text-base text-gray-300 acc-hover transition truncate block"
                     >
                         {track.artist}
                     </Link>
@@ -518,7 +637,7 @@ export default function NowPlaying() {
                                 href={track.album_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-xs text-gray-500 hover:text-pink-400 transition truncate"
+                                className="text-xs text-gray-500 acc-hover transition truncate"
                             >
                                 {track.album}
                             </a>
@@ -531,8 +650,8 @@ export default function NowPlaying() {
                         <button
                             onClick={handleSaveAlbum}
                             className={`shrink-0 p-1.5 -m-1 transition ${track.is_album_saved
-                                ? 'text-pink-500 hover:text-pink-300 hover:scale-110'
-                                : 'text-gray-500 hover:text-pink-400 hover:scale-110'
+                                ? 'acc-text hover:scale-110'
+                                : 'text-gray-500 acc-hover hover:scale-110'
                                 }`}
                             title={track.is_album_saved ? 'Remove from Library' : 'Add to Library'}
                         >
@@ -549,7 +668,7 @@ export default function NowPlaying() {
                             {(track.genre || 'Pop').split(' ').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                         </span>
                         {track.album_score !== undefined && (
-                            <span className="px-2 py-0.5 bg-pink-900/40 text-pink-400 text-[10px] rounded-full border border-pink-800 font-bold">
+                            <span className="px-2 py-0.5 acc-soft text-[10px] rounded-full border border-white/20 font-bold">
                                 ★ {track.album_score}
                             </span>
                         )}
@@ -582,15 +701,15 @@ export default function NowPlaying() {
                         <Hash size={12} className="text-gray-500" />
                         <span className="font-bold text-white text-sm">{track.stats?.total || 0}</span>
                     </div>
-                    <div className="flex items-center space-x-1.5 bg-pink-500/20 px-2 py-1 rounded-full">
-                        <CalendarDays size={12} className="text-pink-400" />
-                        <span className="font-bold text-pink-400 text-sm">{track.stats?.today || 0}</span>
+                    <div className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full">
+                        <CalendarDays size={12} className="acc-text" />
+                        <span className="font-bold acc-text text-sm">{track.stats?.today || 0}</span>
                     </div>
                 </div>
             </div>
 
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className={`flex flex-col items-center py-6 bg-gray-800/30 rounded-2xl border border-gray-700/50 ${colDeck} min-[560px]:row-start-1`}>
+            <div className={`flex flex-col items-center py-6 bg-white/5 rounded-2xl border border-white/10 ${colDeck} min-[560px]:row-start-1`}>
                 <p className="text-gray-300 text-xs mb-3 uppercase tracking-[0.2em] font-medium">Rate This Track</p>
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -611,7 +730,7 @@ export default function NowPlaying() {
                 <button
                     onClick={() => setAutoNext(!autoNext)}
                     className={`mt-4 flex items-center space-x-2 px-4 py-2 rounded-full text-sm transition ${autoNext
-                        ? 'bg-pink-500/20 text-pink-400 border border-pink-500/50'
+                        ? 'acc-active'
                         : 'bg-gray-700/50 text-gray-400 border border-gray-600'
                         }`}
                 >
@@ -640,7 +759,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
-            <div className={`flex items-center justify-center bg-gray-800/40 p-3 rounded-xl border border-gray-700/50 ${colDeck} min-[560px]:row-start-3`}>
+            <div className={`flex items-center justify-center bg-white/5 p-3 rounded-xl border border-white/10 ${colDeck} min-[560px]:row-start-3`}>
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} className="text-gray-400 hover:text-white transition">
@@ -659,13 +778,13 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
-            <div className={`pt-4 border-t border-gray-700/50 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
+            <div className={`pt-4 border-t border-white/10 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
                 {/* Tab Headers */}
                 <div className="flex space-x-1 mb-3">
                     <button
                         onClick={() => setActiveTab('album')}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'album'
-                            ? 'bg-pink-500/20 text-pink-400 border border-pink-500/50'
+                            ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
                     >
@@ -674,7 +793,7 @@ export default function NowPlaying() {
                     <button
                         onClick={() => setActiveTab('top')}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'top'
-                            ? 'bg-pink-500/20 text-pink-400 border border-pink-500/50'
+                            ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
                     >
@@ -683,7 +802,7 @@ export default function NowPlaying() {
                     <button
                         onClick={() => setActiveTab('discography')}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'discography'
-                            ? 'bg-pink-500/20 text-pink-400 border border-pink-500/50'
+                            ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
                     >
@@ -695,7 +814,7 @@ export default function NowPlaying() {
                             if (track?.artist) fetchRelatedArtists(track.artist, track.artist_id);
                         }}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'related'
-                            ? 'bg-pink-500/20 text-pink-400 border border-pink-500/50'
+                            ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
                     >
@@ -707,10 +826,10 @@ export default function NowPlaying() {
                 {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="space-y-1 max-h-40 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} className={`flex items-center justify-between p-2 rounded-lg transition ${t.id === track.id ? 'bg-pink-500/10 border border-pink-500/20' : 'hover:bg-gray-800/50'}`}>
+                            <div key={t.id} className={`flex items-center justify-between p-2 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
-                                    <span className={`text-sm truncate ${t.id === track.id ? 'text-pink-400 font-medium' : 'text-gray-300'}`}>
+                                    <span className={`text-sm truncate ${t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
                                         {t.name}
                                     </span>
                                 </div>
@@ -718,8 +837,8 @@ export default function NowPlaying() {
                                     <button
                                         onClick={() => handleAddToQueue(t.uri)}
                                         className={`p-1 transition ${queuedTracks.has(t.uri)
-                                            ? 'text-pink-400'
-                                            : 'text-gray-500 hover:text-pink-400'
+                                            ? 'acc-text'
+                                            : 'text-gray-500 acc-hover'
                                             }`}
                                         title={queuedTracks.has(t.uri) ? 'Added!' : 'Add to Queue'}
                                         disabled={queuedTracks.has(t.uri)}
@@ -754,8 +873,8 @@ export default function NowPlaying() {
                                 <button
                                     onClick={() => handleAddToQueue(t.uri)}
                                     className={`p-1 transition shrink-0 ${queuedTracks.has(t.uri)
-                                        ? 'text-pink-400'
-                                        : 'text-gray-500 hover:text-pink-400'
+                                        ? 'acc-text'
+                                        : 'text-gray-500 acc-hover'
                                         }`}
                                     title={queuedTracks.has(t.uri) ? 'Added!' : 'Add to Queue'}
                                     disabled={queuedTracks.has(t.uri)}
@@ -771,7 +890,7 @@ export default function NowPlaying() {
                     <div className="flex space-x-3 overflow-x-auto pb-2 custom-scrollbar">
                         {track.artist_albums.map((a: any) => (
                             <div key={a.id} className="flex-shrink-0 w-20 group">
-                                <div className="relative w-20 h-20 rounded-lg overflow-hidden mb-1 border border-gray-700/50">
+                                <div className="relative w-20 h-20 rounded-lg overflow-hidden mb-1 border border-white/10">
                                     {a.image && (
                                         <img
                                             src={a.image}
@@ -780,7 +899,7 @@ export default function NowPlaying() {
                                         />
                                     )}
                                     {a.id === track.album_id && (
-                                        <div className="absolute inset-0 bg-pink-500/30 flex items-center justify-center">
+                                        <div className="absolute inset-0 acc-overlay flex items-center justify-center">
                                             <span className="text-white text-xs font-bold">NOW</span>
                                         </div>
                                     )}
@@ -801,7 +920,7 @@ export default function NowPlaying() {
                             <button
                                 onClick={() => track?.artist && fetchRelatedArtists(track.artist, track.artist_id, true)}
                                 disabled={isRefreshing || relatedLoading}
-                                className="flex items-center space-x-1 text-[10px] bg-gray-800 hover:bg-gray-700 text-pink-400 px-2 py-1 rounded-full transition disabled:opacity-50"
+                                className="flex items-center space-x-1 text-[10px] bg-gray-800 hover:bg-gray-700 acc-text px-2 py-1 rounded-full transition disabled:opacity-50"
                             >
                                 <RefreshCw size={10} className={isRefreshing ? "animate-spin" : ""} />
                                 <span>Dig Deeper</span>
@@ -811,12 +930,12 @@ export default function NowPlaying() {
                         <div className="space-y-2 overflow-y-auto pr-2 custom-scrollbar flex-1">
                             {relatedLoading ? (
                                 <div className="flex items-center justify-center py-4">
-                                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-pink-400"></div>
+                                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 acc-border"></div>
                                     <span className="ml-2 text-sm text-gray-400">AIが分析中...</span>
                                 </div>
                             ) : relatedArtists.length > 0 ? (
                                 relatedArtists.map((artist: any, index: number) => (
-                                    <div key={index} className="group flex items-start space-x-3 p-2 rounded-lg bg-gray-800/30 border border-gray-700/50 hover:bg-gray-800 transition relative">
+                                    <div key={index} className="group flex items-start space-x-3 p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-gray-800 transition relative">
                                         {/* Artist Image (Circle) */}
                                         <div className="relative w-10 h-10 flex-shrink-0 rounded-full overflow-hidden bg-gray-700 border border-gray-600">
                                             {artist.image ? (
@@ -834,7 +953,7 @@ export default function NowPlaying() {
                                                 {artist.id ? (
                                                     <Link
                                                         href={`/artists/${artist.id}`}
-                                                        className="text-sm font-medium text-white hover:text-pink-400 transition truncate block"
+                                                        className="text-sm font-medium text-white acc-hover transition truncate block"
                                                     >
                                                         {artist.name}
                                                     </Link>
@@ -867,7 +986,7 @@ export default function NowPlaying() {
                                             {artist.id && (
                                                 <Link
                                                     href={`/artists/${artist.id}`}
-                                                    className="text-gray-600 group-hover:text-pink-400 transition p-0.5"
+                                                    className="text-gray-600 acc-group-hover transition p-0.5"
                                                 >
                                                     <ChevronRight size={14} />
                                                 </Link>
