@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saveAlbum } from '@/lib/supabase';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 export async function POST(req: NextRequest) {
     try {
@@ -11,11 +12,11 @@ export async function POST(req: NextRequest) {
         }
 
         // Authentication logic to get full album
-        const { cookies } = await import('next/headers');
-        const spotifyApi = (await import('@/lib/spotify')).default;
-        const cookieStore = await cookies();
-        const accessToken = cookieStore.get('spotify_access_token')?.value;
-        if (accessToken) spotifyApi.setAccessToken(accessToken);
+        const accessToken = await getValidAccessToken();
+        if (!accessToken) {
+            return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+        }
+        spotifyApi.setAccessToken(accessToken);
 
         const albumId = track.album_id;
 

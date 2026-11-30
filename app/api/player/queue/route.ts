@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import spotifyApi from '@/lib/spotify';
-import { cookies } from 'next/headers';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 export async function POST(req: NextRequest) {
     try {
@@ -10,19 +9,11 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Missing track URI' }, { status: 400 });
         }
 
-        const cookieStore = await cookies();
-        const accessToken = cookieStore.get('spotify_access_token')?.value;
-        const refreshToken = cookieStore.get('spotify_refresh_token')?.value;
-
-        if (accessToken) {
-            spotifyApi.setAccessToken(accessToken);
-        } else if (refreshToken) {
-            spotifyApi.setRefreshToken(refreshToken);
-            const data = await spotifyApi.refreshAccessToken();
-            spotifyApi.setAccessToken(data.body.access_token);
-        } else {
+        const accessToken = await getValidAccessToken();
+        if (!accessToken) {
             return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
         }
+        spotifyApi.setAccessToken(accessToken);
 
         // Add track to queue
         await spotifyApi.addToQueue(uri);

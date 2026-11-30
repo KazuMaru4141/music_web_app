@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import spotifyApi from '@/lib/spotify';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { saveLikedSong } from '@/lib/supabase';
-import { cookies } from 'next/headers';
 
 const PLAYLIST_ID = process.env.SPOTIFY_LIKED_PLAYLIST_ID!;
 
@@ -15,22 +14,17 @@ export async function POST(req: NextRequest) {
         }
 
         // Authenticate Spotify (needed to add to playlist)
-        const cookieStore = await cookies();
-        const accessToken = cookieStore.get('spotify_access_token')?.value;
-        const refreshToken = cookieStore.get('spotify_refresh_token')?.value;
-
-        if (accessToken) spotifyApi.setAccessToken(accessToken);
-        else if (refreshToken) {
-            // handle refresh if implemented properly in a middleware, for now assume valid or generic error
-            spotifyApi.setRefreshToken(refreshToken);
-            const data = await spotifyApi.refreshAccessToken();
-            spotifyApi.setAccessToken(data.body.access_token);
+        // Without a token the Supabase save still proceeds; only the
+        // playlist addition is skipped.
+        const accessToken = await getValidAccessToken();
+        if (accessToken) {
+            spotifyApi.setAccessToken(accessToken);
         }
 
         // Fetch album tracks to save all songs from the album
         let albumTracks: any[] = [];
         const albumId = track.album_id || track.album?.id;
-        if (albumId) {
+        if (albumId && accessToken) {
             try {
                 const albumRes = await spotifyApi.getAlbumTracks(albumId);
                 albumTracks = albumRes.body.items;
@@ -47,7 +41,7 @@ export async function POST(req: NextRequest) {
         // My saveLikedSong returns { status: 'added' | 'updated' }
 
         let spotifyResult = 'skipped';
-        if (sheetResult.status === 'added') {
+        if (sheetResult.status === 'added' && accessToken) {
             try {
                 await spotifyApi.addTracksToPlaylist(PLAYLIST_ID, [track.uri]);
                 spotifyResult = 'added';

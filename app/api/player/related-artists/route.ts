@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRelatedArtists } from '@/lib/gemini';
 import { saveRelatedArtists, ArtistRecommendation } from '@/lib/artist-service';
 import { supabase } from '@/lib/supabase';
-import spotifyApi from '@/lib/spotify';
-import { cookies } from 'next/headers';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 const MIN_RELATED_COUNT = 5;
 
@@ -18,8 +17,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Artist name is required' }, { status: 400 });
     }
 
-    const cookieStore = await cookies();
-    const accessToken = cookieStore.get('spotify_access_token')?.value;
+    const accessToken = await getValidAccessToken();
     if (accessToken) {
         spotifyApi.setAccessToken(accessToken);
     } else {
@@ -96,7 +94,7 @@ export async function GET(req: NextRequest) {
                         artists:target_artist_id (
                             id,
                             name,
-                            image_url,
+                            image_url, 
                             url
                         )
                     `)

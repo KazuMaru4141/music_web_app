@@ -1,29 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import spotifyApi from '@/lib/spotify';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { getUserPlayCounts } from '@/lib/lastfm';
 import { getTrackRating, getAlbumTrackRatings, checkIfAlbumSaved } from '@/lib/supabase';
-import { cookies } from 'next/headers';
 
 export async function GET(req: NextRequest) {
-    const cookieStore = await cookies();
-    const accessToken = cookieStore.get('spotify_access_token')?.value;
-    const refreshToken = cookieStore.get('spotify_refresh_token')?.value;
-
     const { searchParams } = new URL(req.url);
     const minimal = searchParams.get('minimal') === 'true';
 
-    if (!accessToken && !refreshToken) {
+    // Server-side token: refreshes automatically from the stored refresh
+    // token, regardless of which device / browser is making the request.
+    const accessToken = await getValidAccessToken();
+    if (!accessToken) {
         return NextResponse.json({ is_playing: false, message: 'Not authenticated' }, { status: 401 });
     }
-    if (accessToken) spotifyApi.setAccessToken(accessToken);
-    if (refreshToken) spotifyApi.setRefreshToken(refreshToken);
+    spotifyApi.setAccessToken(accessToken);
 
     try {
-        if (!accessToken && refreshToken) {
-            const data = await spotifyApi.refreshAccessToken();
-            spotifyApi.setAccessToken(data.body.access_token);
-        }
-
         const currentTrack = await spotifyApi.getMyCurrentPlayingTrack();
 
         if (!currentTrack.body || !currentTrack.body.item) {
