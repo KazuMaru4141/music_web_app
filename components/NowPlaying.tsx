@@ -640,8 +640,8 @@ export default function NowPlaying() {
     const colView = hand === 'right' ? 'min-[560px]:col-start-1' : 'min-[560px]:col-start-2';
     const colDeck = hand === 'right' ? 'min-[560px]:col-start-2' : 'min-[560px]:col-start-1';
     const gridCols = hand === 'right'
-        ? 'min-[560px]:grid-cols-[minmax(0,1fr)_260px] min-[901px]:grid-cols-[minmax(0,1fr)_320px]'
-        : 'min-[560px]:grid-cols-[260px_minmax(0,1fr)] min-[901px]:grid-cols-[320px_minmax(0,1fr)]';
+        ? 'min-[560px]:grid-cols-[minmax(0,1fr)_240px] min-[901px]:grid-cols-[minmax(0,1fr)_290px]'
+        : 'min-[560px]:grid-cols-[240px_minmax(0,1fr)] min-[901px]:grid-cols-[290px_minmax(0,1fr)]';
 
     // Duration for the progress bar: direct field, or the current track's entry in album_tracks
     const durationMs = track.duration_ms
@@ -676,7 +676,7 @@ export default function NowPlaying() {
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
             <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="w-20 h-20 min-[560px]:w-28 min-[560px]:h-28 min-[901px]:w-32 min-[901px]:h-32 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
+                <div className="w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
                     <div className="relative w-full h-full rounded-lg overflow-hidden">
                         <Image
                             src={track.image}
@@ -771,8 +771,10 @@ export default function NowPlaying() {
                 </div>
             </div>
 
+            {/* ===== DECK COLUMN (tablet): progress -> controls -> rating ===== */}
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-1 min-[560px]:justify-center ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-3`}>
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className={`flex flex-col items-center py-2 ${colDeck} min-[560px]:row-start-1`}>
+            <div className="flex flex-col items-center py-2 min-[560px]:order-3">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -823,7 +825,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
-            <div className={`${colDeck} min-[560px]:row-start-2`}>
+            <div className="min-[560px]:order-1">
                 <TrackProgress
                     trackId={track.id}
                     progressMs={track.progress_ms || 0}
@@ -833,7 +835,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
-            <div className={`flex items-center justify-center p-1 ${colDeck} min-[560px]:row-start-3`}>
+            <div className="flex items-center justify-center p-1 min-[560px]:order-2">
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} disabled={controlLoading} className="text-gray-400 hover:text-white transition disabled:opacity-40">
@@ -849,6 +851,8 @@ export default function NowPlaying() {
                         <SkipForward size={20} fill="currentColor" />
                     </button>
                 </div>
+            </div>
+
             </div>
 
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
@@ -898,7 +902,7 @@ export default function NowPlaying() {
 
                 {/* Tab Content */}
                 {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-44 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-44 min-[560px]:max-h-96 overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -934,7 +938,7 @@ export default function NowPlaying() {
                 )}
 
                 {activeTab === 'top' && track.top_tracks && track.top_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-44 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-44 min-[560px]:max-h-96 overflow-y-auto pr-2 custom-scrollbar">
                         {track.top_tracks.map((t: any, index: number) => (
                             <div key={t.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-800/50 transition">
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -987,7 +991,7 @@ export default function NowPlaying() {
 
                 {/* ★ リッチなカードUIとリンク連携 ★ */}
                 {activeTab === 'related' && (
-                    <div className="flex flex-col h-full max-h-48 min-[560px]:max-h-80">
+                    <div className="flex flex-col h-full max-h-48 min-[560px]:max-h-96">
                         {/* ヘッダーエリア: タイトルと更新ボタン */}
                         <div className="flex items-center justify-between mb-2 px-1">
                             <span className="text-xs font-semibold text-gray-400">Recommended</span>
