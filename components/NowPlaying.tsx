@@ -700,12 +700,12 @@ export default function NowPlaying() {
                     </Link>
                     {/* Album row with release year and heart icon */}
                     <div className="flex items-center space-x-2">
-                        <div className="flex items-center truncate">
+                        <div className="flex items-center flex-wrap">
                             <a
                                 href={track.album_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-xs text-gray-500 acc-hover transition truncate"
+                                className="text-xs text-gray-500 acc-hover transition"
                             >
                                 {track.album}
                             </a>
@@ -791,10 +791,10 @@ export default function NowPlaying() {
                 </div>
 
                 {/* Auto-Next Toggle + Hand Mode Toggle (same row to save vertical space) */}
-                <div className="mt-4 flex items-center justify-center gap-2">
+                <div className="mt-4 flex items-center justify-center gap-1.5 flex-nowrap">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
-                        className={`flex items-center space-x-2 px-4 py-2 rounded-full text-sm transition ${autoNext
+                        className={`flex items-center space-x-1.5 px-3 py-2 rounded-full text-[13px] whitespace-nowrap transition ${autoNext
                             ? 'acc-active'
                             : 'bg-gray-700/50 text-gray-400 border border-gray-600'
                             }`}
@@ -805,11 +805,11 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
-                        className="flex items-center gap-1 px-3 py-2 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition"
+                        className="flex items-center gap-1 px-2.5 py-2 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
                         title="操作デッキの左右を切り替え"
                     >
                         <ArrowLeftRight size={12} />
-                        <span>{hand === 'right' ? '右手' : '左手'}</span>
+                        <span className="hidden min-[901px]:inline">{hand === 'right' ? '右手' : '左手'}</span>
                     </button>
                     <button
                         onClick={handleSaveAlbum}
