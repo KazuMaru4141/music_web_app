@@ -236,7 +236,9 @@ export default function NowPlaying() {
             const data = await res.json();
             // A newer fetch has started since this one: discard this stale result
             if (seq !== fetchSeqRef.current) return;
-            if (data.is_playing === false) {
+            if (!data.id) {
+                // Nothing playing at all. A paused track still comes with an
+                // id (and is_playing: false) - keep it on screen in that case.
                 setTrack(null);
                 lastTrackIdRef.current = null;
             } else {
@@ -266,7 +268,8 @@ export default function NowPlaying() {
             }
             const data = await res.json();
 
-            if (data.is_playing === false) {
+            if (!data.id) {
+                // Nothing playing at all (paused tracks have an id - keep them)
                 setTrack(null);
                 lastTrackIdRef.current = null;
                 return;
