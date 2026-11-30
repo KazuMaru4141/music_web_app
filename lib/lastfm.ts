@@ -28,56 +28,37 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
     };
 
     try {
-        // Overall
-        const userInfo = await fetchLastFm('user.getinfo');
-        stats.total = parseInt(userInfo.user?.playcount || '0');
-
-        if (artist) {
-            const artistInfo = await fetchLastFm('artist.getinfo', { artist, username: USERNAME });
-            stats.artist = parseInt(artistInfo.artist?.stats?.userplaycount || '0');
-        }
-
-        if (artist && album) {
-            const albumInfo = await fetchLastFm('album.getinfo', { artist, album, username: USERNAME });
-            stats.album = parseInt(albumInfo.album?.userplaycount || '0');
-        }
-
-        if (artist && track) {
-            const trackInfo = await fetchLastFm('track.getinfo', { artist, track, username: USERNAME });
-            stats.track = parseInt(trackInfo.track?.userplaycount || '0');
-        }
-
-        // Calculate Today's Plays in Japan Standard Time (JST, UTC+9)
+        // JST date boundaries (today 00:00 and this month's 1st 00:00)
         const now = new Date();
-        // Step 1: Get current time in JST by adding 9 hours
         const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-        // Step 2: Get midnight of that JST date (in the shifted representation)
+
         const jstMidnightShifted = new Date(jstNow);
         jstMidnightShifted.setUTCHours(0, 0, 0, 0);
-        // Step 3: Convert back to actual UTC by subtracting 9 hours
         const jstMidnightUTC = new Date(jstMidnightShifted.getTime() - 9 * 60 * 60 * 1000);
         const fromTimestamp = Math.floor(jstMidnightUTC.getTime() / 1000).toString();
 
-        const recent = await fetchLastFm('user.getrecenttracks', {
-            limit: '200',
-            from: fromTimestamp
-        });
-
-        stats.today = parseInt(recent.recenttracks?.['@attr']?.total || '0');
-
-        // This Month's Plays (JST): first day of the month at 00:00 JST.
-        // limit=1 is enough - the @attr.total holds the full count for the range.
         const jstMonthStartShifted = new Date(jstNow);
         jstMonthStartShifted.setUTCDate(1);
         jstMonthStartShifted.setUTCHours(0, 0, 0, 0);
         const jstMonthStartUTC = new Date(jstMonthStartShifted.getTime() - 9 * 60 * 60 * 1000);
         const monthFromTimestamp = Math.floor(jstMonthStartUTC.getTime() / 1000).toString();
 
-        const recentMonth = await fetchLastFm('user.getrecenttracks', {
-            limit: '1',
-            from: monthFromTimestamp
-        });
+        // All requests are independent - run them in parallel
+        // (sequential awaits here used to add seconds to every track change)
+        const [userInfo, artistInfo, albumInfo, trackInfo, recent, recentMonth] = await Promise.all([
+            fetchLastFm('user.getinfo'),
+            artist ? fetchLastFm('artist.getinfo', { artist, username: USERNAME }) : Promise.resolve(null),
+            artist && album ? fetchLastFm('album.getinfo', { artist, album, username: USERNAME }) : Promise.resolve(null),
+            artist && track ? fetchLastFm('track.getinfo', { artist, track, username: USERNAME }) : Promise.resolve(null),
+            fetchLastFm('user.getrecenttracks', { limit: '200', from: fromTimestamp }),
+            fetchLastFm('user.getrecenttracks', { limit: '1', from: monthFromTimestamp }),
+        ]);
 
+        stats.total = parseInt(userInfo.user?.playcount || '0');
+        if (artistInfo) stats.artist = parseInt(artistInfo.artist?.stats?.userplaycount || '0');
+        if (albumInfo) stats.album = parseInt(albumInfo.album?.userplaycount || '0');
+        if (trackInfo) stats.track = parseInt(trackInfo.track?.userplaycount || '0');
+        stats.today = parseInt(recent.recenttracks?.['@attr']?.total || '0');
         stats.month = parseInt(recentMonth.recenttracks?.['@attr']?.total || '0');
 
     } catch (e) {

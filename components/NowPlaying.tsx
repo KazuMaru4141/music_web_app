@@ -290,6 +290,11 @@ export default function NowPlaying() {
 
             // Check if track changed
             if (data.id !== lastTrackIdRef.current) {
+                // Mark as seen BEFORE the heavy full fetch: otherwise the
+                // retry polls keep re-detecting the same change and spawn
+                // duplicate full fetches that discard each other's results
+                // (fetchSeq guard), delaying the UI switch by seconds.
+                lastTrackIdRef.current = data.id;
                 // Track changed - fetch full data
                 await fetchFullTrackData();
             } else {
