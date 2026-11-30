@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw } from 'lucide-react';
+import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw, ArrowLeftRight } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // Album-art palette extraction (A-dark theme)
@@ -717,7 +717,6 @@ export default function NowPlaying() {
 
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
             <div className={`flex flex-col items-center py-2 ${colDeck} min-[560px]:row-start-1`}>
-                <p className="text-gray-300 text-xs mb-3 uppercase tracking-[0.2em] font-medium">Rate This Track</p>
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -733,26 +732,28 @@ export default function NowPlaying() {
                     ))}
                 </div>
 
-                {/* Auto-Next Toggle - Pink accent */}
-                <button
-                    onClick={() => setAutoNext(!autoNext)}
-                    className={`mt-4 flex items-center space-x-2 px-4 py-2 rounded-full text-sm transition ${autoNext
-                        ? 'acc-active'
-                        : 'bg-gray-700/50 text-gray-400 border border-gray-600'
-                        }`}
-                >
-                    <span>{autoNext ? '✓' : '○'}</span>
-                    <span>Rate & Next</span>
-                    <ChevronRight size={14} />
-                </button>
-
-                {/* Hand Mode Toggle - deck side for one-handed tablet use */}
-                <button
-                    onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
-                    className="mt-3 text-[11px] text-gray-500 hover:text-gray-300 underline underline-offset-2 transition"
-                >
-                    {hand === 'right' ? '右手持ち' : '左手持ち'}（タップで切替）
-                </button>
+                {/* Auto-Next Toggle + Hand Mode Toggle (same row to save vertical space) */}
+                <div className="mt-4 flex items-center justify-center gap-2">
+                    <button
+                        onClick={() => setAutoNext(!autoNext)}
+                        className={`flex items-center space-x-2 px-4 py-2 rounded-full text-sm transition ${autoNext
+                            ? 'acc-active'
+                            : 'bg-gray-700/50 text-gray-400 border border-gray-600'
+                            }`}
+                    >
+                        <span>{autoNext ? '✓' : '○'}</span>
+                        <span>Rate & Next</span>
+                        <ChevronRight size={14} />
+                    </button>
+                    <button
+                        onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
+                        className="flex items-center gap-1 px-3 py-2 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition"
+                        title="操作デッキの左右を切り替え"
+                    >
+                        <ArrowLeftRight size={12} />
+                        <span>{hand === 'right' ? '右手' : '左手'}</span>
+                    </button>
+                </div>
             </div>
 
             {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
