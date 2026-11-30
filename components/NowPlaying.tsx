@@ -657,16 +657,6 @@ export default function NowPlaying() {
                                 </span>
                             )}
                         </div>
-                        <button
-                            onClick={handleSaveAlbum}
-                            className={`shrink-0 p-1.5 -m-1 transition ${track.is_album_saved
-                                ? 'acc-text hover:scale-110'
-                                : 'text-gray-500 acc-hover hover:scale-110'
-                                }`}
-                            title={track.is_album_saved ? 'Remove from Library' : 'Add to Library'}
-                        >
-                            <Heart size={18} fill={track.is_album_saved ? 'currentColor' : 'none'} />
-                        </button>
                     </div>
 
                     {/* Badges - Unified gray/white palette */}
@@ -755,6 +745,16 @@ export default function NowPlaying() {
                     >
                         <ArrowLeftRight size={12} />
                         <span>{hand === 'right' ? '右手' : '左手'}</span>
+                    </button>
+                    <button
+                        onClick={handleSaveAlbum}
+                        className={`flex items-center justify-center w-10 h-10 rounded-full border-2 touch-manipulation active:scale-90 transition shrink-0 ${track.is_album_saved
+                            ? 'acc-active'
+                            : 'bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200'
+                            }`}
+                        title={track.is_album_saved ? 'Remove from Library' : 'Add to Library'}
+                    >
+                        <Heart size={18} fill={track.is_album_saved ? 'currentColor' : 'none'} />
                     </button>
                 </div>
             </div>
