@@ -304,7 +304,8 @@ export default function NowPlaying() {
                 setTrack((prev: any) => prev && prev.id === data.id ? {
                     ...prev,
                     is_playing: data.is_playing,
-                    progress_ms: data.progress_ms
+                    progress_ms: data.progress_ms,
+                    ...(data.shuffle_state !== undefined ? { shuffle_state: data.shuffle_state } : {})
                 } : prev);
             }
             return data.id;
@@ -328,30 +329,6 @@ export default function NowPlaying() {
             if (i < 8) await new Promise(r => setTimeout(r, 1200));
         }
         return false;
-    };
-
-    // Optimistic display: when the next/previous track is predictable from
-    // the album list, switch the display immediately and let the full fetch
-    // correct/confirm it once Spotify's API catches up.
-    const advanceProvisional = (direction: 'next' | 'previous') => {
-        const cur = trackRef.current;
-        const list = cur?.album_tracks;
-        if (!cur || !Array.isArray(list)) return false;
-        const idx = list.findIndex((t: any) => t.id === cur.id);
-        if (idx < 0) return false;
-        const target = direction === 'next' ? list[idx + 1] : list[idx - 1];
-        if (!target) return false;
-        setTrack((prev: any) => prev ? {
-            ...prev,
-            id: target.id,
-            name: target.name,
-            rating: target.rating || 0,
-            progress_ms: 0,
-            duration_ms: target.duration_ms ?? prev.duration_ms,
-            is_playing: true
-        } : prev);
-        setRating(target.rating || 0);
-        return true;
     };
 
     // Fetch related artists (only when artist changes or tab selected)
@@ -480,8 +457,6 @@ export default function NowPlaying() {
             }
 
             if (action === 'next' || action === 'previous') {
-                // Switch the display right away if the target is predictable
-                advanceProvisional(action);
                 // Give Spotify a moment to start switching, then poll until
                 // the track id actually changes (control stays locked meanwhile)
                 await new Promise(r => setTimeout(r, 300));
@@ -585,7 +560,6 @@ export default function NowPlaying() {
         if (remaining <= 0) return;
         const prevId = track.id;
         const timer = setTimeout(() => {
-            advanceProvisional('next');
             waitForTrackChange(prevId);
         }, remaining + 800);
         return () => clearTimeout(timer);
