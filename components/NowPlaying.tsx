@@ -847,14 +847,14 @@ export default function NowPlaying() {
                                 <div className="flex items-center space-x-1 shrink-0">
                                     <button
                                         onClick={() => handleAddToQueue(t.uri)}
-                                        className={`p-1 transition ${queuedTracks.has(t.uri)
+                                        className={`p-2.5 -my-1.5 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
                                             ? 'acc-text'
-                                            : 'text-gray-500 acc-hover'
+                                            : 'text-gray-300 acc-hover'
                                             }`}
                                         title={queuedTracks.has(t.uri) ? 'Added!' : 'Add to Queue'}
                                         disabled={queuedTracks.has(t.uri)}
                                     >
-                                        {queuedTracks.has(t.uri) ? <CheckCircle2 size={14} /> : <ListPlus size={14} />}
+                                        {queuedTracks.has(t.uri) ? <CheckCircle2 size={18} /> : <ListPlus size={18} />}
                                     </button>
                                     {[1, 2, 3, 4, 5].map((star) => (
                                         <span
@@ -883,14 +883,14 @@ export default function NowPlaying() {
                                 </div>
                                 <button
                                     onClick={() => handleAddToQueue(t.uri)}
-                                    className={`p-1 transition shrink-0 ${queuedTracks.has(t.uri)
+                                    className={`p-2.5 -my-1.5 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
                                         ? 'acc-text'
-                                        : 'text-gray-500 acc-hover'
+                                        : 'text-gray-300 acc-hover'
                                         }`}
                                     title={queuedTracks.has(t.uri) ? 'Added!' : 'Add to Queue'}
                                     disabled={queuedTracks.has(t.uri)}
                                 >
-                                    {queuedTracks.has(t.uri) ? <CheckCircle2 size={14} /> : <ListPlus size={14} />}
+                                    {queuedTracks.has(t.uri) ? <CheckCircle2 size={18} /> : <ListPlus size={18} />}
                                 </button>
                             </div>
                         ))}
