@@ -157,17 +157,20 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     }, [isPlaying, durationMs]);
 
     const percent = durationMs > 0 ? Math.min(100, (displayMs / durationMs) * 100) : 0;
+    const pastThird = percent >= 100 / 3;
 
     return (
         <div className="px-1 py-1">
-            <div className="h-2.5 bg-white/15 rounded-full overflow-hidden border border-white/15">
+            <div className="relative h-2.5 bg-white/15 rounded-full overflow-hidden border border-white/15">
                 <div
-                    className="h-full rounded-full transition-[width] duration-300 acc-bar"
+                    className={`h-full rounded-full transition-[width] duration-300 acc-bar ${pastThird ? 'acc-bar-hot' : ''}`}
                     style={{ width: `${percent}%` }}
                 />
+                {/* 1/3 marker */}
+                <div className="absolute top-0 bottom-0 w-px bg-white/50" style={{ left: '33.333%' }} />
             </div>
             <div className="flex justify-between mt-1.5">
-                <span className="text-[11px] text-gray-400 font-mono">{formatTime(displayMs)}</span>
+                <span className={`text-[11px] font-mono ${pastThird ? 'acc-text font-bold' : 'text-gray-400'}`}>{formatTime(displayMs)}</span>
                 <span className="text-[11px] text-gray-500 font-mono">{durationMs > 0 ? formatTime(durationMs) : '--:--'}</span>
             </div>
         </div>
@@ -616,6 +619,7 @@ export default function NowPlaying() {
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
                 .acc-bar { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0 6px, transparent 6px 12px), linear-gradient(90deg, var(--acc-b), var(--acc-a)); }
+                .acc-bar-hot { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.42) 0 6px, transparent 6px 12px), linear-gradient(90deg, var(--acc-a), color-mix(in srgb, var(--acc-a) 55%, #ffffff)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc-a) 65%, transparent); }
                 .acc-text { color: var(--acc-a); }
                 .acc-soft { background: color-mix(in srgb, var(--acc-a) 16%, transparent); color: var(--acc-a); }
                 .acc-active { background: color-mix(in srgb, var(--acc-a) 55%, white); color: #26221e; border: 2px solid #f5efe6; }
