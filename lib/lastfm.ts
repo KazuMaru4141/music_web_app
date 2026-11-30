@@ -1,6 +1,6 @@
 const API_KEY = process.env.LASTFM_API_KEY!;
 const USERNAME = process.env.LASTFM_USERNAME!;
-const BASE_URL = 'http://ws.audioscrobbler.com/2.0/';
+const BASE_URL = 'https://ws.audioscrobbler.com/2.0/';
 
 async function fetchLastFm(method: string, params: Record<string, string> = {}) {
     const url = new URL(BASE_URL);
@@ -23,6 +23,7 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
         album: 0,
         track: 0,
         today: 0, // Difficult to calculate accurately via simple API without iterating
+        month: 0,
         total: 0
     };
 
@@ -64,9 +65,73 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
 
         stats.today = parseInt(recent.recenttracks?.['@attr']?.total || '0');
 
+        // This Month's Plays (JST): first day of the month at 00:00 JST.
+        // limit=1 is enough - the @attr.total holds the full count for the range.
+        const jstMonthStartShifted = new Date(jstNow);
+        jstMonthStartShifted.setUTCDate(1);
+        jstMonthStartShifted.setUTCHours(0, 0, 0, 0);
+        const jstMonthStartUTC = new Date(jstMonthStartShifted.getTime() - 9 * 60 * 60 * 1000);
+        const monthFromTimestamp = Math.floor(jstMonthStartUTC.getTime() / 1000).toString();
+
+        const recentMonth = await fetchLastFm('user.getrecenttracks', {
+            limit: '1',
+            from: monthFromTimestamp
+        });
+
+        stats.month = parseInt(recentMonth.recenttracks?.['@attr']?.total || '0');
+
     } catch (e) {
         console.error("LastFM Error:", e);
     }
 
     return stats;
+}
+
+// ============================================================
+// Genre via Last.fm artist tags (Spotify genres are often empty)
+// ============================================================
+
+const genreCache = new Map<string, string | null>();
+
+// Last.fm tags are folksonomy - filter out non-genre tags
+const JUNK_TAGS = new Set([
+    'seen live', 'favorites', 'favourite', 'favorite', 'favourites',
+    'my favorites', 'awesome', 'beautiful', 'amazing', 'love', 'music',
+    'spotify', 'vinyl', 'cd', 'albums i own', 'owned', 'wishlist',
+    'female vocalists', 'male vocalists', 'all', 'best of', 'live',
+    // Nationality / origin tags are not genres either
+    'american', 'british', 'english', 'swedish', 'german', 'japanese',
+    'canadian', 'australian', 'french', 'norwegian', 'danish', 'finnish',
+    'icelandic', 'irish', 'scottish', 'welsh', 'korean', 'spanish',
+    'italian', 'dutch', 'usa', 'uk', 'sweden', 'denmark', 'norway',
+]);
+
+/**
+ * Returns one genre-like tag for the artist, or null.
+ * Results are cached in memory per artist.
+ */
+export async function getArtistGenre(artistName: string): Promise<string | null> {
+    const cacheKey = artistName.toLowerCase();
+    if (genreCache.has(cacheKey)) return genreCache.get(cacheKey)!;
+
+    let genre: string | null = null;
+    try {
+        const data = await fetchLastFm('artist.gettoptags', { artist: artistName });
+        const tags: { name: string; count: number }[] = data?.toptags?.tag || [];
+
+        for (const tag of tags) {
+            const name = (tag.name || '').trim().toLowerCase();
+            if (!name) continue;
+            if (name === cacheKey) continue; // the artist name itself
+            if (JUNK_TAGS.has(name)) continue;
+            if (name.includes('seen live')) continue;
+            genre = name;
+            break;
+        }
+    } catch (e) {
+        console.error("LastFM Genre Error:", e);
+    }
+
+    genreCache.set(cacheKey, genre);
+    return genre;
 }

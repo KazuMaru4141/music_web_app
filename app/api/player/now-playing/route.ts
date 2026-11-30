@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
-import { getUserPlayCounts } from '@/lib/lastfm';
+import { getUserPlayCounts, getArtistGenre } from '@/lib/lastfm';
 import { getTrackRating, getAlbumTrackRatings, checkIfAlbumSaved } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
@@ -79,6 +79,16 @@ export async function GET(req: NextRequest) {
         // 3. 取得したデータを使って計算
         const genres = artistData?.body?.genres || [];
 
+        // Genre fallback: Spotify often has no genre for niche artists,
+        // so fall back to Last.fm artist tags (see lib/lastfm.ts getArtistGenre)
+        let genre: string | null = genres.length > 0 ? genres[0] : null;
+        if (!genre) {
+            genre = await getArtistGenre(item.artists[0].name).catch((e) => {
+                console.error('Last.fm genre fetch failed:', e);
+                return null;
+            });
+        }
+
         const albumTracks = albumRes?.body?.items || [];
         const albumTrackIds = albumTracks.map(t => t.id);
 
@@ -153,7 +163,7 @@ export async function GET(req: NextRequest) {
             is_playing: currentTrack.body.is_playing,
             stats: stats,
             rating: rating,
-            genre: genres.length > 0 ? genres[0] : 'Unknown',
+            genre: genre || 'Unknown',
             album_tracks: albumTracksWithRatings,
             album_score: parseFloat(albumScore.toFixed(1)),
             is_album_saved: isAlbumSaved,

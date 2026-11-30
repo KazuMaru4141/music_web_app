@@ -199,6 +199,16 @@ export default function NowPlaying() {
         localStorage.setItem('np-hand', hand);
     }, [hand]);
 
+    // Stats period toggle for the pill (today / month), persisted
+    const [period, setPeriod] = useState<'today' | 'month'>('today');
+    useEffect(() => {
+        const saved = localStorage.getItem('np-period');
+        if (saved === 'today' || saved === 'month') setPeriod(saved);
+    }, []);
+    useEffect(() => {
+        localStorage.setItem('np-period', period);
+    }, [period]);
+
     // A-dark theme palette (extracted from the current album artwork)
     const [palette, setPalette] = useState(DEFAULT_PALETTE);
     useEffect(() => {
@@ -701,10 +711,15 @@ export default function NowPlaying() {
                         <Hash size={12} className="text-gray-500" />
                         <span className="font-bold text-white text-sm">{track.stats?.total || 0}</span>
                     </div>
-                    <div className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full">
+                    <button
+                        onClick={() => setPeriod(period === 'today' ? 'month' : 'today')}
+                        className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full touch-manipulation active:scale-95 transition"
+                        title="表示期間を切り替え（今日 / 今月）"
+                    >
                         <CalendarDays size={12} className="acc-text" />
-                        <span className="font-bold acc-text text-sm">{track.stats?.today || 0}</span>
-                    </div>
+                        <span className="text-[10px] font-bold acc-text">{period === 'today' ? '今日' : '今月'}</span>
+                        <span className="font-bold acc-text text-sm">{period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}</span>
+                    </button>
                 </div>
             </div>
 
