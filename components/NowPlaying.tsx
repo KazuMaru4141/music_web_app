@@ -19,6 +19,65 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
     );
 }
 
+// Format milliseconds as m:ss
+function formatTime(ms: number) {
+    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+// Progress bar with local interpolation between polls.
+// Keeps its own tick state so the 500ms updates re-render only this component.
+function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
+    trackId: string;
+    progressMs: number;
+    durationMs: number;
+    isPlaying: boolean;
+}) {
+    const [displayMs, setDisplayMs] = useState(progressMs || 0);
+    const lastTickRef = useRef(Date.now());
+
+    // Resync to the server value whenever a poll / full fetch delivers one
+    useEffect(() => {
+        setDisplayMs(progressMs || 0);
+        lastTickRef.current = Date.now();
+    }, [trackId, progressMs]);
+
+    // Advance locally while playing, based on wall-clock diff (background-tab safe)
+    useEffect(() => {
+        if (!isPlaying) return;
+        lastTickRef.current = Date.now();
+        const interval = setInterval(() => {
+            const now = Date.now();
+            const delta = now - lastTickRef.current;
+            lastTickRef.current = now;
+            setDisplayMs(prev => {
+                const next = prev + delta;
+                return durationMs > 0 ? Math.min(next, durationMs) : next;
+            });
+        }, 500);
+        return () => clearInterval(interval);
+    }, [isPlaying, durationMs]);
+
+    const percent = durationMs > 0 ? Math.min(100, (displayMs / durationMs) * 100) : 0;
+
+    return (
+        <div className="bg-gray-800/40 px-4 py-3 rounded-xl border border-gray-700/50">
+            <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                <div
+                    className="h-full bg-pink-500 rounded-full"
+                    style={{ width: `${percent}%` }}
+                />
+            </div>
+            <div className="flex justify-between mt-1.5">
+                <span className="text-[11px] text-gray-400 font-mono">{formatTime(displayMs)}</span>
+                <span className="text-[11px] text-gray-500 font-mono">{durationMs > 0 ? formatTime(durationMs) : '--:--'}</span>
+            </div>
+        </div>
+    );
+}
+
 export default function NowPlaying() {
     const [track, setTrack] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -34,8 +93,23 @@ export default function NowPlaying() {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const lastArtistRef = useRef<string | null>(null);
 
+    // Hand mode for tablet layout (deck column side), persisted
+    const [hand, setHand] = useState<'right' | 'left'>('right');
+    useEffect(() => {
+        const saved = localStorage.getItem('np-hand');
+        if (saved === 'left' || saved === 'right') setHand(saved);
+    }, []);
+    useEffect(() => {
+        localStorage.setItem('np-hand', hand);
+    }, [hand]);
+
     // Track ID to detect song changes
     const lastTrackIdRef = useRef<string | null>(null);
+
+    // Polling guards: in-flight flag, last poll timestamp, full-fetch sequence
+    const lastPollAtRef = useRef(0);
+    const pollInFlightRef = useRef(false);
+    const fetchSeqRef = useRef(0);
 
     // Refs for keyboard shortcut (avoid re-registering listeners on every render)
     const trackRef = useRef<any>(null);
@@ -47,6 +121,7 @@ export default function NowPlaying() {
 
     // Full data fetch (heavy - called only when track changes)
     const fetchFullTrackData = async () => {
+        const seq = ++fetchSeqRef.current;
         try {
             const res = await fetch('/api/player/now-playing');
             if (res.status === 401) {
@@ -54,6 +129,8 @@ export default function NowPlaying() {
                 return;
             }
             const data = await res.json();
+            // A newer fetch has started since this one: discard this stale result
+            if (seq !== fetchSeqRef.current) return;
             if (data.is_playing === false) {
                 setTrack(null);
                 lastTrackIdRef.current = null;
@@ -65,12 +142,17 @@ export default function NowPlaying() {
         } catch (e) {
             console.error(e);
         } finally {
-            setLoading(false);
+            if (seq === fetchSeqRef.current) {
+                setLoading(false);
+            }
         }
     };
 
-    // Minimal poll (lightweight - called every 15 seconds)
+    // Minimal poll (lightweight - called every 15 seconds, and on return to foreground)
     const pollTrack = async () => {
+        if (pollInFlightRef.current) return;
+        pollInFlightRef.current = true;
+        lastPollAtRef.current = Date.now();
         try {
             const res = await fetch('/api/player/now-playing?minimal=true');
             if (res.status === 401) {
@@ -99,6 +181,8 @@ export default function NowPlaying() {
             }
         } catch (e) {
             console.error(e);
+        } finally {
+            pollInFlightRef.current = false;
         }
     };
 
@@ -299,7 +383,21 @@ export default function NowPlaying() {
     useEffect(() => {
         fetchFullTrackData(); // Initial full fetch
         const interval = setInterval(pollTrack, 15000); // Lightweight polling
-        return () => clearInterval(interval);
+
+        // Poll immediately when returning to the foreground (background tabs throttle timers)
+        const onVisible = () => {
+            if (document.visibilityState === 'visible' && Date.now() - lastPollAtRef.current > 3000) {
+                pollTrack();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('focus', onVisible);
+
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('focus', onVisible);
+        };
     }, []);
 
     // Keyboard shortcuts: Alt+1〜5 (Rate), Alt+S (Save), Alt+R (Related)
@@ -373,15 +471,27 @@ export default function NowPlaying() {
         );
     }
 
+    // Tablet (Xiaomi Pad Mini) layout: view column / deck column assignment
+    const colView = hand === 'right' ? 'min-[560px]:col-start-1' : 'min-[560px]:col-start-2';
+    const colDeck = hand === 'right' ? 'min-[560px]:col-start-2' : 'min-[560px]:col-start-1';
+    const gridCols = hand === 'right'
+        ? 'min-[560px]:grid-cols-[minmax(0,1fr)_260px] min-[901px]:grid-cols-[minmax(0,1fr)_320px]'
+        : 'min-[560px]:grid-cols-[260px_minmax(0,1fr)] min-[901px]:grid-cols-[320px_minmax(0,1fr)]';
+
+    // Duration for the progress bar: direct field, or the current track's entry in album_tracks
+    const durationMs = track.duration_ms
+        ?? track.album_tracks?.find((t: any) => t.id === track.id)?.duration_ms
+        ?? 0;
+
     return (
-        <div className="flex flex-col p-4 md:p-6 bg-gradient-to-br from-gray-900 via-gray-800 to-black rounded-2xl md:rounded-3xl border border-gray-700 shadow-2xl max-w-lg mx-auto">
+        <div className={`flex flex-col min-[560px]:grid gap-4 p-4 min-[560px]:p-6 bg-gradient-to-br from-gray-900 via-gray-800 to-black rounded-2xl min-[560px]:rounded-3xl border border-gray-700 shadow-2xl max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}>
             {/* Toast Notification */}
             {toast && <Toast message={toast} onClose={() => setToast(null)} />}
 
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
-            <div className="flex items-start space-x-3 mb-4">
+            <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-lg overflow-hidden shadow-lg border border-gray-700/50 shrink-0">
+                <div className="relative w-20 h-20 min-[560px]:w-28 min-[560px]:h-28 min-[901px]:w-32 min-[901px]:h-32 rounded-lg overflow-hidden shadow-lg border border-gray-700/50 shrink-0">
                     <Image
                         src={track.image}
                         alt={track.album}
@@ -392,12 +502,12 @@ export default function NowPlaying() {
 
                 {/* Track Info */}
                 <div className="flex-1 min-w-0">
-                    <h2 className="text-lg md:text-xl font-bold text-white truncate">
+                    <h2 className="text-lg min-[560px]:text-xl font-bold text-white truncate">
                         {track.name}
                     </h2>
                     <Link
                         href={`/artists/${track.artist_id}`}
-                        className="text-sm md:text-base text-gray-300 hover:text-pink-400 transition truncate block"
+                        className="text-sm min-[560px]:text-base text-gray-300 hover:text-pink-400 transition truncate block"
                     >
                         {track.artist}
                     </Link>
@@ -448,7 +558,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
-            <div className="flex items-center justify-between bg-black/30 p-3 rounded-lg mb-4">
+            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {/* Left: Scrobble counts (basic info) */}
                 <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-1.5 text-gray-400">
@@ -479,15 +589,15 @@ export default function NowPlaying() {
                 </div>
             </div>
 
-            {/* ===== CENTER SECTION: Giant Rating UI ===== */}
-            <div className="flex flex-col items-center py-6 bg-gray-800/30 rounded-2xl border border-gray-700/50 mb-4">
+            {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
+            <div className={`flex flex-col items-center py-6 bg-gray-800/30 rounded-2xl border border-gray-700/50 ${colDeck} min-[560px]:row-start-1`}>
                 <p className="text-gray-300 text-xs mb-3 uppercase tracking-[0.2em] font-medium">Rate This Track</p>
-                <div className="flex items-center justify-center space-x-2 md:space-x-3">
+                <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
                             key={star}
                             onClick={() => handleRate(star)}
-                            className={`text-4xl md:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
+                            className={`text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
                                 ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
                                 : 'text-gray-500 hover:text-gray-300 drop-shadow-[0_0_1px_rgba(255,255,255,0.3)]'
                                 }`}
@@ -509,10 +619,28 @@ export default function NowPlaying() {
                     <span>Rate & Next</span>
                     <ChevronRight size={14} />
                 </button>
+
+                {/* Hand Mode Toggle - deck side for one-handed tablet use */}
+                <button
+                    onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
+                    className="mt-3 text-[11px] text-gray-500 hover:text-gray-300 underline underline-offset-2 transition"
+                >
+                    {hand === 'right' ? '右手持ち' : '左手持ち'}（タップで切替）
+                </button>
             </div>
 
-            {/* ===== BOTTOM SECTION: Centered Playback Controls ===== */}
-            <div className="flex items-center justify-center bg-gray-800/40 p-3 rounded-xl border border-gray-700/50">
+            {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
+            <div className={`${colDeck} min-[560px]:row-start-2`}>
+                <TrackProgress
+                    trackId={track.id}
+                    progressMs={track.progress_ms || 0}
+                    durationMs={durationMs}
+                    isPlaying={!!track.is_playing}
+                />
+            </div>
+
+            {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
+            <div className={`flex items-center justify-center bg-gray-800/40 p-3 rounded-xl border border-gray-700/50 ${colDeck} min-[560px]:row-start-3`}>
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} className="text-gray-400 hover:text-white transition">
@@ -531,7 +659,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
-            <div className="mt-4 pt-4 border-t border-gray-700/50">
+            <div className={`pt-4 border-t border-gray-700/50 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
                 {/* Tab Headers */}
                 <div className="flex space-x-1 mb-3">
                     <button
@@ -577,7 +705,7 @@ export default function NowPlaying() {
 
                 {/* Tab Content */}
                 {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-40 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-40 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} className={`flex items-center justify-between p-2 rounded-lg transition ${t.id === track.id ? 'bg-pink-500/10 border border-pink-500/20' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -613,7 +741,7 @@ export default function NowPlaying() {
                 )}
 
                 {activeTab === 'top' && track.top_tracks && track.top_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-40 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-40 min-[560px]:max-h-80 overflow-y-auto pr-2 custom-scrollbar">
                         {track.top_tracks.map((t: any, index: number) => (
                             <div key={t.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-800/50 transition">
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -666,7 +794,7 @@ export default function NowPlaying() {
 
                 {/* ★ リッチなカードUIとリンク連携 ★ */}
                 {activeTab === 'related' && (
-                    <div className="flex flex-col h-full max-h-48">
+                    <div className="flex flex-col h-full max-h-48 min-[560px]:max-h-80">
                         {/* ヘッダーエリア: タイトルと更新ボタン */}
                         <div className="flex items-center justify-between mb-2 px-1">
                             <span className="text-xs font-semibold text-gray-400">Recommended</span>
