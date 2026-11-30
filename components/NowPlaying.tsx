@@ -681,7 +681,7 @@ export default function NowPlaying() {
             `}</style>
 
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
-            <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-1 min-w-0`}>
+            <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {/* Compact Album Art */}
                 <div className="w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
                     <div className="relative w-full h-full rounded-lg overflow-hidden">
@@ -742,7 +742,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
-            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg ${colView} min-[560px]:row-start-2 min-w-0`}>
+            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg min-[560px]:col-span-2 min-[560px]:row-start-1 min-w-0`}>
                 {/* Left: Scrobble counts (basic info) */}
                 <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-1.5 text-gray-400">
@@ -779,7 +779,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== DECK COLUMN (tablet): progress -> controls -> rating ===== */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-1 min-[560px]:justify-center ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-3`}>
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-1 min-[560px]:justify-center ${colDeck} min-[560px]:row-start-2 min-[560px]:row-span-2`}>
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
             <div className="flex flex-col items-center py-2 min-[560px]:order-3">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
@@ -909,7 +909,7 @@ export default function NowPlaying() {
 
                 {/* Tab Content */}
                 {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-44 min-[560px]:max-h-96 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-44 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -945,7 +945,7 @@ export default function NowPlaying() {
                 )}
 
                 {activeTab === 'top' && track.top_tracks && track.top_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-44 min-[560px]:max-h-96 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-44 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.top_tracks.map((t: any, index: number) => (
                             <div key={t.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-800/50 transition">
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -998,7 +998,7 @@ export default function NowPlaying() {
 
                 {/* ★ リッチなカードUIとリンク連携 ★ */}
                 {activeTab === 'related' && (
-                    <div className="flex flex-col h-full max-h-48 min-[560px]:max-h-96">
+                    <div className="flex flex-col h-full max-h-48 min-[560px]:max-h-[32rem]">
                         {/* ヘッダーエリア: タイトルと更新ボタン */}
                         <div className="flex items-center justify-between mb-2 px-1">
                             <span className="text-xs font-semibold text-gray-400">Recommended</span>
