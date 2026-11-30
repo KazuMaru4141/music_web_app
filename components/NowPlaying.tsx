@@ -159,7 +159,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     const percent = durationMs > 0 ? Math.min(100, (displayMs / durationMs) * 100) : 0;
 
     return (
-        <div className="bg-white/5 px-4 py-3 rounded-xl border-2 border-[#f5efe6]/45">
+        <div className="px-1 py-1">
             <div className="h-2.5 bg-white/15 rounded-full overflow-hidden border border-white/15">
                 <div
                     className="h-full rounded-full transition-[width] duration-300 acc-bar"
@@ -716,7 +716,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className={`flex flex-col items-center py-6 bg-white/5 rounded-2xl border-2 border-[#f5efe6]/45 ${colDeck} min-[560px]:row-start-1`}>
+            <div className={`flex flex-col items-center py-2 ${colDeck} min-[560px]:row-start-1`}>
                 <p className="text-gray-300 text-xs mb-3 uppercase tracking-[0.2em] font-medium">Rate This Track</p>
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -766,7 +766,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
-            <div className={`flex items-center justify-center bg-white/5 p-3 rounded-xl border-2 border-[#f5efe6]/45 ${colDeck} min-[560px]:row-start-3`}>
+            <div className={`flex items-center justify-center p-1 ${colDeck} min-[560px]:row-start-3`}>
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} className="text-gray-400 hover:text-white transition">
