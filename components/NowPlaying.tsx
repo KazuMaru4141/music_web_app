@@ -787,10 +787,10 @@ export default function NowPlaying() {
             {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
             <div className={`pt-4 border-t border-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-3 min-w-0`}>
                 {/* Tab Headers */}
-                <div className="flex space-x-1 mb-3">
+                <div className="flex flex-nowrap space-x-1 mb-3 overflow-x-auto custom-scrollbar">
                     <button
                         onClick={() => setActiveTab('album')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'album'
+                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'album'
                             ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
@@ -799,7 +799,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => setActiveTab('top')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'top'
+                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'top'
                             ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
@@ -808,7 +808,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => setActiveTab('discography')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'discography'
+                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'discography'
                             ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
@@ -820,7 +820,7 @@ export default function NowPlaying() {
                             setActiveTab('related');
                             if (track?.artist) fetchRelatedArtists(track.artist, track.artist_id);
                         }}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === 'related'
+                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'related'
                             ? 'acc-active'
                             : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
                             }`}
