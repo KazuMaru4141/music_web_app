@@ -20,7 +20,7 @@ export default function BestPage() {
     const [error, setError] = useState('');
     const [openingId, setOpeningId] = useState<string | null>(null);
 
-    const years = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
+    const years = Array.from({ length: currentYear - 2000 + 1 }, (_, i) => currentYear - i);
 
     useEffect(() => {
         let cancelled = false;
