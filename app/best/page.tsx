@@ -1,24 +1,144 @@
-import Link from 'next/link';
-import { Trophy, ArrowLeft } from 'lucide-react';
+'use client';
 
-// Placeholder for the annual-best candidates page.
-// The list itself (year selector / 60+ albums / score order) comes later.
+import { useState, useEffect } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Trophy, ArrowLeft, Loader2 } from 'lucide-react';
+
+// Annual-best candidates page.
+// Lists albums scored 60+ released in the eligibility window
+// (Dec of year-1 .. Nov of year), ordered by score.
+// Tap a row -> start playing that album and return to NowPlaying.
 export default function BestPage() {
+    const router = useRouter();
+    const currentYear = new Date().getFullYear();
+    const [year, setYear] = useState(currentYear);
+    const [albums, setAlbums] = useState<any[]>([]);
+    const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [openingId, setOpeningId] = useState<string | null>(null);
+
+    const years = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
+
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+        setError('');
+        fetch(`/api/best?year=${year}`)
+            .then(async (res) => {
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to load');
+                return data;
+            })
+            .then((data) => {
+                if (cancelled) return;
+                setAlbums(data.albums || []);
+                setRange({ from: data.from, to: data.to });
+            })
+            .catch((e) => {
+                if (!cancelled) setError(e.message || 'Failed to load');
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, [year]);
+
+    const openAlbum = async (album: any) => {
+        if (openingId) return;
+        setOpeningId(album.id);
+        try {
+            const res = await fetch('/api/player/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${album.id}` }),
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || 'Playback failed');
+            }
+            router.push('/');
+        } catch (e: any) {
+            alert(`再生できませんでした: ${e.message}`);
+            setOpeningId(null);
+        }
+    };
+
     return (
-        <main className="min-h-screen bg-[#171310] text-[#f5efe6] p-6"
-            style={{ fontFamily: "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif" }}>
+        <main className="min-h-screen bg-[#171310] text-[#f5efe6] p-4 min-[560px]:p-6"
+            style={{
+                backgroundImage: 'radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px)',
+                backgroundSize: '18px 18px',
+                fontFamily: "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif",
+            }}>
+            <style>{`@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');`}</style>
             <div className="max-w-3xl mx-auto">
                 <Link href="/" className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-gray-200 transition">
                     <ArrowLeft size={14} />
                     <span>NowPlaying に戻る</span>
                 </Link>
-                <h1 className="mt-6 flex items-center gap-2 text-2xl font-bold">
-                    <Trophy size={22} />
-                    年間ベスト候補
-                </h1>
-                <p className="mt-3 text-sm text-gray-400">
-                    準備中です。ここに年セレクタと、スコア60点以上のアルバムをスコア順に並べた一覧が入ります。
-                </p>
+
+                <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
+                    <h1 className="flex items-center gap-2 text-2xl font-bold">
+                        <Trophy size={22} />
+                        年間ベスト候補
+                    </h1>
+                    <select
+                        value={year}
+                        onChange={(e) => setYear(parseInt(e.target.value, 10))}
+                        className="bg-white/5 border-2 border-[#f5efe6]/30 rounded-full px-3 py-1.5 text-sm font-bold text-[#f5efe6] focus:outline-none"
+                    >
+                        {years.map((y) => (
+                            <option key={y} value={y} className="bg-[#26221e]">{y}年</option>
+                        ))}
+                    </select>
+                </div>
+                {range && (
+                    <p className="mt-1 text-xs text-gray-500">
+                        対象期間: {range.from} 〜 {range.to} ／ スコア60点以上・アルバムのみ
+                        {albums.length > 0 ? ` ／ ${albums.length}枚` : ''}
+                    </p>
+                )}
+
+                {loading ? (
+                    <div className="flex items-center justify-center py-16 text-gray-400">
+                        <Loader2 size={20} className="animate-spin mr-2" />
+                        <span className="text-sm">読み込み中…</span>
+                    </div>
+                ) : error ? (
+                    <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
+                ) : albums.length === 0 ? (
+                    <p className="mt-8 text-sm text-gray-500">この期間の候補はまだありません。</p>
+                ) : (
+                    <div className="mt-4 space-y-1.5">
+                        {albums.map((a, i) => (
+                            <button
+                                key={a.id}
+                                onClick={() => openAlbum(a)}
+                                disabled={openingId !== null}
+                                className="w-full flex items-center gap-3 p-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] active:scale-[0.99] transition text-left disabled:opacity-60"
+                            >
+                                <span className="w-7 text-right text-sm font-bold text-gray-400 shrink-0">{i + 1}</span>
+                                <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-[#f5efe6] p-[2px]">
+                                    {a.image ? (
+                                        <Image src={a.image} alt={a.name} fill className="object-cover rounded-[4px]" />
+                                    ) : null}
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                    <span className="block text-sm font-bold truncate">{a.name}</span>
+                                    <span className="block text-xs text-gray-400 truncate">{a.artist}</span>
+                                </span>
+                                <span className="text-[11px] text-gray-500 shrink-0">{a.release_date}</span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#f5efe6] text-[#26221e] text-xs font-bold shrink-0">
+                                    ★ {a.score}
+                                </span>
+                                {openingId === a.id && <Loader2 size={14} className="animate-spin shrink-0" />}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
         </main>
     );

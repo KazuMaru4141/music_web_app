@@ -1,0 +1,52 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+
+// ---------------------------------------------------------------------------
+// GET /api/best?year=2026
+// Annual-best candidates: albums released in the eligibility window
+// (Dec 1 of year-1 .. Nov 30 of year), scored 60+, albums only,
+// ordered by score desc.
+// Albums table columns (verified against lib/supabase.ts):
+//   id / title / image_url / release_date / type / score / artist_id
+//   -> artist name lives in the artists table, joined via artist_id
+// ---------------------------------------------------------------------------
+export async function GET(req: NextRequest) {
+    const { searchParams } = new URL(req.url);
+    const now = new Date();
+    const parsed = parseInt(searchParams.get('year') || '', 10);
+    const year = Number.isFinite(parsed) ? parsed : now.getFullYear();
+
+    const from = `${year - 1}-12-01`;
+    const to = `${year}-11-30`;
+
+    const { data, error } = await supabase
+        .from('albums')
+        .select('*, artists(name)')
+        .gte('score', 60)
+        .gte('release_date', from)
+        .lte('release_date', to)
+        .order('score', { ascending: false });
+
+    if (error) {
+        console.error('Best candidates fetch failed:', error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    const albums = (data || [])
+        // Albums only (exclude singles / EPs / compilations when the
+        // type column is populated; rows without a type are kept)
+        .filter((a: any) => {
+            const t = a.type;
+            return !t || String(t).toLowerCase() === 'album';
+        })
+        .map((a: any) => ({
+            id: a.id,
+            name: a.title,
+            artist: a.artists?.name ?? '',
+            image: a.image_url ?? null,
+            score: a.score,
+            release_date: a.release_date,
+        }));
+
+    return NextResponse.json({ year, from, to, albums });
+}

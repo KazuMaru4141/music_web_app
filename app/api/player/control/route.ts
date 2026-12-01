@@ -3,7 +3,7 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 export async function POST(req: NextRequest) {
     try {
-        const { action } = await req.json();
+        const { action, context_uri } = await req.json();
 
         const accessToken = await getValidAccessToken();
         if (!accessToken) {
@@ -34,6 +34,14 @@ export async function POST(req: NextRequest) {
                     console.warn('Pause with deviceId failed, attempting generic pause...', e.message);
                     await spotifyApi.pause();
                 }
+                break;
+            case 'play_context':
+                // Start playing an album / playlist context (used by the
+                // best-candidates page: tap a row -> play that album)
+                if (!context_uri) {
+                    return NextResponse.json({ error: 'context_uri is required' }, { status: 400 });
+                }
+                await spotifyApi.play({ context_uri, device_id: deviceId });
                 break;
             case 'next':
                 await spotifyApi.skipToNext({ device_id: deviceId });
