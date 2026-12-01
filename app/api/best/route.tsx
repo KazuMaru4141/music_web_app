@@ -32,13 +32,18 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const albums = (data || [])
+    const matched = (data || [])
         // Albums only (exclude singles / EPs / compilations when the
         // type column is populated; rows without a type are kept)
         .filter((a: any) => {
             const t = a.type;
             return !t || String(t).toLowerCase() === 'album';
-        })
+        });
+    const total = matched.length;
+    // Full list (a Top-100 cap was tried on 2026-12-01 and reverted
+    // the same day - albums just outside the Top 100 matter too.
+    // A "show more" toggle may come back later if wanted.)
+    const albums = matched
         .map((a: any) => ({
             id: a.id,
             name: a.title,
@@ -50,5 +55,5 @@ export async function GET(req: NextRequest) {
             url: a.url ?? `https://open.spotify.com/album/${a.id}`,
         }));
 
-    return NextResponse.json({ year, from, to, albums });
+    return NextResponse.json({ year, from, to, total, albums });
 }
