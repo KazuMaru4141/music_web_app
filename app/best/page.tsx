@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Trophy, ArrowLeft, Loader2 } from 'lucide-react';
+import { Trophy, ArrowLeft, Loader2, Download } from 'lucide-react';
 
 // Annual-best candidates page.
 // Lists albums scored 60+ released in the eligibility window
@@ -45,6 +45,55 @@ export default function BestPage() {
             });
         return () => { cancelled = true; };
     }, [year]);
+
+    // Build the note-ready Markdown (no scores, with Spotify links)
+    // and download it as a file.
+    const downloadMarkdown = () => {
+        if (albums.length === 0) return;
+        const line = (a: any) => `[${a.artist}『${a.name}』](${a.url})`;
+        const out: string[] = [];
+        out.push(`# ${year}年 ベストアルバム`);
+        out.push('');
+        if (range) out.push(`対象期間: ${range.from} 〜 ${range.to}`);
+        out.push('');
+        out.push('## Top 10');
+        out.push('');
+        albums.slice(0, 10).forEach((a, i) => out.push(`${i + 1}. ${line(a)}`));
+        out.push('');
+
+        // Genre shelves from the DB genre (first genre wins,
+        // albums without a genre go to the last shelf)
+        const shelves = new Map<string, any[]>();
+        albums.forEach((a) => {
+            const g = a.genre ? String(a.genre).split(',')[0].trim() : '';
+            const key = g || 'その他';
+            if (!shelves.has(key)) shelves.set(key, []);
+            shelves.get(key)!.push(a);
+        });
+        const shelfNames = [...shelves.keys()].sort((x, y) =>
+            x === 'その他' ? 1 : y === 'その他' ? -1 : shelves.get(y)!.length - shelves.get(x)!.length);
+        out.push('## ジャンル別');
+        out.push('');
+        shelfNames.forEach((name) => {
+            out.push(`### ${name}`);
+            out.push('');
+            shelves.get(name)!.forEach((a) => out.push(`- ${line(a)}`));
+            out.push('');
+        });
+
+        out.push('## 全リスト');
+        out.push('');
+        albums.forEach((a, i) => out.push(`${i + 1}. ${line(a)}`));
+        out.push('');
+
+        const blob = new Blob([out.join('\n')], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const aEl = document.createElement('a');
+        aEl.href = url;
+        aEl.download = `best-albums-${year}.md`;
+        aEl.click();
+        URL.revokeObjectURL(url);
+    };
 
     const openAlbum = async (album: any) => {
         if (openingId) return;
@@ -94,6 +143,15 @@ export default function BestPage() {
                             <option key={y} value={y} className="bg-[#26221e]">{y}年</option>
                         ))}
                     </select>
+                    <button
+                        onClick={downloadMarkdown}
+                        disabled={albums.length === 0}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-sm font-bold hover:bg-white/10 transition disabled:opacity-40"
+                        title="note用Markdownをダウンロード"
+                    >
+                        <Download size={14} />
+                        <span>note書き出し</span>
+                    </button>
                 </div>
                 {range && (
                     <p className="mt-1 text-xs text-gray-500">

@@ -46,6 +46,8 @@ export async function GET(req: NextRequest) {
             image: a.image_url ?? null,
             score: a.score,
             release_date: a.release_date,
+            genre: a.genre ?? null,
+            url: a.url ?? `https://open.spotify.com/album/${a.id}`,
         }));
 
     return NextResponse.json({ year, from, to, albums });
