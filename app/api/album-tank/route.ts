@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from 'next/server';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
+import { supabase } from '@/lib/supabase';
+
+// ---------------------------------------------------------------------------
+// POST /api/album-tank
+// Body: { album_ids: string[] }
+//
+// Adds the top-3 popular tracks of each album to the AlbumTank playlist.
+// Rules (shared with the watcher's add_to_album_tank.py):
+//   - albums only (singles / EPs are skipped)
+//   - tracks shorter than 1 minute are excluded
+//   - tracks already in AlbumTank are not added again
+// On success, albums that exist in new_releases get added_to_tank_at set.
+// ---------------------------------------------------------------------------
+
+const ALBUM_TANK_PLAYLIST_ID = '6rLNo5wRAXwDSzyGwQQRsB';
+const MIN_DURATION_MS = 60_000;
+const TOP_N = 3;
+
+async function fetchTankTrackIds(): Promise<Set<string>> {
+    const ids = new Set<string>();
+    let offset = 0;
+    const limit = 100;
+    for (;;) {
+        const res = await spotifyApi.getPlaylistTracks(ALBUM_TANK_PLAYLIST_ID, { limit, offset });
+        const items = res.body.items || [];
+        for (const item of items) {
+            if (item.track?.id) ids.add(item.track.id);
+        }
+        if (items.length < limit) break;
+        offset += limit;
+    }
+    return ids;
+}
+
+async function fetchAlbumTrackIds(albumId: string): Promise<string[]> {
+    const ids: string[] = [];
+    let offset = 0;
+    const limit = 50;
+    for (;;) {
+        const res = await spotifyApi.getAlbumTracks(albumId, { limit, offset });
+        const items = res.body.items || [];
+        for (const t of items) ids.push(t.id);
+        if (items.length < limit) break;
+        offset += limit;
+    }
+    return ids;
+}
+
+export async function POST(req: NextRequest) {
+    try {
+        const { album_ids } = await req.json();
+        if (!Array.isArray(album_ids) || album_ids.length === 0) {
+            return NextResponse.json({ error: 'album_ids is required' }, { status: 400 });
+        }
+
+        const accessToken = await getValidAccessToken();
+        if (!accessToken) {
+            return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+        }
+        spotifyApi.setAccessToken(accessToken);
+
+        const tankIds = await fetchTankTrackIds();
+        const results: any[] = [];
+        let totalAdded = 0;
+
+        for (const albumId of album_ids) {
+            try {
+                const albumRes = await spotifyApi.getAlbum(albumId);
+                const album = albumRes.body as any;
+                if (album.album_type !== 'album') {
+                    results.push({ album_id: albumId, status: 'skipped', added: 0, reason: `type is ${album.album_type}` });
+                    continue;
+                }
+
+                const trackIds = await fetchAlbumTrackIds(albumId);
+                const fullTracks: any[] = [];
+                for (let i = 0; i < trackIds.length; i += 50) {
+                    const chunk = trackIds.slice(i, i + 50);
+                    const res = await spotifyApi.getTracks(chunk);
+                    fullTracks.push(...((res.body as any).tracks || []));
+                }
+
+                const picked = fullTracks
+                    .filter((t) => t && t.duration_ms >= MIN_DURATION_MS)
+                    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+                    .slice(0, TOP_N)
+                    .filter((t) => !tankIds.has(t.id));
+
+                if (picked.length === 0) {
+                    results.push({ album_id: albumId, status: 'skipped', added: 0, reason: 'no new tracks to add' });
+                    continue;
+                }
+
+                const uris = picked.map((t) => t.uri);
+                await spotifyApi.addTracksToPlaylist(ALBUM_TANK_PLAYLIST_ID, uris);
+                picked.forEach((t) => tankIds.add(t.id));
+                totalAdded += picked.length;
+
+                // Stamp the inbox row if this album came from the watcher
+                await supabase
+                    .from('new_releases')
+                    .update({ added_to_tank_at: new Date().toISOString() })
+                    .eq('album_id', albumId);
+
+                results.push({ album_id: albumId, status: 'added', added: picked.length });
+            } catch (e: any) {
+                results.push({ album_id: albumId, status: 'error', added: 0, reason: e.message || 'unknown error' });
+            }
+        }
+
+        return NextResponse.json({ success: true, total_added: totalAdded, results });
+    } catch (error: any) {
+        console.error('AlbumTank API Error:', error);
+        return NextResponse.json({ error: error.message || 'Failed to add to AlbumTank' }, { status: 500 });
+    }
+}
