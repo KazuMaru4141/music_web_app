@@ -6,9 +6,10 @@ import { supabase } from '@/lib/supabase';
 // POST /api/album-tank
 // Body: { album_ids: string[] }
 //
-// Adds the top-3 popular tracks of each album to the AlbumTank playlist.
-// Rules (shared with the watcher's add_to_album_tank.py):
+// Adds up to the top-3 popular unrated tracks of each album to AlbumTank.
+// Rules:
 //   - albums only (singles / EPs are skipped)
+//   - only unrated tracks are eligible (no songs row, or songs.rating = 0)
 //   - tracks shorter than 1 minute are excluded
 //   - tracks already in AlbumTank are not added again
 // On success, albums that exist in new_releases get added_to_tank_at set.
@@ -48,6 +49,16 @@ async function fetchAlbumTrackIds(albumId: string): Promise<string[]> {
     return ids;
 }
 
+async function fetchRatedTrackIds(albumId: string): Promise<Set<string>> {
+    const { data, error } = await supabase
+        .from('songs')
+        .select('id')
+        .eq('album_id', albumId)
+        .gt('rating', 0);
+    if (error) throw error;
+    return new Set((data || []).map((row: any) => row.id));
+}
+
 export async function POST(req: NextRequest) {
     try {
         const { album_ids } = await req.json();
@@ -82,14 +93,16 @@ export async function POST(req: NextRequest) {
                     fullTracks.push(...((res.body as any).tracks || []));
                 }
 
+                const ratedIds = await fetchRatedTrackIds(albumId);
                 const picked = fullTracks
                     .filter((t) => t && t.duration_ms >= MIN_DURATION_MS)
+                    .filter((t) => !tankIds.has(t.id))
+                    .filter((t) => !ratedIds.has(t.id))
                     .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
-                    .slice(0, TOP_N)
-                    .filter((t) => !tankIds.has(t.id));
+                    .slice(0, TOP_N);
 
                 if (picked.length === 0) {
-                    results.push({ album_id: albumId, status: 'skipped', added: 0, reason: 'no new tracks to add' });
+                    results.push({ album_id: albumId, status: 'skipped', added: 0, reason: '未再生の追加対象がありません' });
                     continue;
                 }
 
