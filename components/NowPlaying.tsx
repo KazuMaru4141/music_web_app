@@ -233,6 +233,27 @@ export default function NowPlaying() {
     const hiddenAtRef = useRef(0);
     const fetchSeqRef = useRef(0);
 
+    // --- Debug logging (temporary: track-switch freeze investigation) ---
+    // Events are posted to /api/debug/log and land in the Vercel runtime
+    // logs as [NPLOG] lines, so a freeze can be reconstructed afterwards.
+    const sessionIdRef = useRef('');
+    if (!sessionIdRef.current) {
+        sessionIdRef.current = Math.random().toString(36).slice(2, 8);
+    }
+    const pageLoadedAtRef = useRef(Date.now());
+    const npLog = (event: string, data?: Record<string, unknown>) => {
+        const payload = { sid: sessionIdRef.current, t: Date.now() - pageLoadedAtRef.current, event, ...(data || {}) };
+        try { console.log('[NPLOG]', JSON.stringify(payload)); } catch { /* ignore */ }
+        try {
+            fetch('/api/debug/log', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                keepalive: true,
+            }).catch(() => { /* ignore */ });
+        } catch { /* ignore */ }
+    };
+
     // Refs for keyboard shortcut (avoid re-registering listeners on every render)
     const trackRef = useRef<any>(null);
     const autoNextRef = useRef(true);
@@ -258,6 +279,8 @@ export default function NowPlaying() {
     // Full data fetch (heavy - called only when track changes)
     const fetchFullTrackData = async () => {
         const seq = ++fetchSeqRef.current;
+        const fullStartedAt = Date.now();
+        npLog('full_start', { seq });
         try {
             const res = await fetchWithTimeout('/api/player/now-playing');
             if (res.status === 401) {
@@ -266,7 +289,11 @@ export default function NowPlaying() {
             }
             const data = await res.json();
             // A newer fetch has started since this one: discard this stale result
-            if (seq !== fetchSeqRef.current) return;
+            if (seq !== fetchSeqRef.current) {
+                npLog('full_discarded', { seq, id: data.id ?? null, latencyMs: Date.now() - fullStartedAt });
+                return;
+            }
+            npLog('full_result', { seq, id: data.id ?? null, latencyMs: Date.now() - fullStartedAt });
             if (!data.id) {
                 // Nothing playing at all. A paused track still comes with an
                 // id (and is_playing: false) - keep it on screen in that case.
@@ -279,6 +306,7 @@ export default function NowPlaying() {
             }
         } catch (e) {
             console.error(e);
+            npLog('full_error', { seq, message: String((e as any)?.message || e), latencyMs: Date.now() - fullStartedAt });
         } finally {
             if (seq === fetchSeqRef.current) {
                 setLoading(false);
@@ -291,12 +319,18 @@ export default function NowPlaying() {
         if (pollInFlightRef.current) {
             // Safety valve: a poll stuck for over 20s is treated as dead
             // and the latch is released, so polling can never stop forever
-            if (Date.now() - pollStartedAtRef.current < 20000) return undefined;
+            if (Date.now() - pollStartedAtRef.current < 20000) {
+                npLog('poll_skipped_latch', { inFlightMs: Date.now() - pollStartedAtRef.current });
+                return undefined;
+            }
+            npLog('poll_valve_release', { inFlightMs: Date.now() - pollStartedAtRef.current });
             pollInFlightRef.current = false;
         }
         pollInFlightRef.current = true;
         pollStartedAtRef.current = Date.now();
         lastPollAtRef.current = Date.now();
+        const pollStartedAt = pollStartedAtRef.current;
+        npLog('poll_start', {});
         try {
             const res = await fetchWithTimeout('/api/player/now-playing?minimal=true');
             if (res.status === 401) {
@@ -304,16 +338,18 @@ export default function NowPlaying() {
                 return undefined;
             }
             const data = await res.json();
+            const prevTrackId = lastTrackIdRef.current;
 
             if (!data.id) {
                 // Nothing playing at all (paused tracks have an id - keep them)
+                npLog('poll_result', { id: null, prevId: prevTrackId, latencyMs: Date.now() - pollStartedAt });
                 setTrack(null);
                 lastTrackIdRef.current = null;
                 return null;
             }
 
             // Check if track changed
-            if (data.id !== lastTrackIdRef.current) {
+            if (data.id !== prevTrackId) {
                 // Mark as seen BEFORE the heavy full fetch: otherwise the
                 // retry polls keep re-detecting the same change and spawn
                 // duplicate full fetches that discard each other's results
@@ -332,9 +368,11 @@ export default function NowPlaying() {
                     ...(data.shuffle_state !== undefined ? { shuffle_state: data.shuffle_state } : {})
                 } : prev);
             }
+            npLog('poll_result', { id: data.id, prevId: prevTrackId, changed: data.id !== prevTrackId, progressMs: data.progress_ms ?? null, isPlaying: data.is_playing ?? null, latencyMs: Date.now() - pollStartedAt });
             return data.id;
         } catch (e) {
             console.error(e);
+            npLog('poll_error', { message: String((e as any)?.message || e), latencyMs: Date.now() - pollStartedAt });
             return undefined;
         } finally {
             pollInFlightRef.current = false;
@@ -344,18 +382,24 @@ export default function NowPlaying() {
     // Poll until the track id actually changes (Spotify propagation lag).
     // Used after next/previous and at the predicted natural end of a track.
     const waitForTrackChange = async (prevId: string | null) => {
+        npLog('wait_start', { prevId });
         // Spotify's currently-playing view can lag ~10s behind the actual
         // (instant) audio switch, so keep checking for about 12 seconds
         // before falling back to the regular 15s poll.
         for (let i = 0; i < 9; i++) {
             const id = await pollTrack();
-            if (id && id !== prevId) return true;
+            if (id && id !== prevId) {
+                npLog('wait_end', { prevId, found: true, attempts: i + 1 });
+                return true;
+            }
             if (i < 8) await new Promise(r => setTimeout(r, 1200));
         }
         // Detection missed (e.g. polls were starved while backgrounded):
         // force one full fetch so the display resyncs with the audio
         // instead of staying on the old track.
+        npLog('wait_fallback_full', { prevId });
         await fetchFullTrackData();
+        npLog('wait_end', { prevId, found: false, attempts: 9 });
         return false;
     };
 
@@ -462,6 +506,7 @@ export default function NowPlaying() {
     }, []);  // No dependencies - uses refs for latest state
 
     const handleControl = async (action: 'play' | 'pause' | 'next' | 'previous') => {
+        npLog('control', { action });
         if (controlLoading) return;
         setControlLoading(true);
         const prevId = lastTrackIdRef.current;
@@ -558,16 +603,27 @@ export default function NowPlaying() {
     }, [autoNext]);
 
     useEffect(() => {
+        npLog('mount', {});
         fetchFullTrackData(); // Initial full fetch
-        const interval = setInterval(pollTrack, 15000); // Lightweight polling
+        const interval = setInterval(() => {
+            // If the timer was throttled / the page was frozen, the gap
+            // since the last poll start grows far beyond the 15s cadence.
+            const gap = lastPollAtRef.current ? Date.now() - lastPollAtRef.current : 0;
+            if (gap > 20000) {
+                npLog('poll_gap', { gapMs: gap });
+            }
+            pollTrack();
+        }, 15000); // Lightweight polling
 
         // Poll immediately when returning to the foreground (background tabs throttle timers)
         const onVisible = () => {
             if (document.visibilityState === 'hidden') {
                 hiddenAtRef.current = Date.now();
+                npLog('visibility_hidden', {});
                 return;
             }
             if (document.visibilityState !== 'visible') return;
+            npLog('visibility_visible', { hiddenMs: hiddenAtRef.current ? Date.now() - hiddenAtRef.current : 0 });
             // Away for a while: the track may have changed more than once
             // in the background - resync with a full fetch, not just a poll
             if (hiddenAtRef.current && Date.now() - hiddenAtRef.current > 10000) {
@@ -581,6 +637,7 @@ export default function NowPlaying() {
         window.addEventListener('focus', onVisible);
 
         return () => {
+            npLog('unmount', {});
             clearInterval(interval);
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('focus', onVisible);
@@ -601,9 +658,14 @@ export default function NowPlaying() {
         const progress = track.progress_ms || 0;
         if (duration <= 0) return;
         const remaining = duration - progress;
-        if (remaining <= 0) return;
+        if (remaining <= 0) {
+            npLog('end_timer_skipped', { trackId: track.id, remainingMs: remaining, progressMs: progress, durationMs: duration });
+            return;
+        }
         const prevId = track.id;
+        npLog('end_timer_armed', { trackId: track.id, remainingMs: remaining });
         const timer = setTimeout(() => {
+            npLog('end_timer_fired', { trackId: prevId });
             waitForTrackChange(prevId);
         }, remaining + 800);
         return () => clearTimeout(timer);
