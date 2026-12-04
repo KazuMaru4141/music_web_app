@@ -72,7 +72,7 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
             countPlays((q) => q),
             artist ? countPlays((q) => q.eq('artist_key', artistKey)) : Promise.resolve(0),
             artist && album
-                ? countPlays((q) => q.eq('artist_key', artistKey).eq('album_title', album))
+                ? countPlays((q) => q.eq('artist_key', artistKey).eq('album_key', normalizeKey(album)))
                 : Promise.resolve(0),
             artist && track
                 ? countPlays((q) => q.eq('artist_key', artistKey).eq('track_key', trackKey))
