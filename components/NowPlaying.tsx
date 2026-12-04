@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw, ArrowLeftRight, Trophy, Library } from 'lucide-react';
+import AlbumTankButton from '@/components/AlbumTankButton';
 
 // ---------------------------------------------------------------------------
 // Album-art palette extraction (A-dark theme)
@@ -841,6 +842,11 @@ export default function NowPlaying() {
                     >
                         <Library size={16} />
                     </Link>
+                    <AlbumTankButton
+                        key={track.album_id}
+                        albumId={track.album_id}
+                        className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                    />
                 </div>
             </div>
 
