@@ -26,13 +26,24 @@ const TAIL_KEYWORDS = [
 
 export function normalizeKey(text: string): string {
     if (!text) return '';
-    let t = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+    // Fold Latin accents only; keep other scripts (e.g. Japanese) intact
+    let folded = '';
+    for (const c of text) {
+        if (c.codePointAt(0)! < 0x250) {
+            folded += c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        } else {
+            folded += c;
+        }
+    }
+    let t = folded.toLowerCase();
     t = t.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ');
-    if (t.includes(' - ')) {
-        const [head, tail] = t.split(' - ', 2);
+    const dash = t.indexOf(' - ');
+    if (dash >= 0) {
+        const head = t.slice(0, dash);
+        const tail = t.slice(dash + 3);
         if (TAIL_KEYWORDS.some((k) => tail.includes(k))) t = head;
     }
-    t = t.replace(/[^a-z0-9]+/g, ' ');
+    t = t.replace(/[^\p{L}\p{N}]+/gu, ' ');
     return t.replace(/\s+/g, ' ').trim();
 }
 
