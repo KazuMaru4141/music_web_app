@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw, ArrowLeftRight, Trophy } from 'lucide-react';
-import AlbumTankButton from '@/components/AlbumTankButton';
+import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw, ArrowLeftRight, Trophy, Library } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // Album-art palette extraction (A-dark theme)
@@ -229,6 +228,8 @@ export default function NowPlaying() {
     // Polling guards: in-flight flag, last poll timestamp, full-fetch sequence
     const lastPollAtRef = useRef(0);
     const pollInFlightRef = useRef(false);
+    const pollStartedAtRef = useRef(0);
+    const hiddenAtRef = useRef(0);
     const fetchSeqRef = useRef(0);
 
     // Refs for keyboard shortcut (avoid re-registering listeners on every render)
@@ -239,11 +240,25 @@ export default function NowPlaying() {
 
     const showToast = (message: string) => setToast(message);
 
+    // Fetch with a hard timeout: a request that hangs (suspended network
+    // in a background tab, a stalled connection) must never wedge the
+    // polling loop - without this, one stuck request latches the
+    // in-flight guard and the display stops following the audio for good.
+    const fetchWithTimeout = async (url: string, ms = 10000): Promise<Response> => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms);
+        try {
+            return await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+        } finally {
+            clearTimeout(timer);
+        }
+    };
+
     // Full data fetch (heavy - called only when track changes)
     const fetchFullTrackData = async () => {
         const seq = ++fetchSeqRef.current;
         try {
-            const res = await fetch('/api/player/now-playing');
+            const res = await fetchWithTimeout('/api/player/now-playing');
             if (res.status === 401) {
                 setError('Please login');
                 return;
@@ -272,11 +287,17 @@ export default function NowPlaying() {
 
     // Minimal poll (lightweight - called every 15 seconds, and on return to foreground)
     const pollTrack = async (): Promise<string | null | undefined> => {
-        if (pollInFlightRef.current) return undefined;
+        if (pollInFlightRef.current) {
+            // Safety valve: a poll stuck for over 20s is treated as dead
+            // and the latch is released, so polling can never stop forever
+            if (Date.now() - pollStartedAtRef.current < 20000) return undefined;
+            pollInFlightRef.current = false;
+        }
         pollInFlightRef.current = true;
+        pollStartedAtRef.current = Date.now();
         lastPollAtRef.current = Date.now();
         try {
-            const res = await fetch('/api/player/now-playing?minimal=true');
+            const res = await fetchWithTimeout('/api/player/now-playing?minimal=true');
             if (res.status === 401) {
                 setError('Please login');
                 return undefined;
@@ -330,6 +351,10 @@ export default function NowPlaying() {
             if (id && id !== prevId) return true;
             if (i < 8) await new Promise(r => setTimeout(r, 1200));
         }
+        // Detection missed (e.g. polls were starved while backgrounded):
+        // force one full fetch so the display resyncs with the audio
+        // instead of staying on the old track.
+        await fetchFullTrackData();
         return false;
     };
 
@@ -537,7 +562,17 @@ export default function NowPlaying() {
 
         // Poll immediately when returning to the foreground (background tabs throttle timers)
         const onVisible = () => {
-            if (document.visibilityState === 'visible' && Date.now() - lastPollAtRef.current > 3000) {
+            if (document.visibilityState === 'hidden') {
+                hiddenAtRef.current = Date.now();
+                return;
+            }
+            if (document.visibilityState !== 'visible') return;
+            // Away for a while: the track may have changed more than once
+            // in the background - resync with a full fetch, not just a poll
+            if (hiddenAtRef.current && Date.now() - hiddenAtRef.current > 10000) {
+                hiddenAtRef.current = 0;
+                fetchFullTrackData();
+            } else if (Date.now() - lastPollAtRef.current > 3000) {
                 pollTrack();
             }
         };
@@ -799,11 +834,13 @@ export default function NowPlaying() {
                     >
                         <Trophy size={16} />
                     </Link>
-                    <AlbumTankButton
-                        key={track.album_id}
-                        albumId={track.album_id}
+                    <Link
+                        href="/library"
                         className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
-                    />
+                        title="Library"
+                    >
+                        <Library size={16} />
+                    </Link>
                 </div>
             </div>
 

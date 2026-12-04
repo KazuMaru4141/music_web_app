@@ -1,0 +1,204 @@
+import { createClient } from '@supabase/supabase-js';
+import { NextRequest, NextResponse } from 'next/server';
+
+// GET /api/reports?type=month&value=2026-12   (or type=year&value=2026)
+// All aggregation is JST-based. Defaults to the current JST month.
+const supabaseAdmin = createClient(
+    (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } }
+);
+
+const JST = 9 * 60 * 60 * 1000;
+const jstParts = (d: Date) => {
+    const s = new Date(d.getTime() + JST);
+    return {
+        y: s.getUTCFullYear(), m: s.getUTCMonth(), day: s.getUTCDate(),
+        hour: s.getUTCHours(), dow: s.getUTCDay(),
+        date: `${s.getUTCFullYear()}-${String(s.getUTCMonth() + 1).padStart(2, '0')}-${String(s.getUTCDate()).padStart(2, '0')}`,
+    };
+};
+
+function periodRange(type: string, value: string) {
+    let start: Date, end: Date;
+    if (type === 'year') {
+        const y = parseInt(value, 10);
+        start = new Date(Date.UTC(y, 0, 1) - JST);
+        end = new Date(Date.UTC(y + 1, 0, 1) - JST);
+    } else {
+        const [y, m] = value.split('-').map((v) => parseInt(v, 10));
+        start = new Date(Date.UTC(y, m - 1, 1) - JST);
+        end = new Date(Date.UTC(y, m, 1) - JST);
+    }
+    const prevStart = new Date(start.getTime() - (end.getTime() - start.getTime()));
+    // For months, "previous period" should be the previous calendar month,
+    // not start-minus-length; recompute properly:
+    if (type !== 'year') {
+        const [y, m] = value.split('-').map((v) => parseInt(v, 10));
+        const ps = new Date(Date.UTC(y, m - 2, 1) - JST);
+        return { start, end, prevStart: ps, prevEnd: start };
+    }
+    const y = parseInt(value, 10);
+    return {
+        start, end,
+        prevStart: new Date(Date.UTC(y - 1, 0, 1) - JST),
+        prevEnd: start,
+    };
+}
+
+async function fetchPeriodRows(start: Date, end: Date) {
+    const rows: any[] = [];
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabaseAdmin
+            .from('plays')
+            .select('played_at, artist_key, artist_name, track_key, track_title, album_key, album_title, spotify_album_id')
+            .gte('played_at', start.toISOString())
+            .lt('played_at', end.toISOString())
+            .order('played_at', { ascending: true })
+            .range(from, from + PAGE - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < PAGE) break;
+    }
+    return rows;
+}
+
+async function countBetween(start: Date, end: Date) {
+    const { count, error } = await supabaseAdmin
+        .from('plays')
+        .select('id', { count: 'exact', head: true })
+        .gte('played_at', start.toISOString())
+        .lt('played_at', end.toISOString());
+    if (error) throw error;
+    return count ?? 0;
+}
+
+export async function GET(req: NextRequest) {
+    try {
+        const { searchParams } = new URL(req.url);
+        const type = searchParams.get('type') === 'year' ? 'year' : 'month';
+        const nowJst = jstParts(new Date());
+        const value =
+            searchParams.get('value') ||
+            (type === 'year'
+                ? String(nowJst.y)
+                : `${nowJst.y}-${String(nowJst.m + 1).padStart(2, '0')}`);
+
+        const { start, end, prevStart, prevEnd } = periodRange(type, value);
+        const [rows, prevTotal, ratioRes] = await Promise.all([
+            fetchPeriodRows(start, end),
+            countBetween(prevStart, prevEnd),
+            supabaseAdmin.rpc('report_ratio', {
+                p_start: start.toISOString(),
+                p_end: end.toISOString(),
+            }),
+        ]);
+        if (ratioRes.error) throw ratioRes.error;
+
+        // ---- aggregate in JS ----
+        const artistMap = new Map<string, { name: string; plays: number }>();
+        const albumMap = new Map<string, { artist: string; title: string; plays: number; albumId: string | null }>();
+        const trackMap = new Map<string, { artist: string; title: string; plays: number }>();
+        const dailyMap = new Map<string, number>();
+        const weekday = [0, 0, 0, 0, 0, 0, 0]; // Mon..Sun
+        const clock = new Array(24).fill(0);
+
+        for (const r of rows) {
+            const a = artistMap.get(r.artist_key) || { name: r.artist_name, plays: 0 };
+            a.plays++; artistMap.set(r.artist_key, a);
+
+            const ak = `${r.artist_key}\t${r.album_key || ''}`;
+            const al = albumMap.get(ak) || { artist: r.artist_name, title: r.album_title || '', plays: 0, albumId: null };
+            al.plays++;
+            if (!al.albumId && r.spotify_album_id) al.albumId = r.spotify_album_id;
+            albumMap.set(ak, al);
+
+            const tk = `${r.artist_key}\t${r.track_key}`;
+            const t = trackMap.get(tk) || { artist: r.artist_name, title: r.track_title, plays: 0 };
+            t.plays++; trackMap.set(tk, t);
+
+            const p = jstParts(new Date(r.played_at));
+            dailyMap.set(p.date, (dailyMap.get(p.date) || 0) + 1);
+            weekday[(p.dow + 6) % 7]++;
+            clock[p.hour]++;
+        }
+
+        // Album score / release decade via the albums table (spotify id match)
+        const albumIds = [...new Set([...albumMap.values()].map((a) => a.albumId).filter(Boolean))] as string[];
+        const albumInfo = new Map<string, { score: number | null; release_date: string | null }>();
+        for (let i = 0; i < albumIds.length; i += 100) {
+            const { data, error } = await supabaseAdmin
+                .from('albums')
+                .select('id, score, release_date')
+                .in('id', albumIds.slice(i, i + 100));
+            if (error) throw error;
+            (data || []).forEach((a: any) => albumInfo.set(a.id, { score: a.score, release_date: a.release_date }));
+        }
+
+        const decadeMap = new Map<string, number>();
+        let decadeKnownPlays = 0;
+        const topAlbums = [...albumMap.values()]
+            .sort((x, y) => y.plays - x.plays)
+            .slice(0, 10)
+            .map((a) => {
+                const info = a.albumId ? albumInfo.get(a.albumId) : undefined;
+                return { artist: a.artist, title: a.title, plays: a.plays, score: info?.score ?? null };
+            });
+        for (const a of albumMap.values()) {
+            const info = a.albumId ? albumInfo.get(a.albumId) : undefined;
+            if (info?.release_date) {
+                const yr = parseInt(String(info.release_date).slice(0, 4), 10);
+                if (!isNaN(yr)) {
+                    const label = `${Math.floor(yr / 10) * 10}s`;
+                    decadeMap.set(label, (decadeMap.get(label) || 0) + a.plays);
+                    decadeKnownPlays += a.plays;
+                }
+            }
+        }
+        const decades = [...decadeMap.entries()]
+            .map(([decade, plays]) => ({ decade, plays }))
+            .sort((x, y) => x.decade.localeCompare(y.decade));
+
+        const daily: { date: string; plays: number }[] = [];
+        for (let d = new Date(start); d < end; d = new Date(d.getTime() + 86400000)) {
+            const key = jstParts(d).date;
+            daily.push({ date: key, plays: dailyMap.get(key) || 0 });
+        }
+
+        const ratioRow = (ratioRes.data || [])[0] || {};
+        const distinctTracks = Number(ratioRow.distinct_tracks || 0);
+        const returningTracks = Number(ratioRow.returning_tracks || 0);
+        const distinctArtists = Number(ratioRow.distinct_artists || 0);
+        const returningArtists = Number(ratioRow.returning_artists || 0);
+
+        const total = rows.length;
+        return NextResponse.json({
+            type, value,
+            start: start.toISOString(), end: end.toISOString(),
+            summary: {
+                total,
+                uniqueArtists: artistMap.size,
+                uniqueAlbums: albumMap.size,
+                uniqueTracks: trackMap.size,
+                prevTotal,
+                diffPct: prevTotal > 0 ? Math.round(((total - prevTotal) / prevTotal) * 1000) / 10 : null,
+            },
+            topArtists: [...artistMap.values()].sort((x, y) => y.plays - x.plays).slice(0, 10),
+            topAlbums,
+            topTracks: [...trackMap.values()].sort((x, y) => y.plays - x.plays).slice(0, 10),
+            daily, weekday, clock,
+            decades,
+            decadeCoverage: total > 0 ? Math.round((decadeKnownPlays / total) * 1000) / 10 : 0,
+            ratio: {
+                newTracks: distinctTracks - returningTracks,
+                returningTracks,
+                newArtists: distinctArtists - returningArtists,
+                returningArtists,
+            },
+        });
+    } catch (e: any) {
+        console.error('Reports API Error:', e);
+        return NextResponse.json({ error: e.message || 'Failed to load report' }, { status: 500 });
+    }
+}
