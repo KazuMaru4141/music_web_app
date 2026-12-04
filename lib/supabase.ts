@@ -6,6 +6,20 @@ const supabaseKey = process.env.SUPABASE_ANON_KEY!;
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
 /**
+ * Normalize a Spotify release_date to a full YYYY-MM-DD date (or null).
+ * Spotify returns partial dates depending on release_date_precision:
+ * "1997" (year) or "1997-06" (month), which Postgres date columns reject.
+ */
+function normalizeReleaseDate(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const v = value.trim();
+    if (/^\d{4}$/.test(v)) return `${v}-01-01`;
+    if (/^\d{4}-\d{2}$/.test(v)) return `${v}-01`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    return null;
+}
+
+/**
  * Save or update a liked song in the songs table
  * Also saves all album tracks if provided
  */
@@ -198,7 +212,7 @@ async function saveAlbumFromTrack(album: any, track: any) {
         title: album.name,
         image_url: album.images?.[0]?.url || null,
         url: album.external_urls?.spotify || '',
-        release_date: album.release_date || null,
+        release_date: normalizeReleaseDate(album.release_date),
         genre: null,
         type: album.album_type || album.type || null,
         total_tracks: album.total_tracks || null,
@@ -321,7 +335,7 @@ export async function saveAlbum(album: any) {
         title: album.name,
         image_url: album.images?.[0]?.url || null,
         url: album.external_urls?.spotify || '',
-        release_date: album.release_date || null,
+        release_date: normalizeReleaseDate(album.release_date),
         genre: (album.genres || []).join(', ') || null,
         type: album.album_type || album.type || null,
         total_tracks: album.total_tracks || null,
