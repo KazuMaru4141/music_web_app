@@ -1,86 +1,111 @@
-const API_KEY = process.env.LASTFM_API_KEY!;
-const USERNAME = process.env.LASTFM_USERNAME!;
-const BASE_URL = 'https://ws.audioscrobbler.com/2.0/';
+import { createClient } from '@supabase/supabase-js';
 
-async function fetchLastFm(method: string, params: Record<string, string> = {}) {
-    const url = new URL(BASE_URL);
-    url.searchParams.append('method', method);
-    url.searchParams.append('api_key', API_KEY);
-    url.searchParams.append('user', USERNAME);
-    url.searchParams.append('format', 'json');
+// ============================================================
+// Play counts & genre, now served from the self-hosted `plays`
+// and `artist_tags` tables (migrated from Last.fm on 2026-12-03/04).
+// Function signatures are unchanged from the Last.fm version so
+// callers (now-playing route) need no changes.
+// ============================================================
 
-    for (const [key, value] of Object.entries(params)) {
-        url.searchParams.append(key, value);
+const supabaseAdmin = createClient(
+    (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } }
+);
+
+// ----------------------------------------------------------------
+// Key normalization - MUST stay identical to the Python writers
+// (export_lastfm_plays.py / collect_recently_played.py):
+// NFKD, strip accents, lowercase, drop bracketed segments,
+// drop "- <tail>" when the tail is a version marker, keep [a-z0-9].
+// ----------------------------------------------------------------
+const TAIL_KEYWORDS = [
+    'remaster', 'remastered', 'live', 'version', 'edit', 'mix',
+    'acoustic', 'demo', 'bonus', 'radio', 'single', 'mono', 'stereo',
+];
+
+export function normalizeKey(text: string): string {
+    if (!text) return '';
+    let t = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+    t = t.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ');
+    if (t.includes(' - ')) {
+        const [head, tail] = t.split(' - ', 2);
+        if (TAIL_KEYWORDS.some((k) => tail.includes(k))) t = head;
     }
+    t = t.replace(/[^a-z0-9]+/g, ' ');
+    return t.replace(/\s+/g, ' ').trim();
+}
 
-    const res = await fetch(url.toString());
-    return res.json();
+async function countPlays(build: (q: any) => any): Promise<number> {
+    const q = build(
+        supabaseAdmin.from('plays').select('id', { count: 'exact', head: true })
+    );
+    const { count, error } = await q;
+    if (error) {
+        console.error('plays count error:', error);
+        return 0;
+    }
+    return count ?? 0;
 }
 
 export async function getUserPlayCounts(artist?: string, album?: string, track?: string) {
-    const stats = {
-        artist: 0,
-        album: 0,
-        track: 0,
-        today: 0, // Difficult to calculate accurately via simple API without iterating
-        month: 0,
-        total: 0
-    };
+    const stats = { artist: 0, album: 0, track: 0, today: 0, month: 0, total: 0 };
 
     try {
-        // JST date boundaries (today 00:00 and this month's 1st 00:00)
+        // JST date boundaries (today 00:00 and this month's 1st 00:00), as UTC ISO
         const now = new Date();
         const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
 
         const jstMidnightShifted = new Date(jstNow);
         jstMidnightShifted.setUTCHours(0, 0, 0, 0);
-        const jstMidnightUTC = new Date(jstMidnightShifted.getTime() - 9 * 60 * 60 * 1000);
-        const fromTimestamp = Math.floor(jstMidnightUTC.getTime() / 1000).toString();
+        const todayStartISO = new Date(jstMidnightShifted.getTime() - 9 * 60 * 60 * 1000).toISOString();
 
         const jstMonthStartShifted = new Date(jstNow);
         jstMonthStartShifted.setUTCDate(1);
         jstMonthStartShifted.setUTCHours(0, 0, 0, 0);
-        const jstMonthStartUTC = new Date(jstMonthStartShifted.getTime() - 9 * 60 * 60 * 1000);
-        const monthFromTimestamp = Math.floor(jstMonthStartUTC.getTime() / 1000).toString();
+        const monthStartISO = new Date(jstMonthStartShifted.getTime() - 9 * 60 * 60 * 1000).toISOString();
 
-        // All requests are independent - run them in parallel
-        // (sequential awaits here used to add seconds to every track change)
-        const [userInfo, artistInfo, albumInfo, trackInfo, recent, recentMonth] = await Promise.all([
-            fetchLastFm('user.getinfo'),
-            artist ? fetchLastFm('artist.getinfo', { artist, username: USERNAME }) : Promise.resolve(null),
-            artist && album ? fetchLastFm('album.getinfo', { artist, album, username: USERNAME }) : Promise.resolve(null),
-            artist && track ? fetchLastFm('track.getinfo', { artist, track, username: USERNAME }) : Promise.resolve(null),
-            fetchLastFm('user.getrecenttracks', { limit: '200', from: fromTimestamp }),
-            fetchLastFm('user.getrecenttracks', { limit: '1', from: monthFromTimestamp }),
+        const artistKey = artist ? normalizeKey(artist) : '';
+        const trackKey = track ? normalizeKey(track) : '';
+
+        const [total, artistCount, albumCount, trackCount, today, month] = await Promise.all([
+            countPlays((q) => q),
+            artist ? countPlays((q) => q.eq('artist_key', artistKey)) : Promise.resolve(0),
+            artist && album
+                ? countPlays((q) => q.eq('artist_key', artistKey).eq('album_title', album))
+                : Promise.resolve(0),
+            artist && track
+                ? countPlays((q) => q.eq('artist_key', artistKey).eq('track_key', trackKey))
+                : Promise.resolve(0),
+            countPlays((q) => q.gte('played_at', todayStartISO)),
+            countPlays((q) => q.gte('played_at', monthStartISO)),
         ]);
 
-        stats.total = parseInt(userInfo.user?.playcount || '0');
-        if (artistInfo) stats.artist = parseInt(artistInfo.artist?.stats?.userplaycount || '0');
-        if (albumInfo) stats.album = parseInt(albumInfo.album?.userplaycount || '0');
-        if (trackInfo) stats.track = parseInt(trackInfo.track?.userplaycount || '0');
-        stats.today = parseInt(recent.recenttracks?.['@attr']?.total || '0');
-        stats.month = parseInt(recentMonth.recenttracks?.['@attr']?.total || '0');
-
+        stats.total = total;
+        stats.artist = artistCount;
+        stats.album = albumCount;
+        stats.track = trackCount;
+        stats.today = today;
+        stats.month = month;
     } catch (e) {
-        console.error("LastFM Error:", e);
+        console.error('PlayCounts Error:', e);
     }
 
     return stats;
 }
 
 // ============================================================
-// Genre via Last.fm artist tags (Spotify genres are often empty)
+// Genre via the artist_tags snapshot (Last.fm top tags,
+// captured while Pro was active). Same filtering as before.
 // ============================================================
 
 const genreCache = new Map<string, string | null>();
 
-// Last.fm tags are folksonomy - filter out non-genre tags
 const JUNK_TAGS = new Set([
     'seen live', 'favorites', 'favourite', 'favorite', 'favourites',
     'my favorites', 'awesome', 'beautiful', 'amazing', 'love', 'music',
     'spotify', 'vinyl', 'cd', 'albums i own', 'owned', 'wishlist',
     'female vocalists', 'male vocalists', 'all', 'best of', 'live',
-    // Nationality / origin tags are not genres either
     'american', 'british', 'english', 'swedish', 'german', 'japanese',
     'canadian', 'australian', 'french', 'norwegian', 'danish', 'finnish',
     'icelandic', 'irish', 'scottish', 'welsh', 'korean', 'spanish',
@@ -97,20 +122,26 @@ export async function getArtistGenre(artistName: string): Promise<string | null>
 
     let genre: string | null = null;
     try {
-        const data = await fetchLastFm('artist.gettoptags', { artist: artistName });
-        const tags: { name: string; count: number }[] = data?.toptags?.tag || [];
+        const { data, error } = await supabaseAdmin
+            .from('artist_tags')
+            .select('tags')
+            .eq('artist_key', normalizeKey(artistName))
+            .single();
 
-        for (const tag of tags) {
-            const name = (tag.name || '').trim().toLowerCase();
-            if (!name) continue;
-            if (name === cacheKey) continue; // the artist name itself
-            if (JUNK_TAGS.has(name)) continue;
-            if (name.includes('seen live')) continue;
-            genre = name;
-            break;
+        if (!error && data) {
+            const tags: { name: string; count: number }[] = data.tags || [];
+            for (const tag of tags) {
+                const name = (tag.name || '').trim().toLowerCase();
+                if (!name) continue;
+                if (name === cacheKey) continue; // the artist name itself
+                if (JUNK_TAGS.has(name)) continue;
+                if (name.includes('seen live')) continue;
+                genre = tag.name;
+                break;
+            }
         }
     } catch (e) {
-        console.error("LastFM Genre Error:", e);
+        console.error('Genre Error:', e);
     }
 
     genreCache.set(cacheKey, genre);
