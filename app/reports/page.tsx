@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowLeft, Loader2, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Period report page: monthly/yearly summary, tops, heatmap,
@@ -142,6 +143,9 @@ export default function ReportsPage() {
                                     {data.topArtists.map((a: any, i: number) => (
                                         <div key={i} className="flex items-center gap-2 text-sm">
                                             <span className="w-5 text-right text-gray-500 text-xs">{i + 1}</span>
+                                            <span className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 bg-white/5">
+                                                {a.image ? <Image src={a.image} alt={a.name} fill className="object-cover" /> : null}
+                                            </span>
                                             <span className="flex-1 truncate font-bold">{a.name}</span>
                                             <span className="text-gray-400 text-xs">{a.plays}</span>
                                         </div>
@@ -154,6 +158,9 @@ export default function ReportsPage() {
                                     {data.topTracks.map((t: any, i: number) => (
                                         <div key={i} className="flex items-center gap-2 text-sm">
                                             <span className="w-5 text-right text-gray-500 text-xs">{i + 1}</span>
+                                            <span className="relative w-8 h-8 rounded overflow-hidden shrink-0 bg-white/5">
+                                                {t.image ? <Image src={t.image} alt={t.title} fill className="object-cover" /> : null}
+                                            </span>
                                             <span className="flex-1 min-w-0">
                                                 <span className="block truncate font-bold">{t.title}</span>
                                                 <span className="block truncate text-xs text-gray-400">{t.artist}</span>
@@ -171,6 +178,9 @@ export default function ReportsPage() {
                                 {data.topAlbums.map((a: any, i: number) => (
                                     <div key={i} className="flex items-center gap-2 text-sm">
                                         <span className="w-5 text-right text-gray-500 text-xs">{i + 1}</span>
+                                        <span className="relative w-10 h-10 rounded-md overflow-hidden shrink-0 bg-[#f5efe6] p-[2px]">
+                                            {a.image ? <Image src={a.image} alt={a.title} fill className="object-cover rounded-[4px]" /> : null}
+                                        </span>
                                         <span className="flex-1 min-w-0">
                                             <span className="block truncate font-bold">{a.title}</span>
                                             <span className="block truncate text-xs text-gray-400">{a.artist}</span>

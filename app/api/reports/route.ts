@@ -98,8 +98,8 @@ export async function GET(req: NextRequest) {
 
         // ---- aggregate in JS ----
         const artistMap = new Map<string, { name: string; plays: number }>();
-        const albumMap = new Map<string, { artist: string; title: string; plays: number; albumId: string | null }>();
-        const trackMap = new Map<string, { artist: string; title: string; plays: number }>();
+        const albumMap = new Map<string, { artist: string; title: string; plays: number; albumId: string | null; artistKey: string; albumKey: string }>();
+        const trackMap = new Map<string, { artist: string; title: string; plays: number; artistKey: string; albumKey: string; albumId: string | null }>();
         const dailyMap = new Map<string, number>();
         const weekday = [0, 0, 0, 0, 0, 0, 0]; // Mon..Sun
         const clock = new Array(24).fill(0);
@@ -109,14 +109,16 @@ export async function GET(req: NextRequest) {
             a.plays++; artistMap.set(r.artist_key, a);
 
             const ak = `${r.artist_key}\t${r.album_key || ''}`;
-            const al = albumMap.get(ak) || { artist: r.artist_name, title: r.album_title || '', plays: 0, albumId: null };
+            const al = albumMap.get(ak) || { artist: r.artist_name, title: r.album_title || '', plays: 0, albumId: null, artistKey: r.artist_key, albumKey: r.album_key || '' };
             al.plays++;
             if (!al.albumId && r.spotify_album_id) al.albumId = r.spotify_album_id;
             albumMap.set(ak, al);
 
             const tk = `${r.artist_key}\t${r.track_key}`;
-            const t = trackMap.get(tk) || { artist: r.artist_name, title: r.track_title, plays: 0 };
-            t.plays++; trackMap.set(tk, t);
+            const t = trackMap.get(tk) || { artist: r.artist_name, title: r.track_title, plays: 0, artistKey: r.artist_key, albumKey: r.album_key || '', albumId: null };
+            t.plays++;
+            if (!t.albumId && r.spotify_album_id) t.albumId = r.spotify_album_id;
+            trackMap.set(tk, t);
 
             const p = jstParts(new Date(r.played_at));
             dailyMap.set(p.date, (dailyMap.get(p.date) || 0) + 1);
@@ -124,17 +126,41 @@ export async function GET(req: NextRequest) {
             clock[p.hour]++;
         }
 
-        // Album score / release decade via the albums table (spotify id match)
+        // Album info (score / release date / image):
+        // 1) exact match by Spotify album id where the play has one
+        // 2) normalized-key match via the match_albums RPC for the rest
+        type AlbumInfo = { score: number | null; release_date: string | null; image_url: string | null };
         const albumIds = [...new Set([...albumMap.values()].map((a) => a.albumId).filter(Boolean))] as string[];
-        const albumInfo = new Map<string, { score: number | null; release_date: string | null }>();
+        const albumInfo = new Map<string, AlbumInfo>();
         for (let i = 0; i < albumIds.length; i += 100) {
             const { data, error } = await supabaseAdmin
                 .from('albums')
-                .select('id, score, release_date')
+                .select('id, score, release_date, image_url')
                 .in('id', albumIds.slice(i, i + 100));
             if (error) throw error;
-            (data || []).forEach((a: any) => albumInfo.set(a.id, { score: a.score, release_date: a.release_date }));
+            (data || []).forEach((a: any) => albumInfo.set(a.id, { score: a.score, release_date: a.release_date, image_url: a.image_url }));
         }
+        // groupInfo is keyed by the album-group key (artist_key + album_key)
+        const groupInfo = new Map<string, AlbumInfo>();
+        const unresolved: { a: string; b: string }[] = [];
+        for (const [gk, g] of albumMap.entries()) {
+            const byId = g.albumId ? albumInfo.get(g.albumId) : undefined;
+            if (byId) groupInfo.set(gk, byId);
+            else unresolved.push({ a: g.artistKey, b: g.albumKey });
+        }
+        for (let i = 0; i < unresolved.length; i += 500) {
+            const { data, error } = await supabaseAdmin.rpc('match_albums', {
+                pairs: unresolved.slice(i, i + 500),
+            });
+            if (error) throw error;
+            (data || []).forEach((m: any) => {
+                groupInfo.set(`${m.artist_key}\t${m.album_key}`, {
+                    score: m.score, release_date: m.release_date, image_url: m.image_url,
+                });
+            });
+        }
+        const infoFor = (artistKey: string, albumKey: string, albumId: string | null): AlbumInfo | undefined =>
+            (albumId ? albumInfo.get(albumId) : undefined) || groupInfo.get(`${artistKey}\t${albumKey}`);
 
         const decadeMap = new Map<string, number>();
         let decadeKnownPlays = 0;
@@ -142,11 +168,11 @@ export async function GET(req: NextRequest) {
             .sort((x, y) => y.plays - x.plays)
             .slice(0, 10)
             .map((a) => {
-                const info = a.albumId ? albumInfo.get(a.albumId) : undefined;
-                return { artist: a.artist, title: a.title, plays: a.plays, score: info?.score ?? null };
+                const info = infoFor(a.artistKey, a.albumKey, a.albumId);
+                return { artist: a.artist, title: a.title, plays: a.plays, score: info?.score ?? null, image: info?.image_url ?? null };
             });
         for (const a of albumMap.values()) {
-            const info = a.albumId ? albumInfo.get(a.albumId) : undefined;
+            const info = infoFor(a.artistKey, a.albumKey, a.albumId);
             if (info?.release_date) {
                 const yr = parseInt(String(info.release_date).slice(0, 4), 10);
                 if (!isNaN(yr)) {
@@ -166,6 +192,16 @@ export async function GET(req: NextRequest) {
             daily.push({ date: key, plays: dailyMap.get(key) || 0 });
         }
 
+        const topArtistsRaw = [...artistMap.values()].sort((x, y) => y.plays - x.plays).slice(0, 10);
+        const { data: artistRows } = await supabaseAdmin
+            .from('artists')
+            .select('name, image_url')
+            .in('name', topArtistsRaw.map((a) => a.name));
+        const artistImages = new Map<string, string | null>(
+            (artistRows || []).map((r: any) => [r.name, r.image_url])
+        );
+        const topArtists = topArtistsRaw.map((a) => ({ ...a, image: artistImages.get(a.name) ?? null }));
+
         const ratioRow = (ratioRes.data || [])[0] || {};
         const distinctTracks = Number(ratioRow.distinct_tracks || 0);
         const returningTracks = Number(ratioRow.returning_tracks || 0);
@@ -184,9 +220,15 @@ export async function GET(req: NextRequest) {
                 prevTotal,
                 diffPct: prevTotal > 0 ? Math.round(((total - prevTotal) / prevTotal) * 1000) / 10 : null,
             },
-            topArtists: [...artistMap.values()].sort((x, y) => y.plays - x.plays).slice(0, 10),
+            topArtists,
             topAlbums,
-            topTracks: [...trackMap.values()].sort((x, y) => y.plays - x.plays).slice(0, 10),
+            topTracks: [...trackMap.values()]
+                .sort((x, y) => y.plays - x.plays)
+                .slice(0, 10)
+                .map((t) => ({
+                    artist: t.artist, title: t.title, plays: t.plays,
+                    image: infoFor(t.artistKey, t.albumKey, t.albumId)?.image_url ?? null,
+                })),
             daily, weekday, clock,
             decades,
             decadeCoverage: total > 0 ? Math.round((decadeKnownPlays / total) * 1000) / 10 : 0,
