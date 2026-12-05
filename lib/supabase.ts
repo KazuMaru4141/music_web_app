@@ -675,7 +675,7 @@ export async function getAlbumDisplayRatings(
         const byTitle = new Map<string, number>();
         for (const s of songs as any[]) {
             byId.set(s.id, s.rating || 0);
-            const key = normalizeSongTitle(s.title);
+            const key = normalizeAlbumTitle(s.title);
             const prev = byTitle.get(key);
             if (prev === undefined || (s.rating || 0) > prev) {
                 byTitle.set(key, s.rating || 0);
@@ -687,7 +687,7 @@ export async function getAlbumDisplayRatings(
                 ratings[t.id] = byIdRating;
                 continue;
             }
-            const byTitleRating = byTitle.get(normalizeSongTitle(t.name));
+            const byTitleRating = byTitle.get(normalizeAlbumTitle(t.name));
             if (byTitleRating !== undefined) {
                 ratings[t.id] = byTitleRating;
             }
