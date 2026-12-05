@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw, ArrowLeftRight } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
+import BestRankBadge from '@/components/BestRankBadge';
 
 // ---------------------------------------------------------------------------
 // Album-art palette extraction (A-dark theme)
@@ -816,6 +817,12 @@ export default function NowPlaying() {
                                 ★ {track.album_score}
                             </span>
                         )}
+                        <BestRankBadge
+                            key={`best-${track.album_id}`}
+                            albumId={track.album_id}
+                            releaseDate={track.release_date}
+                            albumScore={track.album_score}
+                        />
                     </div>
                 </div>
             </div>
