@@ -534,9 +534,12 @@ async function saveMinimalAlbum(albumId: string, albumName: string, track: any) 
                 title: albumName,
                 image_url: track.image || null,
                 url: `https://open.spotify.com/album/${albumId}`,
-                release_date: null,
+                release_date: track.release_date || null,
                 genre: null,
-                type: null,
+                // Keep the type when the caller knows it (the app's flat
+                // track objects carry album_type); a null type makes the
+                // album invisible to the merge script's album grouping.
+                type: track.album_type || null,
                 total_tracks: null,
                 album_popularity: null,
                 is_featured: false,
