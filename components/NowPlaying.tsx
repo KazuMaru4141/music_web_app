@@ -276,22 +276,29 @@ export default function NowPlaying() {
         }
     };
 
-    // Full data fetch (heavy - called only when track changes)
-    const fetchFullTrackData = async () => {
+    // Full data fetch (heavy - called only when track changes).
+    // Returns the id of the track it actually put on screen, or null when
+    // nothing was applied (error, timeout, discarded as stale) - callers
+    // that marked a track change as seen use this to un-consume the
+    // change and let a later poll retry.
+    const fetchFullTrackData = async (): Promise<string | null> => {
         const seq = ++fetchSeqRef.current;
         const fullStartedAt = Date.now();
         npLog('full_start', { seq });
         try {
-            const res = await fetchWithTimeout('/api/player/now-playing');
+            // 20s (not the 10s default): this route is heavy and two
+            // sessions fetching at once pushed it past 10s on 2026-12-05,
+            // aborting the phone's fetch and freezing its display.
+            const res = await fetchWithTimeout('/api/player/now-playing', 20000);
             if (res.status === 401) {
                 setError('Please login');
-                return;
+                return null;
             }
             const data = await res.json();
             // A newer fetch has started since this one: discard this stale result
             if (seq !== fetchSeqRef.current) {
                 npLog('full_discarded', { seq, id: data.id ?? null, latencyMs: Date.now() - fullStartedAt });
-                return;
+                return null;
             }
             npLog('full_result', { seq, id: data.id ?? null, latencyMs: Date.now() - fullStartedAt });
             if (!data.id) {
@@ -299,14 +306,17 @@ export default function NowPlaying() {
                 // id (and is_playing: false) - keep it on screen in that case.
                 setTrack(null);
                 lastTrackIdRef.current = null;
+                return null;
             } else {
                 setTrack(data);
                 setRating(data.rating || 0);
                 lastTrackIdRef.current = data.id;
+                return data.id;
             }
         } catch (e) {
             console.error(e);
             npLog('full_error', { seq, message: String((e as any)?.message || e), latencyMs: Date.now() - fullStartedAt });
+            return null;
         } finally {
             if (seq === fetchSeqRef.current) {
                 setLoading(false);
@@ -356,6 +366,23 @@ export default function NowPlaying() {
                 // (fetchSeq guard), delaying the UI switch by seconds.
                 lastTrackIdRef.current = data.id;
                 // Track changed - fetch full data
+                const appliedId = await fetchFullTrackData();
+                if (appliedId !== data.id) {
+                    // The full fetch did not put the new track on screen
+                    // (timeout / error / discarded). Un-consume the change
+                    // so the next poll re-detects it and retries, instead
+                    // of the display staying on the old track forever
+                    // (the 2026-12-05 09:00 phone freeze).
+                    lastTrackIdRef.current = prevTrackId;
+                    npLog('change_unconsumed', { id: data.id, appliedId });
+                }
+            } else if (trackRef.current && trackRef.current.id !== data.id) {
+                // Safety net: the change marker says "same track", but the
+                // track actually on screen is a different one (an earlier
+                // full fetch failed after the change was marked seen).
+                // Re-fetch full data so the display resyncs within one
+                // poll cycle instead of staying on the old track.
+                npLog('poll_resync_full', { displayedId: trackRef.current.id, id: data.id });
                 await fetchFullTrackData();
             } else {
                 // Same track - just update playback state (only if the
