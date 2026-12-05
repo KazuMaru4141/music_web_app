@@ -528,6 +528,34 @@ export async function saveAlbum(album: any) {
 
     const newFeaturedStatus = existing ? !existing.is_featured : true;
 
+    // Edition redirect: if this Spotify album id is not registered yet but
+    // the same work already exists under another edition's id, toggle the
+    // canonical album's heart instead of creating a duplicate row.
+    if (!existing) {
+        const resolvedId = await resolveAlbumId(album.id, artist?.id, album.name, {
+            totalTracks: album.total_tracks,
+            releaseDate: album.release_date,
+            trackTitles: album.tracks?.items?.map((t: any) => t.name),
+        }).catch(() => album.id);
+
+        if (resolvedId !== album.id) {
+            const { data: canonical } = await supabase
+                .from('albums')
+                .select('is_featured')
+                .eq('id', resolvedId)
+                .single();
+
+            const toggled = !(canonical?.is_featured === true);
+            const { error: updError } = await supabase
+                .from('albums')
+                .update({ is_featured: toggled, saved_at: now })
+                .eq('id', resolvedId);
+
+            if (updError) throw updError;
+            return { status: toggled ? 'featured' : 'unfeatured', is_featured: toggled };
+        }
+    }
+
     // Upsert artist first (if exists)
     if (artist) {
         const { data: existingArtist } = await supabase
@@ -698,14 +726,45 @@ export async function getAlbumDisplayRatings(
 }
 
 /**
- * Check if an album is featured (saved with heart)
+ * Check if an album is featured (saved with heart).
+ * When the playing edition's id is not registered, the optional context
+ * lets it resolve to the canonical edition so the heart state matches
+ * what saveAlbum would toggle.
  */
-export async function checkIfAlbumSaved(albumId: string): Promise<boolean> {
+export async function checkIfAlbumSaved(
+    albumId: string,
+    ctx?: {
+        artistId?: string | null;
+        title?: string | null;
+        totalTracks?: number | null;
+        releaseDate?: string | null;
+    }
+): Promise<boolean> {
     const { data, error } = await supabase
         .from('albums')
         .select('is_featured')
         .eq('id', albumId)
         .single();
 
-    return !error && data?.is_featured === true;
+    if (!error && data) {
+        return data.is_featured === true;
+    }
+
+    if (ctx?.artistId && ctx?.title) {
+        const resolvedId = await resolveAlbumId(albumId, ctx.artistId, ctx.title, {
+            totalTracks: ctx.totalTracks,
+            releaseDate: ctx.releaseDate,
+        }).catch(() => albumId);
+
+        if (resolvedId !== albumId) {
+            const { data: canonical } = await supabase
+                .from('albums')
+                .select('is_featured')
+                .eq('id', resolvedId)
+                .single();
+            return canonical?.is_featured === true;
+        }
+    }
+
+    return false;
 }

@@ -50,8 +50,12 @@ export async function GET(req: NextRequest) {
         const albumTracksPromise = spotifyApi.getAlbumTracks(item.album.id)
             .catch(e => { console.error('Spotify Album Tracks Error', e); return null; });
 
-        const isAlbumSavedPromise = checkIfAlbumSaved(item.album.id)
-            .catch(e => { console.error('DB Saved Check Error', e); return false; });
+        const isAlbumSavedPromise = checkIfAlbumSaved(item.album.id, {
+            artistId: item.artists[0].id,
+            title: item.album.name,
+            totalTracks: item.album.total_tracks,
+            releaseDate: item.album.release_date,
+        }).catch(e => { console.error('DB Saved Check Error', e); return false; });
 
         const topTracksPromise = spotifyApi.getArtistTopTracks(item.artists[0].id, 'JP')
             .catch(e => { console.error('Spotify Top Tracks Error', e); return null; });
