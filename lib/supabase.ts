@@ -79,6 +79,7 @@ async function resolveAlbumId(
         totalTracks?: number | null;
         releaseDate?: string | null;
         trackTitles?: (string | null | undefined)[];
+        artistName?: string | null;
     }
 ): Promise<string> {
     if (!albumId) return albumId;
@@ -90,14 +91,29 @@ async function resolveAlbumId(
         .single();
     if (byId) return albumId;
 
-    if (!artistId || !title) return albumId;
+    if (!title) return albumId;
     const key = normalizeAlbumTitle(title);
     if (!key) return albumId;
+
+    // Candidate artist ids: the given id plus every artist row carrying
+    // the same name. Spotify has duplicate artist pages for one act, and
+    // some save paths only carry the artist name (the app's flattened
+    // track objects), so a single id is not enough to find the work.
+    const artistIds = new Set<string>();
+    if (artistId) artistIds.add(artistId);
+    if (opts?.artistName) {
+        const { data: sameName } = await supabase
+            .from('artists')
+            .select('id')
+            .eq('name', opts.artistName);
+        (sameName || []).forEach(a => artistIds.add(a.id));
+    }
+    if (artistIds.size === 0) return albumId;
 
     const { data: candidates } = await supabase
         .from('albums')
         .select('id, title, total_tracks, release_date, is_featured, score')
-        .eq('artist_id', artistId);
+        .in('artist_id', Array.from(artistIds));
 
     const matches = (candidates || []).filter(
         a => a.id !== albumId && normalizeAlbumTitle(a.title || '') === key
@@ -125,9 +141,22 @@ async function resolveAlbumId(
                 (candSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
             );
             if (candTitles.size > 0) {
-                const shared = incomingTitles.filter(t => candTitles.has(t)).length;
-                const overlap = shared / Math.max(incomingTitles.length, candTitles.size);
+                const incomingSet = new Set(incomingTitles);
+                const shared = [...incomingSet].filter(t => candTitles.has(t)).length;
+                const overlap = shared / Math.max(incomingSet.size, candTitles.size);
                 if (overlap >= 0.6) return cand.id;
+                // Subset path: when only a few titles are known (e.g. a
+                // rating save carrying just the current track), overlap
+                // can never reach 0.6. If every known title is contained
+                // in the candidate and the metadata agrees, accept it.
+                const smaller = Math.min(incomingSet.size, candTitles.size);
+                const tracksOk =
+                    !opts?.totalTracks || !cand.total_tracks || opts.totalTracks === cand.total_tracks;
+                const yearOk =
+                    !opts?.releaseDate ||
+                    !cand.release_date ||
+                    String(opts.releaseDate).slice(0, 4) === String(cand.release_date).slice(0, 4);
+                if (shared === smaller && tracksOk && yearOk) return cand.id;
                 continue;
             }
         }
@@ -190,15 +219,22 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
         //    file everything under the existing album instead of
         //    creating a duplicate album row.
         const albumName = albumData?.name || track.album;
-        const artistId = albumData?.artists?.[0]?.id || track.artists?.[0]?.id || null;
+        // Accept both Spotify's nested shape and the app's flattened
+        // track objects (flat artist_id / artist / release_date fields),
+        // which the rating (like) path passes.
+        const artistId =
+            albumData?.artists?.[0]?.id || track.artists?.[0]?.id || track.artist_id || null;
+        const artistName =
+            albumData?.artists?.[0]?.name || track.artists?.[0]?.name || track.artist || null;
         const resolvedAlbumId = albumId
             ? await resolveAlbumId(albumId, artistId, albumName, {
                   totalTracks: albumData?.total_tracks ?? null,
-                  releaseDate: albumData?.release_date ?? null,
+                  releaseDate: albumData?.release_date ?? track.release_date ?? null,
                   trackTitles:
                       albumTracks && albumTracks.length > 0
                           ? albumTracks.map((t: any) => t.name)
                           : [track.name],
+                  artistName,
               })
             : albumId;
         const redirected = resolvedAlbumId !== albumId;
@@ -473,7 +509,7 @@ async function saveMinimalAlbum(albumId: string, albumName: string, track: any) 
     if (!existing) {
         const artist = track.artists?.[0];
         const artistName = track.artist || artist?.name;
-        const artistId = artist?.id;
+        const artistId = artist?.id || track.artist_id;
 
         // Upsert artist if we have the info
         if (artistId && artistName) {
@@ -536,6 +572,7 @@ export async function saveAlbum(album: any) {
             totalTracks: album.total_tracks,
             releaseDate: album.release_date,
             trackTitles: album.tracks?.items?.map((t: any) => t.name),
+            artistName: artist?.name,
         }).catch(() => album.id);
 
         if (resolvedId !== album.id) {
@@ -676,6 +713,7 @@ export async function getAlbumDisplayRatings(
     opts?: {
         totalTracks?: number | null;
         releaseDate?: string | null;
+        artistName?: string | null;
     }
 ): Promise<{ ratings: Record<string, number>; score: number | null }> {
     const ratings: Record<string, number> = {};
@@ -685,6 +723,7 @@ export async function getAlbumDisplayRatings(
         totalTracks: opts?.totalTracks ?? tracks.length,
         releaseDate: opts?.releaseDate ?? null,
         trackTitles: tracks.map(t => t.name),
+        artistName: opts?.artistName ?? null,
     }).catch(() => albumId);
 
     const { data: albumRow } = await supabase
@@ -735,6 +774,7 @@ export async function checkIfAlbumSaved(
     albumId: string,
     ctx?: {
         artistId?: string | null;
+        artistName?: string | null;
         title?: string | null;
         totalTracks?: number | null;
         releaseDate?: string | null;
@@ -750,10 +790,11 @@ export async function checkIfAlbumSaved(
         return data.is_featured === true;
     }
 
-    if (ctx?.artistId && ctx?.title) {
+    if ((ctx?.artistId || ctx?.artistName) && ctx?.title) {
         const resolvedId = await resolveAlbumId(albumId, ctx.artistId, ctx.title, {
             totalTracks: ctx.totalTracks,
             releaseDate: ctx.releaseDate,
+            artistName: ctx.artistName,
         }).catch(() => albumId);
 
         if (resolvedId !== albumId) {

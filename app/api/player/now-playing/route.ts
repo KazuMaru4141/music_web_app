@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
 
         const isAlbumSavedPromise = checkIfAlbumSaved(item.album.id, {
             artistId: item.artists[0].id,
+            artistName: item.artists[0].name,
             title: item.album.name,
             totalTracks: item.album.total_tracks,
             releaseDate: item.album.release_date,
@@ -107,6 +108,7 @@ export async function GET(req: NextRequest) {
             getAlbumDisplayRatings(item.album.id, item.artists[0].id, item.album.name, albumTracks, {
                 totalTracks: item.album.total_tracks,
                 releaseDate: item.album.release_date,
+                artistName: item.artists[0].name,
             }).catch(e => {
                 console.error('Failed to get album display ratings:', e);
                 return { ratings: {} as Record<string, number>, score: null as number | null };
