@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { getUserPlayCounts, getArtistGenre } from '@/lib/lastfm';
-import { getTrackRating, getAlbumTrackRatings, checkIfAlbumSaved } from '@/lib/supabase';
+import { getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
@@ -90,23 +90,28 @@ export async function GET(req: NextRequest) {
         }
 
         const albumTracks = albumRes?.body?.items || [];
-        const albumTrackIds = albumTracks.map(t => t.id);
 
         // レーティング取得（Supabaseへのアクセスをまとめる）
         // エラーが発生しても再生画面は表示できるようにする
-        const [rating, albumRatings] = await Promise.all([
+        // getAlbumDisplayRatings: 版違いでトラックIDが一致しない曲は、
+        // 正のアルバム内のタイトル一致で評価を拾う。保存済みスコアも返す。
+        const [rating, display] = await Promise.all([
             getTrackRating(item, albumTracks).catch(e => {
                 console.error('Failed to get/save track rating:', e);
                 return 3; // Default to 3 if failed (New default)
             }),
-            getAlbumTrackRatings(albumTrackIds).catch(e => {
-                console.error('Failed to get album ratings:', e);
-                return {} as Record<string, number>; // Default to empty object
+            getAlbumDisplayRatings(item.album.id, item.artists[0].id, item.album.name, albumTracks, {
+                totalTracks: item.album.total_tracks,
+                releaseDate: item.album.release_date,
+            }).catch(e => {
+                console.error('Failed to get album display ratings:', e);
+                return { ratings: {} as Record<string, number>, score: null as number | null };
             })
         ]);
+        const albumRatings = display.ratings;
 
         // Force update the current track's rating in the album list to match the authoritative rating
-        // This fixes the race condition where getAlbumTrackRatings might return 0 before getTrackRating auto-saves 3
+        // This fixes the race condition where getAlbumDisplayRatings might return 0 before getTrackRating auto-saves 3
         if (item.id) {
             albumRatings[item.id] = rating;
         }
@@ -119,12 +124,19 @@ export async function GET(req: NextRequest) {
         }));
 
         // スコア計算
-        const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100 };
-        let totalPoints = 0;
-        albumTracksWithRatings.forEach(t => {
-            totalPoints += trackPoints[t.rating] || 0;
-        });
-        const albumScore = albumTracks.length > 0 ? (totalPoints / albumTracks.length) : 0;
+        // DBに保存済みのスコアがあればそれを正とする（版違いの部分一致で
+        // 再計算がズレるのを防ぐ）。無い場合だけ従来どおり計算する。
+        let albumScore: number;
+        if (display.score !== null && display.score !== undefined) {
+            albumScore = display.score;
+        } else {
+            const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100 };
+            let totalPoints = 0;
+            albumTracksWithRatings.forEach(t => {
+                totalPoints += trackPoints[t.rating] || 0;
+            });
+            albumScore = albumTracks.length > 0 ? (totalPoints / albumTracks.length) : 0;
+        }
 
         // 整形
         const topTracks = topTracksRes?.body?.tracks.slice(0, 5).map(t => ({

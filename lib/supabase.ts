@@ -630,6 +630,74 @@ export async function getAlbumTrackRatings(trackIds: string[]): Promise<Record<s
 }
 
 /**
+ * Display data for the now-playing screen: per-track ratings for one album
+ * plus the album's stored score.
+ *
+ * After duplicate editions were merged, the canonical album's songs keep
+ * the Spotify track IDs of whichever edition each winning row came from,
+ * so a plain ID lookup misses the songs stored under the other edition.
+ * This resolves the canonical album first, then matches each playing
+ * track by ID, falling back to a normalized-title match within the album.
+ * The stored albums.score is returned as the authoritative score.
+ */
+export async function getAlbumDisplayRatings(
+    albumId: string,
+    artistId: string | null | undefined,
+    albumTitle: string | null | undefined,
+    tracks: { id: string; name: string }[],
+    opts?: {
+        totalTracks?: number | null;
+        releaseDate?: string | null;
+    }
+): Promise<{ ratings: Record<string, number>; score: number | null }> {
+    const ratings: Record<string, number> = {};
+    tracks.forEach(t => { ratings[t.id] = 0; });
+
+    const canonicalId = await resolveAlbumId(albumId, artistId, albumTitle, {
+        totalTracks: opts?.totalTracks ?? tracks.length,
+        releaseDate: opts?.releaseDate ?? null,
+        trackTitles: tracks.map(t => t.name),
+    }).catch(() => albumId);
+
+    const { data: albumRow } = await supabase
+        .from('albums')
+        .select('score')
+        .eq('id', canonicalId)
+        .single();
+
+    const { data: songs } = await supabase
+        .from('songs')
+        .select('id, title, rating')
+        .eq('album_id', canonicalId);
+
+    if (songs && songs.length > 0) {
+        const byId = new Map<string, number>();
+        const byTitle = new Map<string, number>();
+        for (const s of songs as any[]) {
+            byId.set(s.id, s.rating || 0);
+            const key = normalizeSongTitle(s.title);
+            const prev = byTitle.get(key);
+            if (prev === undefined || (s.rating || 0) > prev) {
+                byTitle.set(key, s.rating || 0);
+            }
+        }
+        for (const t of tracks) {
+            const byIdRating = byId.get(t.id);
+            if (byIdRating !== undefined) {
+                ratings[t.id] = byIdRating;
+                continue;
+            }
+            const byTitleRating = byTitle.get(normalizeSongTitle(t.name));
+            if (byTitleRating !== undefined) {
+                ratings[t.id] = byTitleRating;
+            }
+        }
+    }
+
+    return { ratings, score: (albumRow as any)?.score ?? null };
+}
+
+/**
  * Check if an album is featured (saved with heart)
  */
 export async function checkIfAlbumSaved(albumId: string): Promise<boolean> {
