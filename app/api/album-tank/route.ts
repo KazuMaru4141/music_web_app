@@ -19,6 +19,18 @@ const ALBUM_TANK_PLAYLIST_ID = '6rLNo5wRAXwDSzyGwQQRsB';
 const MIN_DURATION_MS = 60_000;
 const TOP_N = 3;
 
+// CORS: the user's local Friday checklist page (file://, Origin: null)
+// posts here directly. Personal app, adds only to the user's own playlist.
+const CORS_HEADERS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export async function OPTIONS() {
+    return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 async function fetchTankTrackIds(): Promise<Set<string>> {
     const ids = new Set<string>();
     let offset = 0;
@@ -63,12 +75,12 @@ export async function POST(req: NextRequest) {
     try {
         const { album_ids } = await req.json();
         if (!Array.isArray(album_ids) || album_ids.length === 0) {
-            return NextResponse.json({ error: 'album_ids is required' }, { status: 400 });
+            return NextResponse.json({ error: 'album_ids is required' }, { status: 400, headers: CORS_HEADERS });
         }
 
         const accessToken = await getValidAccessToken();
         if (!accessToken) {
-            return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+            return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: CORS_HEADERS });
         }
         spotifyApi.setAccessToken(accessToken);
 
@@ -123,9 +135,9 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        return NextResponse.json({ success: true, total_added: totalAdded, results });
+        return NextResponse.json({ success: true, total_added: totalAdded, results }, { headers: CORS_HEADERS });
     } catch (error: any) {
         console.error('AlbumTank API Error:', error);
-        return NextResponse.json({ error: error.message || 'Failed to add to AlbumTank' }, { status: 500 });
+        return NextResponse.json({ error: error.message || 'Failed to add to AlbumTank' }, { status: 500, headers: CORS_HEADERS });
     }
 }
