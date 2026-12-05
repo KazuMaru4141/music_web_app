@@ -19,6 +19,129 @@ function normalizeReleaseDate(value: string | null | undefined): string | null {
     return null;
 }
 
+const ALBUM_TAIL_KEYWORDS = [
+    'remaster', 'remastered', 'live', 'version', 'edit', 'mix',
+    'acoustic', 'demo', 'bonus', 'radio', 'single', 'mono', 'stereo',
+    'deluxe',
+];
+
+/**
+ * Normalize an album / song title for edition matching.
+ * Same rules as the duplicate-album merge script: strip accents,
+ * bracketed suffixes and " - ...(remaster/deluxe/...)" tails, then
+ * keep only letters and numbers.
+ */
+export function normalizeAlbumTitle(text: string | null | undefined): string {
+    if (!text) return '';
+    // Fold accents only for Latin-range characters (same as the merge
+    // script). Decomposing everything would also split Japanese kana
+    // into base + combining dakuten, which the filter below would eat.
+    let folded = '';
+    for (const ch of String(text)) {
+        if ((ch.codePointAt(0) ?? 0) < 0x250) {
+            folded += ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+        } else {
+            folded += ch;
+        }
+    }
+    let t = folded.toLowerCase();
+    t = t.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ');
+    const dash = t.indexOf(' - ');
+    if (dash >= 0) {
+        const tail = t.slice(dash + 3);
+        if (ALBUM_TAIL_KEYWORDS.some(k => tail.includes(k))) {
+            t = t.slice(0, dash);
+        }
+    }
+    t = t.replace(/[^\p{L}\p{N}]+/gu, ' ');
+    return t.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Edition redirect (duplicate-album prevention).
+ *
+ * If albumId itself is not registered yet, but the same artist already
+ * has an album whose normalized title matches, decide whether it is
+ * the same work released under a different Spotify album id:
+ *  - When the incoming tracklist is known, require >= 60% title
+ *    overlap with the candidate album's stored songs (same guard as
+ *    the merge script; keeps same-title different works apart, e.g.
+ *    self-titled albums with disjoint tracklists).
+ *  - Otherwise fall back to metadata: total_tracks and release year
+ *    must agree when both sides are known.
+ * Returns the album id everything should be filed under.
+ */
+async function resolveAlbumId(
+    albumId: string,
+    artistId: string | null | undefined,
+    title: string | null | undefined,
+    opts?: {
+        totalTracks?: number | null;
+        releaseDate?: string | null;
+        trackTitles?: (string | null | undefined)[];
+    }
+): Promise<string> {
+    if (!albumId) return albumId;
+
+    const { data: byId } = await supabase
+        .from('albums')
+        .select('id')
+        .eq('id', albumId)
+        .single();
+    if (byId) return albumId;
+
+    if (!artistId || !title) return albumId;
+    const key = normalizeAlbumTitle(title);
+    if (!key) return albumId;
+
+    const { data: candidates } = await supabase
+        .from('albums')
+        .select('id, title, total_tracks, release_date, is_featured, score')
+        .eq('artist_id', artistId);
+
+    const matches = (candidates || []).filter(
+        a => a.id !== albumId && normalizeAlbumTitle(a.title || '') === key
+    );
+    if (matches.length === 0) return albumId;
+
+    // Prefer the featured copy, then the higher scored one.
+    matches.sort(
+        (a, b) =>
+            Number(b.is_featured === true) - Number(a.is_featured === true) ||
+            (b.score || 0) - (a.score || 0)
+    );
+
+    const incomingTitles = (opts?.trackTitles || [])
+        .map(t => normalizeAlbumTitle(t))
+        .filter(Boolean);
+
+    for (const cand of matches) {
+        if (incomingTitles.length > 0) {
+            const { data: candSongs } = await supabase
+                .from('songs')
+                .select('title')
+                .eq('album_id', cand.id);
+            const candTitles = new Set(
+                (candSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
+            );
+            if (candTitles.size > 0) {
+                const shared = incomingTitles.filter(t => candTitles.has(t)).length;
+                const overlap = shared / Math.max(incomingTitles.length, candTitles.size);
+                if (overlap >= 0.6) return cand.id;
+                continue;
+            }
+        }
+        const tracksOk =
+            !opts?.totalTracks || !cand.total_tracks || opts.totalTracks === cand.total_tracks;
+        const yearOk =
+            !opts?.releaseDate ||
+            !cand.release_date ||
+            String(opts.releaseDate).slice(0, 4) === String(cand.release_date).slice(0, 4);
+        if (tracksOk && yearOk) return cand.id;
+    }
+    return albumId;
+}
+
 /**
  * Save or update a liked song in the songs table
  * Also saves all album tracks if provided
@@ -31,7 +154,7 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
     // Check if track already exists
     const { data: existing } = await supabase
         .from('songs')
-        .select('id')
+        .select('id, album_id')
         .eq('id', track.id)
         .single();
 
@@ -44,26 +167,80 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
 
         if (error) throw error;
 
+        // Use the album the song is actually stored under; the incoming
+        // album id may belong to a different edition of the same work.
+        const storedAlbumId = existing.album_id || albumId;
+
         // Save album tracks if provided (even on update)
-        if (albumTracks && albumTracks.length > 0 && albumId) {
-            await saveAlbumTracks(albumTracks, albumId);
+        if (albumTracks && albumTracks.length > 0 && storedAlbumId) {
+            await saveAlbumTracks(albumTracks, storedAlbumId);
         }
 
         // Update album score
-        if (albumId) {
-            await updateAlbumScore(albumId);
+        if (storedAlbumId) {
+            await updateAlbumScore(storedAlbumId);
         }
 
         return { status: 'updated' };
     } else {
         // NEW SONG CASE
 
-        // 1. First, ensure Album (and Artist) exists to satisfy Foreign Key constraints
+        // 0. Edition redirect: if this album id is unknown but the same
+        //    work is already registered under another edition's id,
+        //    file everything under the existing album instead of
+        //    creating a duplicate album row.
         const albumName = albumData?.name || track.album;
-        if (albumData && albumData.id) {
-            await saveAlbumFromTrack(albumData, track);
-        } else if (albumId) {
-            await saveMinimalAlbum(albumId, albumName, track);
+        const artistId = albumData?.artists?.[0]?.id || track.artists?.[0]?.id || null;
+        const resolvedAlbumId = albumId
+            ? await resolveAlbumId(albumId, artistId, albumName, {
+                  totalTracks: albumData?.total_tracks ?? null,
+                  releaseDate: albumData?.release_date ?? null,
+                  trackTitles:
+                      albumTracks && albumTracks.length > 0
+                          ? albumTracks.map((t: any) => t.name)
+                          : [track.name],
+              })
+            : albumId;
+        const redirected = resolvedAlbumId !== albumId;
+
+        let canonTitleSet: Set<string> | null = null;
+        if (redirected) {
+            const { data: canonSongs } = await supabase
+                .from('songs')
+                .select('id, title')
+                .eq('album_id', resolvedAlbumId);
+            canonTitleSet = new Set(
+                (canonSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
+            );
+            // The canonical album may already hold this song under the
+            // other edition's track id: update that row, do not add a
+            // second copy of the song.
+            const twin = (canonSongs || []).find(
+                s => normalizeAlbumTitle(s.title || '') === normalizeAlbumTitle(track.name || '')
+            );
+            if (twin) {
+                const { error } = await supabase
+                    .from('songs')
+                    .update({ rating, saved_at: now })
+                    .eq('id', twin.id);
+                if (error) throw error;
+
+                if (albumTracks && albumTracks.length > 0) {
+                    await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, canonTitleSet);
+                }
+                await updateAlbumScore(resolvedAlbumId);
+                return { status: 'updated' };
+            }
+        }
+
+        // 1. First, ensure Album (and Artist) exists to satisfy Foreign Key constraints
+        //    (skipped when redirected: the canonical album already exists)
+        if (!redirected) {
+            if (albumData && albumData.id) {
+                await saveAlbumFromTrack(albumData, track);
+            } else if (albumId) {
+                await saveMinimalAlbum(albumId, albumName, track);
+            }
         }
 
         // 2. Insert new song
@@ -73,7 +250,7 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
             .from('songs')
             .insert({
                 id: track.id,
-                album_id: albumId,
+                album_id: resolvedAlbumId,
                 title: track.name,
                 url: spotifyUrl,
                 rating,
@@ -84,13 +261,17 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
         if (error) throw error;
 
         // 3. Save all other album tracks if provided
-        if (albumTracks && albumTracks.length > 0 && albumId) {
-            await saveAlbumTracks(albumTracks, albumId);
+        if (albumTracks && albumTracks.length > 0 && resolvedAlbumId) {
+            if (redirected && canonTitleSet) {
+                await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, canonTitleSet);
+            } else {
+                await saveAlbumTracks(albumTracks, resolvedAlbumId);
+            }
         }
 
         // 4. Update album score
-        if (albumId) {
-            await updateAlbumScore(albumId);
+        if (resolvedAlbumId) {
+            await updateAlbumScore(resolvedAlbumId);
         }
 
         return { status: 'added' };
@@ -124,6 +305,49 @@ async function saveAlbumTracks(albumTracks: any[], albumId: string) {
                     saved_at: now,
                     created_at: now,
                 });
+        }
+    }
+}
+
+
+/**
+ * Like saveAlbumTracks, but also skips tracks whose normalized title
+ * already exists in the album. Used on the edition-redirect path,
+ * where the incoming track ids belong to a different edition and the
+ * id-based check alone would duplicate every song by title.
+ */
+async function saveAlbumTracksByTitle(
+    albumTracks: any[],
+    albumId: string,
+    existingTitles: Set<string>
+) {
+    const now = new Date().toISOString();
+
+    for (const t of albumTracks) {
+        const key = normalizeAlbumTitle(t.name || '');
+        if (key && existingTitles.has(key)) continue;
+
+        // Check if track already exists
+        const { data: existing } = await supabase
+            .from('songs')
+            .select('id')
+            .eq('id', t.id)
+            .single();
+
+        if (!existing) {
+            // Insert with rating = 0
+            await supabase
+                .from('songs')
+                .insert({
+                    id: t.id,
+                    album_id: albumId,
+                    title: t.name,
+                    url: t.external_urls?.spotify || `https://open.spotify.com/track/${t.id}`,
+                    rating: 0,
+                    saved_at: now,
+                    created_at: now,
+                });
+            if (key) existingTitles.add(key);
         }
     }
 }
