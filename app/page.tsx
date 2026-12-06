@@ -3,13 +3,13 @@ import { Inbox, Trophy, Library, ListChecks } from 'lucide-react';
 import NowPlaying from '@/components/NowPlaying';
 
 const NAV_PILL_CLASS =
-  'inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-sm font-bold whitespace-nowrap text-[#f5efe6] hover:bg-white/10 transition';
+  'inline-flex shrink-0 items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold whitespace-nowrap text-[#f5efe6] hover:bg-white/10 transition [&_svg]:h-3.5 [&_svg]:w-3.5 md:gap-1.5 md:px-3 md:text-sm md:[&_svg]:h-4 md:[&_svg]:w-4';
 
 export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#171310] text-white p-3 md:p-8">
-      <nav className="flex flex-nowrap justify-end gap-2 mb-2 overflow-x-auto">
+      <nav className="flex flex-nowrap justify-between gap-1.5 mb-2 overflow-x-auto md:justify-end md:gap-2">
         <Link href="/new-releases" className={NAV_PILL_CLASS} title="新譜インボックス">
           <Inbox size={16} />
           <span>新譜</span>
