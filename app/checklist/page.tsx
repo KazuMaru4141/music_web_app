@@ -1,0 +1,309 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState} from 'react';
+
+// ---------------------------------------------------------------------------
+// Friday new-release checklist page.
+// Same interactions as the standalone HTML checklist, but the check state
+// lives in Supabase (checklist_items), so phone / PC / tablet stay in sync.
+// Past weeks stay selectable via the week dropdown.
+// ---------------------------------------------------------------------------
+
+type Item = {
+id: number;
+week: string;
+position: number;
+persona: string;
+artist: string;
+title: string;
+note: string | null;
+spotify_album_id: string | null;
+spotlight: boolean;
+heard: boolean;
+rating: string; // '' | 'good' | 'ok' | 'bad'
+skip: boolean;
+memo: string;
+tank: boolean;
+tank_added: number;
+};
+
+type WeekInfo = { week: string; total: number; done: number};
+
+const CSS = `
+:root{--bg:#f7f3ec;--card:#fffdf8;--ink:#1e1b16;--ink2:#5c564c;--line:#ddd3c2;--accent:#c2410c;--accent-soft:#fde8dc;--good:#15803d;--good-bg:#dcfce7;--ok:#b45309;--ok-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;--skip:#6d28d9;--skip-bg:#ede9fe}
+@media (prefers-color-scheme: dark){:root{--bg:#171512;--card:#23201b;--ink:#f0eadf;--ink2:#b8b0a1;--line:#3a352c;--accent:#fb923c;--accent-soft:#3b2417;--good:#4ade80;--good-bg:#143321;--ok:#fbbf24;--ok-bg:#3a2b10;--bad:#f87171;--bad-bg:#3d1a1a;--skip:#a78bfa;--skip-bg:#2a2145}}
+.ck-wrap{max-width:880px;margin:0 auto;padding:20px 14px 80px;background:var(--bg);color:var(--ink);min-height:100vh;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.55}
+.ck-kicker{font-size:11px;font-weight:700;letter-spacing:.15em;color:var(--accent)}
+.ck-wrap h1{font-size:26px;margin:4px 0 2px}
+.ck-sub{font-size:13px;color:var(--ink2)}
+.ck-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
+.ck-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font:inherit}
+.ck-btn-main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.ck-select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
+.ck-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.ck-stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--ink2)}
+.ck-stat b{display:block;font-size:18px;color:var(--ink)}
+.ck-stat.good b{color:var(--good)}.ck-stat.ok b{color:var(--ok)}.ck-stat.bad b{color:var(--bad)}.ck-stat.skip b{color:var(--skip)}
+.ck-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.ck-fbtn{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.ck-fbtn.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.ck-wrap h2{font-size:16px;margin:26px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--accent-soft)}
+.ck-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0}
+.ck-card.spot{border-color:var(--accent)}
+.ck-card.heard{opacity:.82}
+.ck-card.skipped{opacity:.6;border-style:dashed}
+.ck-title{font-weight:700;font-size:15px}
+.ck-badge{display:inline-block;font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.ck-note{font-size:13px;color:var(--ink2);margin-top:2px}
+.ck-link{font-size:12px;color:var(--accent);font-weight:600}
+.ck-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.ck-chip{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px;cursor:pointer}
+.ck-chip.heard.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ck-chip.good.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}
+.ck-chip.ok.on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.ck-chip.bad.on{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
+.ck-chip.skip.on{background:var(--skip-bg);color:var(--skip);border-color:var(--skip)}
+.ck-chip.tank{border-color:var(--accent);color:var(--accent);font-weight:700}
+.ck-chip.tank.done{background:var(--accent-soft)}
+.ck-chip:disabled{opacity:.55}
+.ck-memo{flex:1 1 160px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:6px 10px;font-size:13px}
+.ck-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:all.25s;z-index:10}
+.ck-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+`;
+
+function fmtWeek(week: string): string {
+const [y, m, d] = week.split('-').map(Number);
+return `${y}/${m}/${d}`;
+}
+
+export default function ChecklistPage() {
+const [weeks, setWeeks] = useState<WeekInfo[]>([]);
+const [week, setWeek] = useState<string>('');
+const [items, setItems] = useState<Item[]>([]);
+const [filter, setFilter] = useState<'all' | 'heard' | 'unheard' | 'skip'>('all');
+const [toastMsg, setToastMsg] = useState('');
+const [tankBusy, setTankBusy] = useState<number | null>(null);
+const toastTimer = useRef<any>(null);
+const importRef = useRef<HTMLInputElement>(null);
+
+const toast = useCallback((msg: string) => {
+setToastMsg(msg);
+if (toastTimer.current) clearTimeout(toastTimer.current);
+toastTimer.current = setTimeout(() => setToastMsg(''), 2200);
+}, []);
+
+const load = useCallback(async (w?: string) => {
+const res = await fetch(w? `/api/checklist?week=${w}`: '/api/checklist');
+const data = await res.json();
+if (!res.ok) throw new Error(data.error || 'load failed');
+setWeeks(data.weeks || []);
+setWeek(data.week || '');
+setItems(data.items || []);
+}, []);
+
+useEffect(() => {
+load().catch(() => toast('読み込みに失敗しました'));
+}, [load, toast]);
+
+const patch = useCallback(async (item: Item, fields: Partial<Item>) => {
+const next = {...item,...fields};
+setItems((prev) => prev.map((x) => (x.id === item.id? next: x)));
+try {
+const res = await fetch('/api/checklist', {
+method: 'PATCH',
+headers: { 'Content-Type': 'application/json'},
+body: JSON.stringify({ id: item.id,...fields}),
+});
+if (!res.ok) throw new Error('patch failed');
+} catch {
+setItems((prev) => prev.map((x) => (x.id === item.id? item: x)));
+toast('保存に失敗しました');
+}
+}, [toast]);
+
+const onHeard = (it: Item) => {
+const heard =!it.heard;
+patch(it, { heard, skip: heard? false: it.skip});
+};
+const onSkip = (it: Item) => {
+const skip =!it.skip;
+patch(it, skip? { skip, heard: false, rating: ''}: { skip});
+};
+const onRate = (it: Item, v: string) => {
+const rating = it.rating === v? '': v;
+patch(it, rating? { rating, heard: true, skip: false}: { rating});
+};
+
+const onTank = async (it: Item) => {
+if (!it.spotify_album_id) return;
+if (it.tank) { toast('このアルバムはTank追加済みです'); return;}
+setTankBusy(it.id);
+try {
+const res = await fetch('/api/album-tank', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json'},
+body: JSON.stringify({ album_ids: [it.spotify_album_id]}),
+});
+const data = await res.json().catch(() => null);
+if (!res.ok ||!data) { toast('追加できませんでした（アプリ側の応答なし）'); return;}
+const result = (data.results || [])[0] || {};
+if (result.status === 'added') {
+await patch(it, { tank: true, tank_added: result.added || 0});
+toast(`Tankに${result.added || 0}曲追加しました`);
+} else {
+toast('追加なし：' + (result.reason || result.status || '理由不明'));
+}
+} catch {
+toast('追加できませんでした（通信エラー）');
+} finally {
+setTankBusy(null);
+}
+};
+
+const personas = useMemo(() => {
+const seen: string[] = [];
+for (const it of items) if (!seen.includes(it.persona)) seen.push(it.persona);
+return seen;
+}, [items]);
+
+const visible = useCallback((it: Item) => {
+if (filter === 'heard') return (it.heard || it.rating) &&!it.skip;
+if (filter === 'unheard') return!it.heard &&!it.rating &&!it.skip;
+if (filter === 'skip') return it.skip;
+return true;
+}, [filter]);
+
+const stats = useMemo(() => {
+let heard = 0, good = 0, ok = 0, bad = 0, skip = 0;
+for (const it of items) {
+if (it.skip) { skip++; continue;}
+if (it.heard || it.rating) heard++;
+if (it.rating === 'good') good++;
+if (it.rating === 'ok') ok++;
+if (it.rating === 'bad') bad++;
+}
+const done = heard + skip;
+const pct = items.length? Math.round((done / items.length) * 100): 0;
+return { heard, good, ok, bad, skip, done, pct, total: items.length};
+}, [items]);
+
+const onCopy = () => {
+const g: Record<string, string[]> = { good: [], ok: [], bad: [], heardOnly: [], skip: []};
+for (const it of items) {
+const line = `- ${it.artist}『${it.title}』[${it.persona}]${it.memo.trim()? `（${it.memo.trim()}）`: ''}`;
+if (it.skip) { g.skip.push(line); continue;}
+if (!it.heard &&!it.rating) continue;
+if (it.rating === 'good') g.good.push(line);
+else if (it.rating === 'ok') g.ok.push(line);
+else if (it.rating === 'bad') g.bad.push(line);
+else g.heardOnly.push(line);
+}
+const heardTotal = g.good.length + g.ok.length + g.bad.length + g.heardOnly.length;
+const total = heardTotal + g.skip.length;
+if (!total) { toast('まだ既聴・評価・スキップ済みのアルバムがありません'); return;}
+const lines = [``];
+if (g.good.length) lines.push('', `■ いい感じ（${g.good.length}）`,...g.good);
+if (g.ok.length) lines.push('', `■ まあまあ（${g.ok.length}）`,...g.ok);
+if (g.bad.length) lines.push('', `■ いまいち（${g.bad.length}）`,...g.bad);
+if (g.heardOnly.length) lines.push('', `■ 既聴・評価なし（${g.heardOnly.length}）`,...g.heardOnly);
+if (g.skip.length) lines.push('', `■ スキップ・未配信（${g.skip.length}）`,...g.skip);
+navigator.clipboard.writeText(lines.join('\n'))
+.then(() => toast(`評価結果（${total}件）をコピーしました`))
+.catch(() => toast('コピーに失敗しました'));
+};
+
+// Import the state JSON exported by the standalone HTML checklist.
+// Keys are positions (1-based) within the week.
+const onImportFile = async (f: File) => {
+try {
+const state = JSON.parse(await f.text());
+const byPos = new Map(items.map((it) => [it.position, it]));
+let count = 0;
+for (const [pos, r] of Object.entries<any>(state)) {
+const it = byPos.get(Number(pos));
+if (!it ||!r) continue;
+await patch(it, {
+heard:!!r.heard, rating: r.rating || '', skip:!!r.skip,
+memo: r.memo || '', tank:!!r.tank, tank_added: r.tankAdded || 0,
+});
+count++;
+}
+toast(count? `${count}件の状態を取り込みました`: '取り込める状態がありませんでした');
+} catch {
+toast('読み込みに失敗しました');
+}
+};
+
+return (
+<div className="ck-wrap">
+<style>{CSS}</style>
+<p className="ck-kicker">FRIDAY NEW RELEASES — INTERACTIVE CHECKLIST</p>
+<h1>金曜新譜チェックリスト</h1>
+<p className="ck-sub">状態はサーバーに保存され、スマホ／PC／タブレットで同期します。過去の週も選べます。</p>
+
+<div className="ck-actions">
+<select className="ck-select" value={week} onChange={(e) => load(e.target.value).catch(() => toast('読み込みに失敗しました'))}>
+{weeks.map((w) => (
+<option key={w.week} value={w.week}>{fmtWeek(w.week)}（{w.done}/{w.total}）</option>
+))}
+</select>
+<button className="ck-btn ck-btn-main" onClick={onCopy}>評価結果をコピー</button>
+<button className="ck-btn" onClick={() => importRef.current?.click()}>HTML版の状態JSONを取り込む</button>
+<input ref={importRef} type="file" accept=".json,application/json" style={{ display: 'none'}}
+onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = '';}} />
+</div>
+
+<div className="ck-stats">
+<div className="ck-stat">消化（既聴＋スキップ）<b>{stats.done} / {stats.total}（{stats.pct}%）</b></div>
+<div className="ck-stat">未聴<b>{stats.total - stats.done}</b></div>
+<div className="ck-stat good">いい感じ<b>{stats.good}</b></div>
+<div className="ck-stat ok">まあまあ<b>{stats.ok}</b></div>
+<div className="ck-stat bad">いまいち<b>{stats.bad}</b></div>
+<div className="ck-stat skip">スキップ<b>{stats.skip}</b></div>
+</div>
+
+<div className="ck-filters">
+{([['all', 'すべて'], ['heard', '既聴'], ['unheard', '未聴'], ['skip', 'スキップ']] as const).map(([f, label]) => (
+<button key={f} className={`ck-fbtn${filter === f? ' on': ''}`} onClick={() => setFilter(f)}>{label}</button>
+))}
+</div>
+
+{personas.map((p) => {
+const list = items.filter((it) => it.persona === p && visible(it));
+if (!list.length) return null;
+return (
+<div key={p}>
+<h2>{p}</h2>
+{list.map((it) => (
+<div key={it.id} className={`ck-card${it.spotlight? ' spot': ''}${it.heard &&!it.skip? ' heard': ''}${it.skip? ' skipped': ''}`}>
+<div className="ck-title">{it.artist}『{it.title}』{it.spotlight && <span className="ck-badge">注目</span>}</div>
+{it.note && <div className="ck-note">{it.note}</div>}
+<div>
+{it.spotify_album_id
+? <a className="ck-link" href={`https://open.spotify.com/album/${it.spotify_album_id}`} target="_blank" rel="noopener">Spotifyで開く</a>
+: <a className="ck-link" href={`https://open.spotify.com/search/${encodeURIComponent(`${it.artist} ${it.title}`)}`} target="_blank" rel="noopener">Spotify検索</a>}
+</div>
+<div className="ck-row">
+<button className={`ck-chip heard${it.heard? ' on': ''}`} onClick={() => onHeard(it)}>{it.heard? '✓ 既聴': '既聴'}</button>
+<button className={`ck-chip good${it.rating === 'good'? ' on': ''}`} onClick={() => onRate(it, 'good')}>いい感じ</button>
+<button className={`ck-chip ok${it.rating === 'ok'? ' on': ''}`} onClick={() => onRate(it, 'ok')}>まあまあ</button>
+<button className={`ck-chip bad${it.rating === 'bad'? ' on': ''}`} onClick={() => onRate(it, 'bad')}>いまいち</button>
+<button className={`ck-chip skip${it.skip? ' on': ''}`} onClick={() => onSkip(it)}>{it.skip? '✓ スキップ中': 'スキップ／未配信'}</button>
+{it.spotify_album_id && (
+<button className={`ck-chip tank${it.tank? ' done': ''}`} disabled={tankBusy === it.id} onClick={() => onTank(it)}>
+{tankBusy === it.id? '追加中…': it.tank? `✓ Tank追加済み${it.tank_added? `（${it.tank_added}曲）`: ''}`: 'Tankに追加'}
+</button>
+)}
+<input className="ck-memo" placeholder="メモ" defaultValue={it.memo} key={`${it.id}-${it.memo}`}
+onBlur={(e) => { if (e.target.value!== it.memo) patch(it, { memo: e.target.value});}} />
+</div>
+</div>
+))}
+</div>
+);
+})}
+{!items.length && <p className="ck-sub">チェックリストがまだありません。</p>}
+<div className={`ck-toast${toastMsg? ' show': ''}`}>{toastMsg}</div>
+</div>
+);
+}
