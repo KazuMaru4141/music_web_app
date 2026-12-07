@@ -77,8 +77,32 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
         const monthStartISO = new Date(jstMonthStartShifted.getTime() - 9 * 60 * 60 * 1000).toISOString();
 
         const artistKey = artist ? normalizeKey(artist) : '';
-        const trackKey = track ? normalizeKey(track) : '';
+        const albumKey = artist && album ? normalizeKey(album) : '';
+        const trackKey = artist && track ? normalizeKey(track) : '';
 
+        // Fast path: a single RPC that runs all six exact counts inside
+        // Postgres (see play_counts.sql). The numbers are identical to
+        // the per-count queries below; this only removes round trips.
+        const { data, error } = await supabaseAdmin.rpc('play_counts', {
+            p_artist_key: artistKey,
+            p_album_key: albumKey,
+            p_track_key: trackKey,
+            p_today_start: todayStartISO,
+            p_month_start: monthStartISO,
+        });
+
+        if (!error && data) {
+            stats.total = data.total ?? 0;
+            stats.artist = data.artist ?? 0;
+            stats.album = data.album ?? 0;
+            stats.track = data.track ?? 0;
+            stats.today = data.today ?? 0;
+            stats.month = data.month ?? 0;
+            return stats;
+        }
+
+        // Fallback: the original six parallel count queries (also used
+        // when the play_counts function has not been installed yet).
         const [total, artistCount, albumCount, trackCount, today, month] = await Promise.all([
             countPlays((q) => q),
             artist ? countPlays((q) => q.eq('artist_key', artistKey)) : Promise.resolve(0),

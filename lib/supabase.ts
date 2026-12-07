@@ -722,23 +722,45 @@ export async function getAlbumDisplayRatings(
     const ratings: Record<string, number> = {};
     tracks.forEach(t => { ratings[t.id] = 0; });
 
-    const canonicalId = await resolveAlbumId(albumId, artistId, albumTitle, {
+    // Optimistic fetch: in the common case the playing edition IS the
+    // canonical one, so start the score/songs reads for albumId in
+    // parallel with the edition resolution. If resolution lands on a
+    // different edition, refetch for that one (rare path). The values
+    // returned are identical to the old sequential flow.
+    const resolvePromise = resolveAlbumId(albumId, artistId, albumTitle, {
         totalTracks: opts?.totalTracks ?? tracks.length,
         releaseDate: opts?.releaseDate ?? null,
         trackTitles: tracks.map(t => t.name),
         artistName: opts?.artistName ?? null,
     }).catch(() => albumId);
 
-    const { data: albumRow } = await supabase
-        .from('albums')
-        .select('score')
-        .eq('id', canonicalId)
-        .single();
+    const fetchFor = (id: string) => Promise.all([
+        supabase
+            .from('albums')
+            .select('score')
+            .eq('id', id)
+            .single(),
+        supabase
+            .from('songs')
+            .select('id, title, rating')
+            .eq('album_id', id),
+    ]);
 
-    const { data: songs } = await supabase
-        .from('songs')
-        .select('id, title, rating')
-        .eq('album_id', canonicalId);
+    const directPromise = fetchFor(albumId);
+    const canonicalId = await resolvePromise;
+
+    let albumRow: any;
+    let songs: any[] | null;
+    if (canonicalId === albumId) {
+        const [albumRes, songsRes] = await directPromise;
+        albumRow = albumRes.data;
+        songs = songsRes.data;
+    } else {
+        directPromise.catch(() => { /* superseded by the refetch below */ });
+        const [albumRes, songsRes] = await fetchFor(canonicalId);
+        albumRow = albumRes.data;
+        songs = songsRes.data;
+    }
 
     if (songs && songs.length > 0) {
         const byId = new Map<string, number>();
