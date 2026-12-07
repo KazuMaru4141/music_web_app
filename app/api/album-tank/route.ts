@@ -4,15 +4,20 @@ import { supabase } from '@/lib/supabase';
 
 // ---------------------------------------------------------------------------
 // POST /api/album-tank
-// Body: { album_ids: string[] }
+// Body: { album_ids: string[] } and/or { track_ids: string[] }
 //
-// Adds up to the top-3 popular unrated tracks of each album to AlbumTank.
+// Album mode: adds up to the top-3 popular unrated tracks of each album
+// to AlbumTank.
 // Rules:
 //   - albums only (singles / EPs are skipped)
 //   - only unrated tracks are eligible (no songs row, or songs.rating = 0)
 //   - tracks shorter than 1 minute are excluded
 //   - tracks already in AlbumTank are not added again
 // On success, albums that exist in new_releases get added_to_tank_at set.
+//
+// Track mode (added 2026-12-07): adds the explicitly picked tracks
+// as-is. Used by the This Album list in NowPlaying for re-listening,
+// so rated tracks are allowed; only the duplicate check applies.
 // ---------------------------------------------------------------------------
 
 const ALBUM_TANK_PLAYLIST_ID = '6rLNo5wRAXwDSzyGwQQRsB';
@@ -73,9 +78,11 @@ async function fetchRatedTrackIds(albumId: string): Promise<Set<string>> {
 
 export async function POST(req: NextRequest) {
     try {
-        const { album_ids } = await req.json();
-        if (!Array.isArray(album_ids) || album_ids.length === 0) {
-            return NextResponse.json({ error: 'album_ids is required' }, { status: 400, headers: CORS_HEADERS });
+        const body = await req.json();
+        const album_ids = Array.isArray(body?.album_ids) ? body.album_ids : [];
+        const track_ids = Array.isArray(body?.track_ids) ? body.track_ids : [];
+        if (album_ids.length === 0 && track_ids.length === 0) {
+            return NextResponse.json({ error: 'album_ids or track_ids is required' }, { status: 400, headers: CORS_HEADERS });
         }
 
         const accessToken = await getValidAccessToken();
@@ -87,6 +94,33 @@ export async function POST(req: NextRequest) {
         const tankIds = await fetchTankTrackIds();
         const results: any[] = [];
         let totalAdded = 0;
+
+        // --- Track mode: explicit picks, added as-is (rated OK) ---
+        if (track_ids.length > 0) {
+            const fresh = track_ids.filter((id: string) => !tankIds.has(id));
+            for (const id of track_ids) {
+                if (!fresh.includes(id)) {
+                    results.push({ track_id: id, status: 'skipped', added: 0, reason: 'すでにAlbumTankに入っています' });
+                }
+            }
+            if (fresh.length > 0) {
+                try {
+                    await spotifyApi.addTracksToPlaylist(
+                        ALBUM_TANK_PLAYLIST_ID,
+                        fresh.map((id: string) => `spotify:track:${id}`)
+                    );
+                    for (const id of fresh) {
+                        tankIds.add(id);
+                        results.push({ track_id: id, status: 'added', added: 1 });
+                    }
+                    totalAdded += fresh.length;
+                } catch (e: any) {
+                    for (const id of fresh) {
+                        results.push({ track_id: id, status: 'error', added: 0, reason: e.message || 'unknown error' });
+                    }
+                }
+            }
+        }
 
         for (const albumId of album_ids) {
             try {

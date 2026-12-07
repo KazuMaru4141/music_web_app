@@ -347,7 +347,7 @@ export default function ArtistPage() {
 
                             <div className="grid grid-cols-3 min-[560px]:grid-cols-4 gap-3">
                                 {discography.map((a: any) => (
-                                    <button key={a.id} onClick={() => openAlbum(a)} className="text-left group min-w-0">
+                                    <div key={a.id} onClick={() => openAlbum(a)} className="text-left group min-w-0 cursor-pointer">
                                         <div className="relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-gray-800">
                                             {a.image && (
                                                 // eslint-disable-next-line @next/next/no-img-element
@@ -361,6 +361,17 @@ export default function ArtistPage() {
                                             {a.is_featured && (
                                                 <span className="absolute top-1 right-1 text-pink-500 drop-shadow">
                                                     <Heart size={14} fill="currentColor" />
+                                                </span>
+                                            )}
+                                            {a.group === 'album' && (
+                                                <span
+                                                    className="absolute bottom-1 right-1"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
+                                                    <AlbumTankButton
+                                                        albumId={a.id}
+                                                        className="flex items-center justify-center w-7 h-7 rounded-full bg-black/60 border border-white/25 text-white backdrop-blur-sm touch-manipulation active:scale-90 transition"
+                                                    />
                                                 </span>
                                             )}
                                         </div>
@@ -377,7 +388,7 @@ export default function ArtistPage() {
                                             )}
                                             <BestRankBadge albumId={a.id} releaseDate={a.release_date} albumScore={a.score ?? undefined} />
                                         </div>
-                                    </button>
+                                    </div>
                                 ))}
                             </div>
                             {discography.length === 0 && (

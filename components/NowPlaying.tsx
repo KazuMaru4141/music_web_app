@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
+import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
 import MuteAlbumButton from '@/components/MuteAlbumButton';
 import BestRankBadge from '@/components/BestRankBadge';
@@ -896,6 +897,11 @@ export default function NowPlaying() {
                                     >
                                         {queuedTracks.has(t.uri) ? <CheckCircle2 size={16} /> : <ListPlus size={16} />}
                                     </button>
+                                    <TrackTankButton
+                                        key={`tank-${t.id}`}
+                                        trackId={t.id}
+                                        className="px-3.5 py-1 rounded-full bg-white/5 border border-white/10 text-gray-300 touch-manipulation active:scale-90 transition shrink-0"
+                                    />
                                     {[1, 2, 3, 4, 5].map((star) => (
                                         <span
                                             key={star}
