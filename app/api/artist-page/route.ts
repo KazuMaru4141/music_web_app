@@ -250,13 +250,16 @@ export async function GET(req: NextRequest) {
             console.error('Last.fm artist info failed:', e);
         }
 
+        // Spotify often returns no genres; fall back to Last.fm tags for the header chips.
+        const genres = (sp.genres && sp.genres.length > 0) ? sp.genres : (about?.tags ?? []).slice(0, 4);
+
         return NextResponse.json({
             artist: {
                 id: sp.id,
                 name: sp.name,
                 image: sp.images?.[0]?.url || null,
                 followers: sp.followers?.total ?? 0,
-                genres: sp.genres || [],
+                genres,
                 spotify_url: sp.external_urls?.spotify || `https://open.spotify.com/artist/${sp.id}`,
             },
             stats,
