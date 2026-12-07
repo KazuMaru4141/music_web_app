@@ -722,7 +722,7 @@ export async function getAlbumDisplayRatings(
     const ratings: Record<string, number> = {};
     tracks.forEach(t => { ratings[t.id] = 0; });
 
-    // Optimistic fetch: in the common case the playing edition IS the
+    // Optimistic fetch: in the common case the playing edition IS the 
     // canonical one, so start the score/songs reads for albumId in
     // parallel with the edition resolution. If resolution lands on a
     // different edition, refetch for that one (rare path). The values
