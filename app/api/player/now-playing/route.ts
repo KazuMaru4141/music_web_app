@@ -3,29 +3,63 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { getUserPlayCounts, getArtistGenre } from '@/lib/lastfm';
 import { getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved } from '@/lib/supabase';
 
+// Perf measurement build (2026-12-07): pass ?timing=1 to get a `_timing`
+// object in the JSON response (and a Server-Timing header) with the
+// per-section durations in ms. Without the param, behavior is identical
+// to the production route.
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const minimal = searchParams.get('minimal') === 'true';
+    const timing = searchParams.get('timing') === '1';
+
+    const marks: Record<string, number> = {};
+    const t0 = performance.now();
+    const mark = (name: string, start: number) => {
+        marks[name] = Math.round(performance.now() - start);
+    };
+    const timed = async <T>(name: string, p: Promise<T>): Promise<T> => {
+        const s = performance.now();
+        try {
+            return await p;
+        } finally {
+            mark(name, s);
+        }
+    };
+    const withTiming = (data: any, status = 200) => {
+        if (!timing) return NextResponse.json(data, { status });
+        marks.total = Math.round(performance.now() - t0);
+        const serverTiming = Object.entries(marks)
+            .map(([k, v]) => `${k};dur=${v}`)
+            .join(', ');
+        return NextResponse.json(
+            { ...data, _timing: marks },
+            { status, headers: { 'Server-Timing': serverTiming } }
+        );
+    };
 
     // Server-side token: refreshes automatically from the stored refresh
     // token, regardless of which device / browser is making the request.
+    const tToken = performance.now();
     const accessToken = await getValidAccessToken();
+    mark('token', tToken);
     if (!accessToken) {
-        return NextResponse.json({ is_playing: false, message: 'Not authenticated' }, { status: 401 });
+        return withTiming({ is_playing: false, message: 'Not authenticated' }, 401);
     }
     spotifyApi.setAccessToken(accessToken);
 
     try {
+        const tCurrent = performance.now();
         const currentTrack = await spotifyApi.getMyCurrentPlayingTrack();
+        mark('current_track', tCurrent);
 
         if (!currentTrack.body || !currentTrack.body.item) {
-            return NextResponse.json({ is_playing: false });
+            return withTiming({ is_playing: false });
         }
 
         const item = currentTrack.body.item as SpotifyApi.TrackObjectFull;
 
         if (minimal) {
-            return NextResponse.json({
+            return withTiming({
                 id: item.id,
                 name: item.name,
                 artist: item.artists[0].name,
@@ -41,24 +75,25 @@ export async function GET(req: NextRequest) {
         // --- 並列処理 ---
 
         // 1. 依存関係のないリクエストを定義
-        const artistPromise = spotifyApi.getArtist(item.artists[0].id)
-            .catch(e => { console.error('Spotify Artist Error', e); return null; });
+        const artistPromise = timed('spotify_artist', spotifyApi.getArtist(item.artists[0].id)
+            .catch(e => { console.error('Spotify Artist Error', e); return null; }));
 
-        const lastFmPromise = getUserPlayCounts(item.artists[0].name, item.album.name, item.name)
-            .catch(e => { console.error('LastFM Error', e); return null; });
+        const lastFmPromise = timed('play_counts', getUserPlayCounts(item.artists[0].name, item.album.name, item.name)
+            .catch(e => { console.error('LastFM Error', e); return null; }));
 
-        const albumTracksPromise = spotifyApi.getAlbumTracks(item.album.id)
-            .catch(e => { console.error('Spotify Album Tracks Error', e); return null; });
+        const albumTracksPromise = timed('spotify_album_tracks', spotifyApi.getAlbumTracks(item.album.id)
+            .catch(e => { console.error('Spotify Album Tracks Error', e); return null; }));
 
-        const isAlbumSavedPromise = checkIfAlbumSaved(item.album.id, {
+        const isAlbumSavedPromise = timed('saved_check', checkIfAlbumSaved(item.album.id, {
             artistId: item.artists[0].id,
             artistName: item.artists[0].name,
             title: item.album.name,
             totalTracks: item.album.total_tracks,
             releaseDate: item.album.release_date,
-        }).catch(e => { console.error('DB Saved Check Error', e); return false; });
+        }).catch(e => { console.error('DB Saved Check Error', e); return false; }));
 
         // 2. 一斉にスタート！
+        const tWave1 = performance.now();
         const [
             artistData,
             stats,
@@ -70,6 +105,7 @@ export async function GET(req: NextRequest) {
             albumTracksPromise,
             isAlbumSavedPromise
         ]);
+        mark('wave1_all', tWave1);
 
         // 3. 取得したデータを使って計算
         const genres = artistData?.body?.genres || [];
@@ -78,10 +114,12 @@ export async function GET(req: NextRequest) {
         // so fall back to Last.fm artist tags (see lib/lastfm.ts getArtistGenre)
         let genre: string | null = genres.length > 0 ? genres[0] : null;
         if (!genre) {
+            const tGenre = performance.now();
             genre = await getArtistGenre(item.artists[0].name).catch((e) => {
                 console.error('Last.fm genre fetch failed:', e);
                 return null;
             });
+            mark('genre_fallback', tGenre);
         }
 
         const albumTracks = albumRes?.body?.items || [];
@@ -90,20 +128,22 @@ export async function GET(req: NextRequest) {
         // エラーが発生しても再生画面は表示できるようにする
         // getAlbumDisplayRatings: 版違いでトラックIDが一致しない曲は、
         // 正のアルバム内のタイトル一致で評価を拾う。保存済みスコアも返す。
+        const tWave2 = performance.now();
         const [rating, display] = await Promise.all([
-            getTrackRating(item, albumTracks).catch(e => {
+            timed('track_rating', getTrackRating(item, albumTracks).catch(e => {
                 console.error('Failed to get/save track rating:', e);
                 return 3; // Default to 3 if failed (New default)
-            }),
-            getAlbumDisplayRatings(item.album.id, item.artists[0].id, item.album.name, albumTracks, {
+            })),
+            timed('display_ratings', getAlbumDisplayRatings(item.album.id, item.artists[0].id, item.album.name, albumTracks, {
                 totalTracks: item.album.total_tracks,
                 releaseDate: item.album.release_date,
                 artistName: item.artists[0].name,
             }).catch(e => {
                 console.error('Failed to get album display ratings:', e);
                 return { ratings: {} as Record<string, number>, score: null as number | null };
-            })
+            }))
         ]);
+        mark('wave2_all', tWave2);
         const albumRatings = display.ratings;
 
         // Force update the current track's rating in the album list to match the authoritative rating
@@ -159,10 +199,10 @@ export async function GET(req: NextRequest) {
             is_album_saved: isAlbumSaved
         };
 
-        return NextResponse.json(trackData);
+        return withTiming(trackData);
 
     } catch (error) {
         console.error("Error fetching current track:", error);
-        return NextResponse.json({ is_playing: false, error: 'Failed to fetch' }, { status: 500 });
+        return withTiming({ is_playing: false, error: 'Failed to fetch' }, 500);
     }
 }
