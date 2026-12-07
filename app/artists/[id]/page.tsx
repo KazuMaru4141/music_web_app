@@ -1,49 +1,453 @@
-import { supabase } from '@/lib/supabase'
-import ArtistDetailView from '@/components/ArtistDetailView'
-import { notFound } from 'next/navigation'
+'use client';
 
-export default async function ArtistDetailPage({ params }: { params: Promise<{ id: string }> }) {
-    const { id: artistId } = await params
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import {
+    ArrowLeft, ExternalLink, Heart, Loader2, Play, User, Volume2, VolumeX,
+} from 'lucide-react';
+import ArtistTankButton from '@/components/ArtistTankButton';
+import AlbumTankButton from '@/components/AlbumTankButton';
+import BestRankBadge from '@/components/BestRankBadge';
 
-    // 1. アーティスト情報を取得
-    const { data: artist, error } = await supabase
-        .from('artists')
-        .select('*')
-        .eq('id', artistId)
-        .single()
+// Artist page: Spotify profile + own ratings / play data.
+// Data comes from GET /api/artist-page?id=... in one response.
 
-    if (error || !artist) {
-        return notFound()
+type SortMode = 'new' | 'old' | 'score';
+type GroupFilter = 'all' | 'album' | 'single' | 'compilation';
+
+const GROUP_LABELS: Record<string, string> = {
+    album: 'アルバム',
+    single: 'シングル・EP',
+    compilation: 'コンピ',
+    appears_on: '参加作品',
+};
+
+function Stars({ rating }: { rating: number }) {
+    return (
+        <span className="flex items-center space-x-0.5 shrink-0">
+            {[1, 2, 3, 4, 5].map((s) => (
+                <span key={s} className={`text-[10px] ${rating >= s ? 'text-yellow-400' : 'text-gray-600'}`}>★</span>
+            ))}
+        </span>
+    );
+}
+
+export default function ArtistPage() {
+    const params = useParams();
+    const router = useRouter();
+    const artistId = params?.id as string;
+
+    const [data, setData] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [muted, setMuted] = useState(false);
+    const [muteBusy, setMuteBusy] = useState(false);
+    const [sort, setSort] = useState<SortMode>('new');
+    const [group, setGroup] = useState<GroupFilter>('all');
+    const [bioOpen, setBioOpen] = useState(false);
+    const [playingId, setPlayingId] = useState<string | null>(null);
+    const [openingId, setOpeningId] = useState<string | null>(null);
+    const [toast, setToast] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 2500);
+        return () => clearTimeout(t);
+    }, [toast]);
+
+    useEffect(() => {
+        if (!artistId) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch(`/api/artist-page?id=${encodeURIComponent(artistId)}`);
+                if (!res.ok) {
+                    const d = await res.json().catch(() => ({}));
+                    throw new Error(d.error || 'Failed to load');
+                }
+                const d = await res.json();
+                if (cancelled) return;
+                setData(d);
+                setMuted(!!d.muted);
+            } catch (e: any) {
+                if (!cancelled) setError(e.message || '読み込みに失敗しました');
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [artistId]);
+
+    const toggleMute = async () => {
+        if (muteBusy || !data) return;
+        setMuteBusy(true);
+        const next = !muted;
+        try {
+            const res = await fetch('/api/mute-artist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ artist_id: artistId, artist_name: data.artist.name, muted: next }),
+            });
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}));
+                throw new Error(d.error || 'Failed');
+            }
+            setMuted(next);
+            setToast(next ? 'このアーティストをミュートしました' : 'ミュートを解除しました');
+        } catch (e: any) {
+            alert(`ミュート切替に失敗しました: ${e.message}`);
+        } finally {
+            setMuteBusy(false);
+        }
+    };
+
+    const playTrack = async (t: any) => {
+        if (playingId) return;
+        setPlayingId(t.id);
+        try {
+            const res = await fetch('/api/player/play-track', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uri: t.uri }),
+            });
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}));
+                throw new Error(d.error || 'Playback failed');
+            }
+            setToast(`▶ ${t.name}`);
+        } catch (e: any) {
+            alert(`再生できませんでした: ${e.message}`);
+        } finally {
+            setTimeout(() => setPlayingId(null), 800);
+        }
+    };
+
+    const openAlbum = async (a: any) => {
+        if (openingId) return;
+        setOpeningId(a.id);
+        try {
+            const res = await fetch('/api/player/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${a.id}` }),
+            });
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}));
+                throw new Error(d.error || 'Playback failed');
+            }
+            router.push('/');
+        } catch (e: any) {
+            alert(`再生できませんでした: ${e.message}`);
+            setOpeningId(null);
+        }
+    };
+
+    const discography = useMemo(() => {
+        const all: any[] = data?.discography || [];
+        const filtered = group === 'all' ? all : all.filter((a) => a.group === group);
+        const sorted = [...filtered];
+        if (sort === 'new') sorted.sort((x, y) => (y.release_date || '').localeCompare(x.release_date || ''));
+        if (sort === 'old') sorted.sort((x, y) => (x.release_date || '').localeCompare(y.release_date || ''));
+        if (sort === 'score') sorted.sort((x, y) => (y.score ?? -1) - (x.score ?? -1));
+        return sorted;
+    }, [data, group, sort]);
+
+    if (loading) {
+        return (
+            <main className="min-h-screen bg-black text-white p-4">
+                <div className="max-w-3xl mx-auto animate-pulse">
+                    <div className="h-48 bg-gray-800 rounded-2xl mb-4" />
+                    <div className="h-4 bg-gray-800 w-1/3 rounded mb-2" />
+                    <div className="h-4 bg-gray-800 w-1/2 rounded" />
+                </div>
+            </main>
+        );
     }
 
-    // 2. 関連アーティストと「理由」を取得
-    const { data: relatedData } = await supabase
-        .from('related_artists')
-        .select(`
-            target_artist_id,
-            reason,
-            artists:target_artist_id (
-                id,
-                name,
-                image_url,
-                genres
-            )
-        `)
-        .eq('source_artist_id', artistId)
+    if (error || !data) {
+        return (
+            <main className="min-h-screen bg-black text-white p-4">
+                <div className="max-w-3xl mx-auto text-center py-16">
+                    <p className="text-gray-400 mb-4">{error || 'アーティストが見つかりません'}</p>
+                    <Link href="/" className="text-pink-400 underline underline-offset-2">NowPlayingに戻る</Link>
+                </div>
+            </main>
+        );
+    }
 
-    // データ整形
-    const relatedArtists = relatedData
-        ?.map((r: any) => ({
-            ...r.artists,
-            reason: r.reason
-        }))
-        .filter((a: any) => a && a.id) || []
+    const { artist, stats, top_tracks, about, similar } = data;
+    const lastPlayed = stats.last_played
+        ? new Date(stats.last_played).toLocaleDateString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric' })
+        : '—';
 
     return (
-        <ArtistDetailView
-            artist={artist}
-            relatedArtists={relatedArtists}
-            artistId={artistId}
-        />
-    )
+        <main className="min-h-screen bg-black text-white pb-10">
+            {toast && (
+                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-pink-500 text-white px-4 py-2 rounded-full shadow-lg z-50 text-sm max-w-[90vw] truncate">
+                    {toast}
+                </div>
+            )}
+
+            <div className="max-w-3xl mx-auto">
+                {/* ===== Header ===== */}
+                <div className="relative overflow-hidden">
+                    {artist.image && (
+                        <Image src={artist.image} alt={artist.name} fill className="object-cover object-top opacity-60" priority />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/55 to-black" />
+                    <div className="relative px-4 pt-4 pb-6">
+                        <Link href="/" className="inline-flex items-center space-x-1 text-xs text-gray-300 hover:text-white bg-black/40 border border-white/15 rounded-full px-3 py-1.5">
+                            <ArrowLeft size={12} />
+                            <span>NowPlaying</span>
+                        </Link>
+                        <div className="mt-10 min-[560px]:mt-16">
+                            <h1 className="text-3xl min-[560px]:text-5xl font-black tracking-tight drop-shadow-lg">{artist.name}</h1>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                                <span className="px-2 py-0.5 bg-white/10 text-gray-200 text-[11px] rounded-full border border-white/15">
+                                    フォロワー {artist.followers.toLocaleString('ja-JP')}
+                                </span>
+                                {(artist.genres || []).slice(0, 4).map((g: string) => (
+                                    <span key={g} className="px-2 py-0.5 bg-white/10 text-gray-200 text-[11px] rounded-full border border-white/15 capitalize">
+                                        {g}
+                                    </span>
+                                ))}
+                            </div>
+
+                            {/* Action buttons */}
+                            <div className="flex items-center space-x-2 mt-4">
+                                <a
+                                    href={artist.spotify_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center space-x-1.5 px-3.5 py-2 rounded-full bg-white/10 border border-white/20 text-xs font-semibold hover:bg-white/20 transition"
+                                >
+                                    <ExternalLink size={13} />
+                                    <span>Spotifyで開く</span>
+                                </a>
+                                <button
+                                    onClick={toggleMute}
+                                    disabled={muteBusy}
+                                    className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold transition disabled:opacity-50 ${muted
+                                        ? 'acc-active'
+                                        : 'bg-white/10 border-white/20 hover:bg-white/20'
+                                        }`}
+                                >
+                                    {muteBusy ? <Loader2 size={13} className="animate-spin" /> : muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                                    <span>{muted ? 'ミュート中' : 'ミュートする'}</span>
+                                </button>
+                                <ArtistTankButton
+                                    artistId={artist.id}
+                                    className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-300 border-white/25 hover:text-white touch-manipulation active:scale-90 transition shrink-0"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="px-4">
+                    {/* ===== Own stats ===== */}
+                    <div className="grid grid-cols-2 min-[560px]:grid-cols-4 gap-2 mt-2">
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wider">総再生回数</p>
+                            <p className="text-xl font-bold mt-1">{stats.total_plays.toLocaleString('ja-JP')}</p>
+                        </div>
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wider">評価済みアルバム</p>
+                            <p className="text-xl font-bold mt-1">
+                                {stats.rated_albums}<span className="text-sm text-gray-400"> / {stats.total_albums}</span>
+                            </p>
+                            {stats.avg_score !== null && (
+                                <p className="text-[11px] text-gray-400">平均 ★ {stats.avg_score}</p>
+                            )}
+                        </div>
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wider">ハート</p>
+                            <p className="text-xl font-bold mt-1 flex items-center space-x-1">
+                                <Heart size={16} className="text-pink-500" fill="currentColor" />
+                                <span>{stats.hearts}</span>
+                            </p>
+                        </div>
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wider">最終再生日</p>
+                            <p className="text-xl font-bold mt-1">{lastPlayed}</p>
+                        </div>
+                    </div>
+
+                    {/* ===== Top tracks ===== */}
+                    {top_tracks && top_tracks.length > 0 && (
+                        <section className="mt-8">
+                            <h2 className="text-sm font-bold text-gray-200 mb-2">人気曲</h2>
+                            <div className="space-y-1">
+                                {top_tracks.map((t: any, i: number) => (
+                                    <div key={t.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-white/5 transition">
+                                        <button onClick={() => playTrack(t)} className="flex items-center space-x-2 truncate mr-2 text-left flex-1 min-w-0">
+                                            <span className="text-xs text-gray-500 font-mono w-5 shrink-0">{i + 1}</span>
+                                            <span className="min-w-0">
+                                                <span className="text-sm text-gray-200 truncate flex items-center space-x-1.5">
+                                                    {playingId === t.id
+                                                        ? <Loader2 size={12} className="animate-spin shrink-0" />
+                                                        : <Play size={12} className="text-gray-500 shrink-0" />}
+                                                    <span className="truncate">{t.name}</span>
+                                                </span>
+                                                <span className="text-[10px] text-gray-500 truncate block">{t.album_name}</span>
+                                            </span>
+                                        </button>
+                                        <div className="flex items-center space-x-2 shrink-0">
+                                            <Stars rating={t.rating || 0} />
+                                            {t.album_id && (
+                                                <AlbumTankButton
+                                                    albumId={t.album_id}
+                                                    className="flex items-center justify-center w-7 h-7 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white touch-manipulation active:scale-90 transition"
+                                                />
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+
+                    {/* ===== Discography ===== */}
+                    {data.discography && data.discography.length > 0 && (
+                        <section className="mt-8">
+                            <h2 className="text-sm font-bold text-gray-200 mb-2">ディスコグラフィ</h2>
+                            <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                                {(['all', 'album', 'single', 'compilation'] as GroupFilter[]).map((g) => (
+                                    <button
+                                        key={g}
+                                        onClick={() => setGroup(g)}
+                                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition ${group === g
+                                            ? 'acc-active'
+                                            : 'bg-white/5 border-white/10 text-gray-400 hover:text-gray-200'
+                                            }`}
+                                    >
+                                        {g === 'all' ? 'すべて' : GROUP_LABELS[g]}
+                                    </button>
+                                ))}
+                                <span className="w-2" />
+                                {([
+                                    ['new', '発売日・新しい順'],
+                                    ['old', '発売日・古い順'],
+                                    ['score', 'スコア順'],
+                                ] as [SortMode, string][]).map(([s, label]) => (
+                                    <button
+                                        key={s}
+                                        onClick={() => setSort(s)}
+                                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition ${sort === s
+                                            ? 'bg-pink-500/20 text-pink-300 border-pink-500/50'
+                                            : 'bg-white/5 border-white/10 text-gray-400 hover:text-gray-200'
+                                            }`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="grid grid-cols-3 min-[560px]:grid-cols-4 gap-3">
+                                {discography.map((a: any) => (
+                                    <button key={a.id} onClick={() => openAlbum(a)} className="text-left group min-w-0">
+                                        <div className="relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-gray-800">
+                                            {a.image && (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={a.image} alt={a.name} className="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" />
+                                            )}
+                                            {openingId === a.id && (
+                                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                                    <Loader2 size={20} className="animate-spin text-white" />
+                                                </div>
+                                            )}
+                                            {a.is_featured && (
+                                                <span className="absolute top-1 right-1 text-pink-500 drop-shadow">
+                                                    <Heart size={14} fill="currentColor" />
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-[11px] text-gray-200 truncate mt-1" title={a.name}>{a.name}</p>
+                                        <p className="text-[10px] text-gray-500">
+                                            {(a.release_date || '').slice(0, 4)} ・ {GROUP_LABELS[a.group] || a.group}
+                                            {a.plays > 0 ? ` ・ 再生${a.plays}回` : ''}
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                                            {typeof a.score === 'number' && (
+                                                <span className="px-1.5 py-px bg-pink-900/40 text-pink-300 text-[10px] rounded-full border border-pink-800 font-bold">
+                                                    ★ {a.score}
+                                                </span>
+                                            )}
+                                            <BestRankBadge albumId={a.id} releaseDate={a.release_date} albumScore={a.score ?? undefined} />
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                            {discography.length === 0 && (
+                                <p className="text-xs text-gray-500">この種別の作品はありません</p>
+                            )}
+                        </section>
+                    )}
+
+                    {/* ===== About (Last.fm) ===== */}
+                    {about && (about.summary || (about.tags && about.tags.length > 0)) && (
+                        <section className="mt-8">
+                            <h2 className="text-sm font-bold text-gray-200 mb-2">About</h2>
+                            {about.tags && about.tags.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 mb-2">
+                                    {about.tags.slice(0, 8).map((tag: string) => (
+                                        <span key={tag} className="px-2 py-0.5 bg-white/5 text-gray-300 text-[11px] rounded-full border border-white/10 capitalize">
+                                            {tag}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                            {about.summary && (
+                                <>
+                                    <p className={`text-xs leading-relaxed text-gray-400 ${bioOpen ? '' : 'line-clamp-3'}`}>
+                                        {about.summary}
+                                    </p>
+                                    <button onClick={() => setBioOpen(!bioOpen)} className="text-[11px] acc-text underline underline-offset-2 mt-1">
+                                        {bioOpen ? '閉じる' : '続きを読む'}
+                                    </button>
+                                </>
+                            )}
+                            <p className="text-[10px] text-gray-600 mt-2">出典: Last.fm</p>
+                        </section>
+                    )}
+
+                    {/* ===== Similar artists (Last.fm) ===== */}
+                    {similar && similar.length > 0 && (
+                        <section className="mt-8">
+                            <h2 className="text-sm font-bold text-gray-200 mb-2">類似アーティスト</h2>
+                            <div className="grid grid-cols-4 min-[560px]:grid-cols-6 gap-3">
+                                {similar.map((s: any) => {
+                                    const inner = (
+                                        <>
+                                            <div className="relative aspect-square rounded-full overflow-hidden bg-gray-800 border border-white/10">
+                                                {s.image ? (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img src={s.image} alt={s.name} className="w-full h-full object-cover" loading="lazy" />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center text-gray-600">
+                                                        <User size={20} />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <p className="text-[10px] text-gray-300 truncate mt-1 text-center" title={s.name}>{s.name}</p>
+                                        </>
+                                    );
+                                    return s.id ? (
+                                        <Link key={s.name} href={`/artists/${s.id}`} className="min-w-0 hover:opacity-80 transition">
+                                            {inner}
+                                        </Link>
+                                    ) : (
+                                        <div key={s.name} className="min-w-0 opacity-70">{inner}</div>
+                                    );
+                                })}
+                            </div>
+                            <p className="text-[10px] text-gray-600 mt-2">出典: Last.fm</p>
+                        </section>
+                    )}
+                </div>
+            </div>
+        </main>
+    );
 }

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ExternalLink, RefreshCw, ArrowLeftRight } from 'lucide-react';
+import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
 import MuteAlbumButton from '@/components/MuteAlbumButton';
@@ -190,11 +190,6 @@ export default function NowPlaying() {
     const [queuedTracks, setQueuedTracks] = useState<Set<string>>(new Set());
     const [toast, setToast] = useState<string | null>(null);
     const [autoNext, setAutoNext] = useState(true);
-    const [activeTab, setActiveTab] = useState<'album' | 'top' | 'discography' | 'related'>('album');
-    const [relatedArtists, setRelatedArtists] = useState<any[]>([]);
-    const [relatedLoading, setRelatedLoading] = useState(false);
-    const [isRefreshing, setIsRefreshing] = useState(false);
-    const lastArtistRef = useRef<string | null>(null);
     const currentRowRef = useRef<HTMLDivElement | null>(null);
 
     // Hand mode for tablet layout (deck column side), persisted
@@ -394,47 +389,6 @@ export default function NowPlaying() {
         return false;
     };
 
-    // Fetch related artists (only when artist changes or tab selected)
-    const fetchRelatedArtists = useCallback(async (artistName: string, artistId?: string, refresh: boolean = false) => {
-        // refreshでない場合のみキャッシュチェック
-        if (!refresh && lastArtistRef.current === artistName) {
-            return;
-        }
-
-        if (refresh) setIsRefreshing(true);
-        else setRelatedLoading(true);
-
-        try {
-            let url = `/api/player/related-artists?artist=${encodeURIComponent(artistName)}`;
-            if (artistId) {
-                url += `&artist_id=${encodeURIComponent(artistId)}`;
-            }
-            if (refresh) {
-                url += `&refresh=true`;
-            }
-
-            const res = await fetch(url);
-            if (res.ok) {
-                const data = await res.json();
-                if (data.artists && data.artists.length > 0) {
-                    setRelatedArtists(data.artists);
-                    if (refresh) {
-                        showToast('Found new artists!');
-                    }
-                } else if (refresh) {
-                    showToast('No new artists found.');
-                }
-                lastArtistRef.current = artistName;
-                console.log(`Related artists loaded from: ${data.source}`);
-            }
-        } catch (e) {
-            console.error('Failed to fetch related artists', e);
-        } finally {
-            setRelatedLoading(false);
-            setIsRefreshing(false);
-        }
-    }, []);  // No dependencies - uses refs and setState functions only
-
     const handleRate = useCallback(async (star: number) => {
         // Guard: prevent duplicate execution from rapid key presses
         if (isProcessingRef.current) return;
@@ -631,9 +585,8 @@ export default function NowPlaying() {
 
     // Keep the currently playing row visible in the album list
     useEffect(() => {
-        if (activeTab !== 'album') return;
         currentRowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, [track?.id, activeTab]);
+    }, [track?.id]);
 
     // Predict the natural end of the track and refresh right then,
     // instead of waiting for the next 15s poll.
@@ -653,7 +606,7 @@ export default function NowPlaying() {
         return () => clearTimeout(timer);
     }, [track?.id, track?.is_playing, track?.progress_ms, track?.duration_ms]);
 
-    // Keyboard shortcuts: Alt+1〜5 (Rate), Alt+S (Save), Alt+R (Related)
+    // Keyboard shortcuts: Alt+1〜5 (Rate), Alt+S (Save)
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             // Guard: ignore when typing in input fields
@@ -679,21 +632,11 @@ export default function NowPlaying() {
                 handleSaveAlbum();
             }
 
-            // Alt + R: Related Tab + AI Search (FUNC-002 Section B)
-            if (e.altKey && (e.key === 'r' || e.key === 'R')) {
-                e.preventDefault();
-                const currentTrack = trackRef.current;
-                if (currentTrack?.artist) {
-                    setActiveTab('related');
-                    showToast('🔍 Searching Related Artists...');
-                    fetchRelatedArtists(currentTrack.artist, currentTrack.artist_id, true);
-                }
-            }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleRate, handleSaveAlbum, fetchRelatedArtists]);
+    }, [handleRate, handleSaveAlbum]);
 
     if (error === 'Please login') {
         return (
@@ -928,53 +871,10 @@ export default function NowPlaying() {
 
             </div>
 
-            {/* ===== TAB SECTION: Album Tracks / Top Hits / Discography ===== */}
+            {/* ===== ALBUM TRACKS: This Album (tabs removed; Top Hits /
+                 Discography / Related moved to the artist page) ===== */}
             <div className={`pt-4 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-2 min-w-0`}>
-                {/* Tab Headers */}
-                <div className="flex flex-nowrap space-x-1 mb-3 overflow-x-auto custom-scrollbar">
-                    <button
-                        onClick={() => setActiveTab('album')}
-                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'album'
-                            ? 'acc-active'
-                            : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
-                            }`}
-                    >
-                        This Album
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('top')}
-                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'top'
-                            ? 'acc-active'
-                            : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
-                            }`}
-                    >
-                        Top Hits
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('discography')}
-                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'discography'
-                            ? 'acc-active'
-                            : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
-                            }`}
-                    >
-                        Discography
-                    </button>
-                    <button
-                        onClick={() => {
-                            setActiveTab('related');
-                            if (track?.artist) fetchRelatedArtists(track.artist, track.artist_id);
-                        }}
-                        className={`px-2.5 py-1.5 text-[11px] min-[560px]:text-xs font-semibold rounded-lg whitespace-nowrap transition ${activeTab === 'related'
-                            ? 'acc-active'
-                            : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800/50'
-                            }`}
-                    >
-                        Related
-                    </button>
-                </div>
-
-                {/* Tab Content */}
-                {activeTab === 'album' && track.album_tracks && track.album_tracks.length > 0 && (
+                {track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="space-y-1 max-h-44 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
@@ -1007,150 +907,6 @@ export default function NowPlaying() {
                                 </div>
                             </div>
                         ))}
-                    </div>
-                )}
-
-                {activeTab === 'top' && track.top_tracks && track.top_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-44 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
-                        {track.top_tracks.map((t: any, index: number) => (
-                            <div key={t.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-800/50 transition">
-                                <div className="flex items-center space-x-2 truncate mr-2">
-                                    <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
-                                    <div className="flex flex-col truncate">
-                                        <span className="text-sm text-gray-300 truncate">{t.name}</span>
-                                        <span className="text-[10px] text-gray-500 truncate">{t.album_name}</span>
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={() => handleAddToQueue(t.uri)}
-                                    className={`px-3.5 py-1 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
-                                        ? 'acc-text'
-                                        : 'text-gray-300 acc-hover'
-                                        }`}
-                                    title={queuedTracks.has(t.uri) ? 'Added!' : 'Add to Queue'}
-                                    disabled={queuedTracks.has(t.uri)}
-                                >
-                                    {queuedTracks.has(t.uri) ? <CheckCircle2 size={16} /> : <ListPlus size={16} />}
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-                )}
-
-                {activeTab === 'discography' && track.artist_albums && track.artist_albums.length > 0 && (
-                    <div className="flex space-x-3 overflow-x-auto pb-2 custom-scrollbar">
-                        {track.artist_albums.map((a: any) => (
-                            <div key={a.id} className="flex-shrink-0 w-20 group">
-                                <div className="relative w-20 h-20 rounded-lg overflow-hidden mb-1 border-2 border-[#f5efe6]/45">
-                                    {a.image && (
-                                        <img
-                                            src={a.image}
-                                            alt={a.name}
-                                            className="w-full h-full object-cover group-hover:scale-105 transition"
-                                        />
-                                    )}
-                                    {a.id === track.album_id && (
-                                        <div className="absolute inset-0 acc-overlay flex items-center justify-center">
-                                            <span className="text-white text-xs font-bold">NOW</span>
-                                        </div>
-                                    )}
-                                </div>
-                                <p className="text-[10px] text-gray-400 truncate" title={a.name}>{a.name}</p>
-                                <p className="text-[9px] text-gray-600">{a.release_date?.split('-')[0]}</p>
-                            </div>
-                        ))}
-                    </div>
-                )}
-
-                {/* ★ リッチなカードUIとリンク連携 ★ */}
-                {activeTab === 'related' && (
-                    <div className="flex flex-col h-full max-h-48 min-[560px]:max-h-[32rem]">
-                        {/* ヘッダーエリア: タイトルと更新ボタン */}
-                        <div className="flex items-center justify-between mb-2 px-1">
-                            <span className="text-xs font-semibold text-gray-400">Recommended</span>
-                            <button
-                                onClick={() => track?.artist && fetchRelatedArtists(track.artist, track.artist_id, true)}
-                                disabled={isRefreshing || relatedLoading}
-                                className="flex items-center space-x-1 text-[10px] bg-gray-800 hover:bg-gray-700 acc-text px-2 py-1 rounded-full transition disabled:opacity-50"
-                            >
-                                <RefreshCw size={10} className={isRefreshing ? "animate-spin" : ""} />
-                                <span>Dig Deeper</span>
-                            </button>
-                        </div>
-
-                        <div className="space-y-2 overflow-y-auto pr-2 custom-scrollbar flex-1">
-                            {relatedLoading ? (
-                                <div className="flex items-center justify-center py-4">
-                                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 acc-border"></div>
-                                    <span className="ml-2 text-sm text-gray-400">AIが分析中...</span>
-                                </div>
-                            ) : relatedArtists.length > 0 ? (
-                                relatedArtists.map((artist: any, index: number) => (
-                                    <div key={index} className="group flex items-start space-x-3 p-2 rounded-lg bg-white/5 border-2 border-[#f5efe6]/45 hover:bg-gray-800 transition relative">
-                                        {/* Artist Image (Circle) */}
-                                        <div className="relative w-10 h-10 flex-shrink-0 rounded-full overflow-hidden bg-gray-700 border border-gray-600">
-                                            {artist.image ? (
-                                                <Image src={artist.image} alt={artist.name} fill className="object-cover" />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center text-gray-500">
-                                                    <User size={16} />
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Info & Link */}
-                                        <div className="flex-1 min-w-0 pr-6">
-                                            <div className="flex items-center">
-                                                {artist.id ? (
-                                                    <Link
-                                                        href={`/artists/${artist.id}`}
-                                                        className="text-sm font-medium text-white acc-hover transition truncate block"
-                                                    >
-                                                        {artist.name}
-                                                    </Link>
-                                                ) : (
-                                                    <p className="text-sm font-medium text-white truncate">{artist.name}</p>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-gray-400 mt-0.5 line-clamp-2 leading-tight">
-                                                {artist.reason}
-                                            </p>
-                                        </div>
-
-                                        {/* Actions Area (Right side) */}
-                                        <div className="absolute top-2 right-2 flex flex-col items-end space-y-1">
-                                            {/* Spotify Link */}
-                                            {artist.url && (
-                                                <a
-                                                    href={artist.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-gray-600 hover:text-[#1DB954] transition p-0.5"
-                                                    title="Open in Spotify"
-                                                    onClick={(e) => e.stopPropagation()}
-                                                >
-                                                    <ExternalLink size={14} />
-                                                </a>
-                                            )}
-
-                                            {/* Detail Chevron */}
-                                            {artist.id && (
-                                                <Link
-                                                    href={`/artists/${artist.id}`}
-                                                    className="text-gray-600 acc-group-hover transition p-0.5"
-                                                >
-                                                    <ChevronRight size={14} />
-                                                </Link>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="text-center py-4">
-                                    <p className="text-sm text-gray-500">関連アーティストが見つかりません</p>
-                                </div>
-                            )}
-                        </div>
                     </div>
                 )}
             </div>

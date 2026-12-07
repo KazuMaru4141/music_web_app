@@ -58,27 +58,17 @@ export async function GET(req: NextRequest) {
             releaseDate: item.album.release_date,
         }).catch(e => { console.error('DB Saved Check Error', e); return false; });
 
-        const topTracksPromise = spotifyApi.getArtistTopTracks(item.artists[0].id, 'JP')
-            .catch(e => { console.error('Spotify Top Tracks Error', e); return null; });
-
-        const artistAlbumsPromise = spotifyApi.getArtistAlbums(item.artists[0].id, { include_groups: 'album', limit: 10, country: 'JP' })
-            .catch(e => { console.error('Spotify Artist Albums Error', e); return null; });
-
         // 2. 一斉にスタート！
         const [
             artistData,
             stats,
             albumRes,
-            isAlbumSaved,
-            topTracksRes,
-            albumsRes
+            isAlbumSaved
         ] = await Promise.all([
             artistPromise,
             lastFmPromise,
             albumTracksPromise,
-            isAlbumSavedPromise,
-            topTracksPromise,
-            artistAlbumsPromise
+            isAlbumSavedPromise
         ]);
 
         // 3. 取得したデータを使って計算
@@ -144,24 +134,6 @@ export async function GET(req: NextRequest) {
             albumScore = albumTracks.length > 0 ? (totalPoints / albumTracks.length) : 0;
         }
 
-        // 整形
-        const topTracks = topTracksRes?.body?.tracks.slice(0, 5).map(t => ({
-            id: t.id,
-            name: t.name,
-            uri: t.uri,
-            album_name: t.album.name,
-            album_image: t.album.images[0]?.url,
-            popularity: t.popularity
-        })) || [];
-
-        const artistAlbums = albumsRes?.body?.items.map((a: SpotifyApi.AlbumObjectSimplified) => ({
-            id: a.id,
-            name: a.name,
-            image: a.images[0]?.url,
-            release_date: a.release_date,
-            total_tracks: a.total_tracks
-        })) || [];
-
         const trackData = {
             id: item.id,
             name: item.name,
@@ -184,9 +156,7 @@ export async function GET(req: NextRequest) {
             genre: genre || 'Unknown',
             album_tracks: albumTracksWithRatings,
             album_score: parseFloat(albumScore.toFixed(1)),
-            is_album_saved: isAlbumSaved,
-            top_tracks: topTracks,
-            artist_albums: artistAlbums
+            is_album_saved: isAlbumSaved
         };
 
         return NextResponse.json(trackData);
