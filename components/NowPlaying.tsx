@@ -768,6 +768,8 @@ export default function NowPlaying() {
                             albumId={track.album_id}
                             releaseDate={track.release_date}
                             albumScore={track.album_score}
+                            albumTitle={track.album}
+                            artistName={track.artist}
                         />
                     </div>
                 </div>

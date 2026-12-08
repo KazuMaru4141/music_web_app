@@ -17,14 +17,46 @@ import { Trophy } from 'lucide-react';
 // albumScore is a prop only as a refresh trigger: after the user rates a
 // track, the album score (and possibly its rank) changes, so the cohort
 // list is re-fetched and the badge re-computed.
+//
+// Retry: the fetch used to run exactly once per (album, score) change, so
+// a single transient failure (network hiccup, cold start, empty response)
+// left the badge missing until the score changed. Failures and empty
+// lists are now retried with backoff (1.5s -> 3s -> 6s, up to 3 retries).
+// A non-empty list that simply does not contain the album is a definitive
+// "no badge" answer and is NOT retried.
+//
+// Edition fallback: Spotify often plays a different edition of an album
+// than the one stored in the DB (different album id, same title/artist),
+// which made the strict id match miss albums that ARE on the list
+// (e.g. Vampire Weekend s/t: playing 5fedTyx..., listed as 7JcfNKX...).
+// When the id is not found, fall back to a normalized title + artist
+// match within the same year's list.
+const RETRY_DELAYS_MS = [1500, 3000, 6000];
+
+function normalizeKey(text: string): string {
+    return text
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9faf]+/g, ' ')
+        .trim()
+        .replace(/\s+/g, ' ');
+}
+
 export default function BestRankBadge({
     albumId,
     releaseDate,
     albumScore,
+    albumTitle,
+    artistName,
 }: {
     albumId: string;
     releaseDate?: string;
     albumScore?: number;
+    albumTitle?: string;
+    artistName?: string;
 }) {
     const [rank, setRank] = useState<{ year: number; rank: number; total: number } | null>(null);
 
@@ -43,22 +75,53 @@ export default function BestRankBadge({
             return;
         }
         let cancelled = false;
-        (async () => {
+        let timer: ReturnType<typeof setTimeout> | null = null;
+
+        const attempt = async (attemptIndex: number) => {
+            let shouldRetry = false;
             try {
                 const res = await fetch(`/api/best?year=${cohortYear}`, { cache: 'no-store' });
-                if (!res.ok) return;
-                const data = await res.json();
-                const albums: any[] = data.albums || [];
-                const idx = albums.findIndex((a) => a.id === albumId);
-                if (!cancelled) {
-                    setRank(idx >= 0 ? { year: cohortYear, rank: idx + 1, total: albums.length } : null);
+                if (!res.ok) {
+                    shouldRetry = true;
+                } else {
+                    const data = await res.json();
+                    const albums: any[] = data.albums || [];
+                    if (albums.length === 0) {
+                        // An empty cohort list for a rated album is treated
+                        // as a transient failure, not as "no badge".
+                        shouldRetry = true;
+                    } else {
+                        let idx = albums.findIndex((a) => a.id === albumId);
+                        if (idx < 0 && albumTitle) {
+                            // Different edition playing: match by title (+ artist).
+                            const t = normalizeKey(albumTitle);
+                            const ar = artistName ? normalizeKey(artistName) : null;
+                            idx = albums.findIndex(
+                                (a) =>
+                                    normalizeKey(a.name || '') === t &&
+                                    (!ar || normalizeKey(a.artist || '') === ar)
+                            );
+                        }
+                        if (!cancelled) {
+                            setRank(idx >= 0 ? { year: cohortYear, rank: idx + 1, total: albums.length } : null);
+                        }
+                        return;
+                    }
                 }
             } catch {
-                if (!cancelled) setRank(null);
+                shouldRetry = true;
             }
-        })();
-        return () => { cancelled = true; };
-    }, [albumId, cohortYear, albumScore]);
+            if (shouldRetry && !cancelled && attemptIndex < RETRY_DELAYS_MS.length) {
+                timer = setTimeout(() => { void attempt(attemptIndex + 1); }, RETRY_DELAYS_MS[attemptIndex]);
+            }
+        };
+
+        void attempt(0);
+        return () => {
+            cancelled = true;
+            if (timer) clearTimeout(timer);
+        };
+    }, [albumId, cohortYear, albumScore, albumTitle, artistName]);
 
     if (!rank) return null;
 
