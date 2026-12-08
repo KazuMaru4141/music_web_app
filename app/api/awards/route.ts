@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import spotifyApi from '@/lib/spotify';
+import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 // ---------------------------------------------------------------------------
 // GET /api/awards
@@ -116,8 +116,12 @@ export async function GET() {
             return b.period - a.period;
         });
 
-        // Artist images (best effort; missing image just renders initials)
+        // Artist images (best effort; missing image just renders initials).
+        // spotifyApi needs an access token first (same pattern as the
+        // artist page); without it every getArtist call 401s.
         const images = new Map<string, string>();
+        const accessToken = await getValidAccessToken().catch(() => null);
+        if (accessToken) spotifyApi.setAccessToken(accessToken);
         await Promise.allSettled(
             Array.from(imageTargets).map(async (id) => {
                 try {
