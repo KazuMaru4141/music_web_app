@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
-    ArrowLeft, ExternalLink, Heart, Loader2, Play, User, Volume2, VolumeX,
+    ArrowLeft, Crown, ExternalLink, Heart, Loader2, Play, User, Volume2, VolumeX,
 } from 'lucide-react';
 import ArtistTankButton from '@/components/ArtistTankButton';
 import AlbumTankButton from '@/components/AlbumTankButton';
@@ -30,6 +30,7 @@ function Stars({ rating }: { rating: number }) {
             {[1, 2, 3, 4, 5].map((s) => (
                 <span key={s} className={`text-[10px] ${rating >= s ? 'text-yellow-400' : 'text-gray-600'}`}>★</span>
             ))}
+            {rating >= 6 && <Crown size={11} className="text-amber-400 shrink-0" />}
         </span>
     );
 }
