@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Award, Disc3, Inbox, Library, ListChecks, Play, Star, Trophy } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Award, Disc3, Inbox, Library, ListChecks, Play, Star, Trophy } from 'lucide-react';
 
 const NAV_PILL_CLASS =
     'inline-flex shrink-0 items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold whitespace-nowrap text-[#f5efe6] hover:bg-white/10 transition [&_svg]:h-3.5 [&_svg]:w-3.5 md:gap-1.5 md:px-3 md:text-sm md:[&_svg]:h-4 md:[&_svg]:w-4';
@@ -102,6 +103,7 @@ function ArtistRow({ a }: { a: AwardArtist }) {
 }
 
 export default function AwardsPage() {
+    const router = useRouter();
     const [periods, setPeriods] = useState<AwardPeriod[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -120,6 +122,19 @@ export default function AwardsPage() {
 
     return (
         <main className="min-h-screen bg-[#171310] text-white p-3 md:p-8">
+            <div className="mb-3">
+                <button
+                    onClick={() => {
+                        if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+                        else router.push('/');
+                    }}
+                    className={NAV_PILL_CLASS}
+                    title="前の画面に戻る"
+                >
+                    <ArrowLeft size={16} />
+                    <span>戻る</span>
+                </button>
+            </div>
             <nav className="flex flex-nowrap justify-between gap-1.5 mb-4 overflow-x-auto md:justify-end md:gap-2">
                 <Link href="/new-releases" className={NAV_PILL_CLASS} title="新譜インボックス">
                     <Inbox size={16} />
