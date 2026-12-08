@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import ArtistTankButton from '@/components/ArtistTankButton';
 import AlbumTankButton from '@/components/AlbumTankButton';
+import TrackTankButton from '@/components/TrackTankButton';
 import BestRankBadge from '@/components/BestRankBadge';
 
 // Artist page: Spotify profile + own ratings / play data.
@@ -297,12 +298,10 @@ export default function ArtistPage() {
                                         </button>
                                         <div className="flex items-center space-x-2 shrink-0">
                                             <Stars rating={t.rating || 0} />
-                                            {t.album_id && (
-                                                <AlbumTankButton
-                                                    albumId={t.album_id}
-                                                    className="flex items-center justify-center w-7 h-7 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white touch-manipulation active:scale-90 transition"
-                                                />
-                                            )}
+                                            <TrackTankButton
+                                                trackId={t.id}
+                                                className="flex items-center justify-center w-7 h-7 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white touch-manipulation active:scale-90 transition"
+                                            />
                                         </div>
                                     </div>
                                 ))}
