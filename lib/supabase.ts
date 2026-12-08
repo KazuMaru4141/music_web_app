@@ -552,6 +552,25 @@ async function saveMinimalAlbum(albumId: string, albumName: string, track: any) 
 }
 
 /**
+ * Record a heart/unheart event in heart_events (history for the
+ * "recently featured albums" playlist, which selects by event date
+ * instead of release date). albumId must be the albums.id that carries
+ * the is_featured flag (the canonical id when the edition redirect
+ * fires). Failures are logged only: event recording must never break
+ * the heart toggle itself.
+ */
+async function recordHeartEvent(albumId: string, isFeatured: boolean) {
+    try {
+        const { error } = await supabase
+            .from('heart_events')
+            .insert({ album_id: albumId, action: isFeatured ? 'hearted' : 'unhearted' });
+        if (error) console.error('heart_events insert error:', error);
+    } catch (e) {
+        console.error('heart_events insert error:', e);
+    }
+}
+
+/**
  * Toggle album featured status (heart button clicked)
  */
 export async function saveAlbum(album: any) {
@@ -592,6 +611,7 @@ export async function saveAlbum(album: any) {
                 .eq('id', resolvedId);
 
             if (updError) throw updError;
+            await recordHeartEvent(resolvedId, toggled);
             return { status: toggled ? 'featured' : 'unfeatured', is_featured: toggled };
         }
     }
@@ -646,6 +666,7 @@ export async function saveAlbum(album: any) {
         .select();
 
     if (error) throw error;
+    await recordHeartEvent(album.id, newFeaturedStatus);
     return { status: newFeaturedStatus ? 'featured' : 'unfeatured', is_featured: newFeaturedStatus };
 }
 
@@ -722,7 +743,7 @@ export async function getAlbumDisplayRatings(
     const ratings: Record<string, number> = {};
     tracks.forEach(t => { ratings[t.id] = 0; });
 
-    // Optimistic fetch: in the common case the playing edition IS the 
+    // Optimistic fetch: in the common case the playing edition IS the
     // canonical one, so start the score/songs reads for albumId in
     // parallel with the edition resolution. If resolution lands on a
     // different edition, refetch for that one (rare path). The values
