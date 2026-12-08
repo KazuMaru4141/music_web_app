@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight } from 'lucide-react';
+import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
@@ -407,7 +407,7 @@ export default function NowPlaying() {
         setTimeout(() => setRatingFlash(false), 300);
 
         // Optimistic UI update for album tracks and score
-        const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100 };
+        const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
         const updatedAlbumTracks = currentTrack.album_tracks?.map((t: any) =>
             t.id === currentTrack.id ? { ...t, rating: star } : t
         ) || [];
@@ -427,7 +427,8 @@ export default function NowPlaying() {
         } : prev);
 
         const isAutoNext = autoNextRef.current;
-        showToast(isAutoNext ? `Rated ${star} ★ — Skipping...` : `Rated ${star} ★`);
+        const ratingLabel = star === 6 ? '★6 伝説' : `${star} ★`;
+        showToast(isAutoNext ? `Rated ${ratingLabel} — Skipping...` : `Rated ${ratingLabel}`);
 
         try {
             await fetch('/api/player/like', {
@@ -620,8 +621,8 @@ export default function NowPlaying() {
             // Guard: ignore key repeat (key held down)
             if (e.repeat) return;
 
-            // Alt (Option) + 1〜5: Rate track (FUNC-001 Section C)
-            if (e.altKey && ['1', '2', '3', '4', '5'].includes(e.key)) {
+            // Alt (Option) + 1〜6: Rate track (FUNC-001 Section C)
+            if (e.altKey && ['1', '2', '3', '4', '5', '6'].includes(e.key)) {
                 e.preventDefault();
                 const ratingValue = parseInt(e.key, 10);
                 handleRate(ratingValue);
@@ -780,7 +781,7 @@ export default function NowPlaying() {
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
                             key={star}
-                            onClick={() => handleRate(star)}
+                            onClick={() => handleRate(star === 5 && rating === 5 ? 6 : star === 5 && rating === 6 ? 5 : star)}
                             className={`text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
                                 ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
                                 : 'text-[#57534e] hover:text-[#a89a86]'
@@ -789,7 +790,15 @@ export default function NowPlaying() {
                             ★
                         </button>
                     ))}
+                    {rating === 6 && (
+                        <Crown size={30} className="text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+                    )}
                 </div>
+                {(rating === 5 || rating === 6) && (
+                    <p className="mt-1 text-[11px] text-amber-400/80">
+                        {rating === 5 ? 'もう一度 ★5 をタップで伝説（★6）' : '伝説（★6）— ★5 をタップで戻す'}
+                    </p>
+                )}
 
                 {/* Auto-Next Toggle + Hand Mode Toggle (same row to save vertical space) */}
                 <div className="mt-4 flex items-center justify-center gap-1 flex-nowrap">
@@ -910,6 +919,7 @@ export default function NowPlaying() {
                                             ★
                                         </span>
                                     ))}
+                                    {t.rating >= 6 && <Crown size={11} className="text-amber-400 shrink-0" />}
                                 </div>
                             </div>
                         ))}

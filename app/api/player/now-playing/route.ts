@@ -166,7 +166,7 @@ export async function GET(req: NextRequest) {
         if (display.score !== null && display.score !== undefined) {
             albumScore = display.score;
         } else {
-            const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100 };
+            const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
             let totalPoints = 0;
             albumTracksWithRatings.forEach(t => {
                 totalPoints += trackPoints[t.rating] || 0;
