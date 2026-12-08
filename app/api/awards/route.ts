@@ -9,7 +9,9 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 // DB by the artist_award_stats() RPC (see awards_setup.sql):
 //   cohort  albums with score >= 60, type = 'album'
 //   S       sum of album scores
-//   R       share of rated tracks with rating >= 4 (percent)
+//   R       weighted high-rating rate (percent): 4-star tracks count 1,
+//           5-star tracks count 2, 6-star (legend) tracks count 3,
+//           over three times the rated-track count
 //   P       plays of the cohort albums
 //   composite = S_norm * 0.5 + R * 0.3 + P_norm * 0.2
 //   (S and P are normalized to 0-100 within each period by the max value;
@@ -39,6 +41,7 @@ type StatRow = {
     rated_tracks: number;
     high_tracks: number;
     five_tracks: number;
+    legend_tracks: number;
     play_count: number;
     best_album_title: string | null;
     best_album_score: number | string | null;
@@ -82,9 +85,20 @@ export async function GET() {
                     const rated = r.rated_tracks || 0;
                     const rate4 = rated > 0 ? ((r.high_tracks || 0) / rated) * 100 : 0;
                     const rate5 = rated > 0 ? ((r.five_tracks || 0) / rated) * 100 : 0;
+                    // Weighted high-rating rate: 4-star counts 1, 5-star
+                    // counts 2, and the 6-star legend tier counts 3.
+                    // (high_tracks includes 5/6, five_tracks includes 6, so
+                    // each tier boundary adds one step.)
+                    //   R = ((n4 x 1) + (n5 x 2) + (n6 x 3)) / (rated x 3) x 100
+                    //     = (high + five + legend) / (3 x rated) x 100
+                    const rateW =
+                        rated > 0
+                            ? (((r.high_tracks || 0) + (r.five_tracks || 0) + (r.legend_tracks || 0)) / (3 * rated)) * 100
+                            : 0;
+                    const rate6 = rated > 0 ? ((r.legend_tracks || 0) / rated) * 100 : 0;
                     const sNorm = maxS > 0 ? (s / maxS) * 100 : 0;
                     const pNorm = maxP > 0 ? (p / maxP) * 100 : 0;
-                    const composite = sNorm * 0.5 + rate4 * 0.3 + pNorm * 0.2;
+                    const composite = sNorm * 0.5 + rateW * 0.3 + pNorm * 0.2;
                     return {
                         artist_id: r.artist_id,
                         name: r.artist_name || 'Unknown',
@@ -95,6 +109,8 @@ export async function GET() {
                         plays: p,
                         rate4: Math.round(rate4 * 10) / 10,
                         rate5: Math.round(rate5 * 10) / 10,
+                        rate6: Math.round(rate6 * 10) / 10,
+                        legend_tracks: r.legend_tracks || 0,
                         rated_tracks: rated,
                         best_album: r.best_album_title
                             ? { title: r.best_album_title, score: Number(r.best_album_score) || null }

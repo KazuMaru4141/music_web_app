@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Award, Disc3, Inbox, Library, ListChecks, Play, Star, Trophy } from 'lucide-react';
+import { ArrowLeft, Award, Crown, Disc3, Inbox, Library, ListChecks, Play, Star, Trophy } from 'lucide-react';
 
 const NAV_PILL_CLASS =
     'inline-flex shrink-0 items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold whitespace-nowrap text-[#f5efe6] hover:bg-white/10 transition [&_svg]:h-3.5 [&_svg]:w-3.5 md:gap-1.5 md:px-3 md:text-sm md:[&_svg]:h-4 md:[&_svg]:w-4';
@@ -19,6 +19,8 @@ type AwardArtist = {
     plays: number;
     rate4: number;
     rate5: number;
+    rate6: number;
+    legend_tracks: number;
     rated_tracks: number;
     best_album: { title: string; score: number | null } | null;
 };
@@ -89,6 +91,9 @@ function ArtistRow({ a }: { a: AwardArtist }) {
                     <Chip icon={<Play size={10} />}>{a.plays.toLocaleString()}回</Chip>
                     <Chip icon={<Star size={10} />}>★4以上 {a.rate4.toFixed(1)}%</Chip>
                     <Chip icon={<Star size={10} />}>★5 {a.rate5.toFixed(1)}%</Chip>
+                    {a.legend_tracks > 0 && (
+                        <Chip icon={<Crown size={10} />}>伝説 {a.legend_tracks}曲</Chip>
+                    )}
                     <Chip icon={<Disc3 size={10} />}>{a.album_count}枚</Chip>
                 </div>
                 {a.best_album && (
@@ -164,7 +169,7 @@ export default function AwardsPage() {
                     ベストアーティスト賞
                 </h1>
                 <p className="text-xs text-[#f5efe6]/60 mt-1">
-                    対象はスコア60点以上のアルバム。総合点 = 合計スコア × 0.5 ＋ ★4以上率 × 0.3 ＋ 再生回数 × 0.2（スコアと再生は年代内の最大値で正規化）
+                    対象はスコア60点以上のアルバム。総合点 = 合計スコア × 0.5 ＋ ★加重率 × 0.3 ＋ 再生回数 × 0.2（★加重率は★4を1点・★5を2点・★6（伝説）を3点として計算。スコアと再生は年代内の最大値で正規化）
                 </p>
             </header>
 
