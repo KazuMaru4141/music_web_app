@@ -122,7 +122,7 @@ export async function GET() {
             Array.from(imageTargets).map(async (id) => {
                 try {
                     const res: any = await spotifyApi.getArtist(id);
-                    const url = res?.images?.[0]?.url;
+                    const url = res?.body?.images?.[0]?.url;
                     if (url) images.set(id, url);
                 } catch {
                     /* ignore */
