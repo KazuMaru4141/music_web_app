@@ -434,10 +434,12 @@ async function saveAlbumFromTrack(album: any, track: any) {
     const artist = album.artists?.[0] || track.artists?.[0];
 
 
-    // Check if album already exists
+    // Check if album already exists (keep is_featured: the upsert below
+    // runs on the rating / auto-register path and must not clear a heart
+    // that was set through saveAlbum)
     const { data: existing } = await supabase
         .from('albums')
-        .select('id')
+        .select('id, is_featured')
         .eq('id', album.id)
         .single();
 
@@ -477,7 +479,7 @@ async function saveAlbumFromTrack(album: any, track: any) {
         type: album.album_type || album.type || null,
         total_tracks: album.total_tracks || null,
         album_popularity: album.popularity || null,
-        is_featured: false,
+        is_featured: existing?.is_featured === true,
         saved_at: now,
     };
 
