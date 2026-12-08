@@ -20,7 +20,11 @@ export default function BestPage() {
     const [error, setError] = useState('');
     const [openingId, setOpeningId] = useState<string | null>(null);
 
-    const years = Array.from({ length: currentYear - 2000 + 1 }, (_, i) => currentYear - i);
+    // Earliest selectable year. The DB has 60+ albums back to 1967,
+    // so the selector goes down to 1960 (years without candidates
+    // simply show the empty state).
+    const FIRST_YEAR = 1960;
+    const years = Array.from({ length: currentYear - FIRST_YEAR + 1 }, (_, i) => currentYear - i);
 
     useEffect(() => {
         let cancelled = false;
