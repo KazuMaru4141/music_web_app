@@ -825,7 +825,11 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== DECK COLUMN (tablet): progress -> controls -> rating ===== */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-1 min-[560px]:justify-center ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            {/* Deck column: in 2-column mode it becomes a bottom-anchored
+                panel (thumb side), so the empty space reads as panel
+                padding instead of floating content. In 1-column mode
+                `contents` keeps the children in the single flow. */}
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:justify-end min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
             <div className="flex flex-col items-center py-2 min-[560px]:order-3">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
@@ -851,14 +855,15 @@ export default function NowPlaying() {
                     </p>
                 )}
 
-                {/* Auto-Next Toggle + Hand Mode Toggle. flex-wrap: in the
-                    2-column layout the deck column is narrower than the
-                    full button row, and nowrap made the row overflow
-                    sideways over the track list. */}
-                <div className="mt-4 flex items-center justify-center gap-1 flex-wrap">
+                {/* Deck buttons in two deliberate rows (mode toggles /
+                    actions) so the narrow deck column never wraps with an
+                    orphan button. In 1-column mode the row wrappers are
+                    `contents` and everything flows as one wrapping row. */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
+                <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
-                        className={`flex items-center space-x-1 px-2 py-1.5 rounded-full text-xs whitespace-nowrap transition ${autoNext
+                        className={`flex items-center space-x-1 h-10 px-3 rounded-full text-xs whitespace-nowrap transition ${autoNext
                             ? 'acc-active'
                             : 'bg-gray-700/50 text-gray-400 border border-gray-600'
                             }`}
@@ -869,12 +874,14 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
-                        className="flex items-center gap-1 px-2.5 py-2 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
+                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
                         title="操作デッキの左右を切り替え"
                     >
                         <ArrowLeftRight size={12} />
                         <span className="hidden min-[901px]:inline">{hand === 'right' ? '右手' : '左手'}</span>
                     </button>
+                </div>
+                <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={handleSaveAlbum}
                         className={`flex items-center justify-center w-10 h-10 rounded-full border-2 touch-manipulation active:scale-90 transition shrink-0 ${track.is_album_saved
@@ -888,19 +895,20 @@ export default function NowPlaying() {
                     <AlbumTankButton
                         key={track.album_id}
                         albumId={track.album_id}
-                        className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
                     />
                     <ArtistTankButton
                         key={`artist-${track.artist_id}`}
                         artistId={track.artist_id}
-                        className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
                     />
                     <MuteAlbumButton
                         key={`mute-${track.album_id}`}
                         albumId={track.album_id}
                         albumName={track.album}
-                        className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
                     />
+                </div>
                 </div>
             </div>
 
