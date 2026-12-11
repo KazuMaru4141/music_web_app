@@ -30,7 +30,7 @@ export function normalizeKey(text: string): string {
     let folded = '';
     for (const c of text) {
         if (c.codePointAt(0)! < 0x250) {
-            folded += c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            folded += c.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
         } else {
             folded += c;
         }
