@@ -673,8 +673,8 @@ export default function NowPlaying() {
     const colView = hand === 'right' ? 'min-[560px]:col-start-1' : 'min-[560px]:col-start-2';
     const colDeck = hand === 'right' ? 'min-[560px]:col-start-2' : 'min-[560px]:col-start-1';
     const gridCols = hand === 'right'
-        ? 'min-[560px]:grid-cols-[minmax(0,1fr)_240px] min-[901px]:grid-cols-[minmax(0,1fr)_290px]'
-        : 'min-[560px]:grid-cols-[240px_minmax(0,1fr)] min-[901px]:grid-cols-[290px_minmax(0,1fr)]';
+        ? 'min-[560px]:grid-cols-[minmax(0,1fr)_260px] min-[901px]:grid-cols-[minmax(0,1fr)_320px]'
+        : 'min-[560px]:grid-cols-[260px_minmax(0,1fr)] min-[901px]:grid-cols-[320px_minmax(0,1fr)]';
 
     // Duration for the progress bar: direct field, or the current track's entry in album_tracks
     const durationMs = track.duration_ms
@@ -802,18 +802,21 @@ export default function NowPlaying() {
                     </p>
                 )}
 
-                {/* Auto-Next Toggle + Hand Mode Toggle (same row to save vertical space) */}
-                <div className="mt-4 flex items-center justify-center gap-1 flex-nowrap">
+                {/* Auto-Next Toggle + Hand Mode Toggle. flex-wrap: in the
+                    2-column layout the deck column is narrower than the
+                    full button row, and nowrap made the row overflow
+                    sideways over the track list. */}
+                <div className="mt-4 flex items-center justify-center gap-1 flex-wrap">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
-                        className={`flex items-center space-x-1.5 px-2.5 py-2 rounded-full text-[13px] whitespace-nowrap transition ${autoNext
+                        className={`flex items-center space-x-1 px-2 py-1.5 rounded-full text-xs whitespace-nowrap transition ${autoNext
                             ? 'acc-active'
                             : 'bg-gray-700/50 text-gray-400 border border-gray-600'
                             }`}
                     >
                         <span>{autoNext ? '✓' : '○'}</span>
                         <span>Rate & Next</span>
-                        <ChevronRight size={14} />
+                        <ChevronRight size={12} />
                     </button>
                     <button
                         onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
