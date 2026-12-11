@@ -825,17 +825,20 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== DECK COLUMN (tablet): progress -> controls -> rating ===== */}
-            {/* Deck column: in 2-column mode it becomes a panel whose
-                content is distributed from around the track list's top
-                edge down to the bottom (thumb side). In 1-column mode
-                `contents` keeps the children in the single flow. */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:justify-between min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            {/* Deck column: in 2-column mode it becomes a panel with two
+                clusters - progress / transport / stars grouped from
+                around the track list's top edge, button rows grouped at
+                the bottom (thumb side). The rating section grows
+                (flex-1) and its button block is pushed down with mt-auto,
+                so the free space lands between the clusters. In 1-column
+                mode `contents` keeps the children in the single flow. */}
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
             {/* Spacer roughly matching the header row height, so the
                 distribution starts near the track list's top edge.
                 Shrinks when the panel is short (few-track albums). */}
             <div className="hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className="flex flex-col items-center py-2 min-[560px]:order-3">
+            <div className="flex flex-col items-center py-2 min-[560px]:order-3 min-[560px]:flex-1">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -863,7 +866,7 @@ export default function NowPlaying() {
                     actions) so the narrow deck column never wraps with an
                     orphan button. In 1-column mode the row wrappers are
                     `contents` and everything flows as one wrapping row. */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
+                <div className="mt-4 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
