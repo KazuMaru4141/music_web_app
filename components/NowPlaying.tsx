@@ -231,6 +231,7 @@ export default function NowPlaying() {
     const pollStartedAtRef = useRef(0);
     const hiddenAtRef = useRef(0);
     const fetchSeqRef = useRef(0);
+    const lastCollectAtRef = useRef(0);
 
     // Refs for keyboard shortcut (avoid re-registering listeners on every render)
     const trackRef = useRef<any>(null);
@@ -252,6 +253,41 @@ export default function NowPlaying() {
         } finally {
             clearTimeout(timer);
         }
+    };
+
+    // App-side plays collection (hybrid collection: this is the real-time
+    // half, the GitHub Action collector is the safety net for listening
+    // done while the app is closed). Best-effort and throttled to once
+    // per 10s; failures are ignored because the Action catches up.
+    const collectPlays = async (): Promise<void> => {
+        const now = Date.now();
+        if (now - lastCollectAtRef.current < 10000) return;
+        lastCollectAtRef.current = now;
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3000);
+            try {
+                await fetch('/api/plays/collect', {
+                    method: 'POST',
+                    signal: ctrl.signal,
+                    cache: 'no-store',
+                });
+            } finally {
+                clearTimeout(timer);
+            }
+        } catch {
+            // ignore - the Action safety net covers it
+        }
+    };
+
+    // Collect before a full fetch so the counts already include the
+    // just-finished track, but never block the display switch for more
+    // than 1.2s on a slow collect.
+    const collectPlaysBounded = async (): Promise<void> => {
+        await Promise.race([
+            collectPlays(),
+            new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+        ]);
     };
 
     // Full data fetch (heavy - called only when track changes).
@@ -321,6 +357,8 @@ export default function NowPlaying() {
 
             if (!data.id) {
                 // Nothing playing at all (paused tracks have an id - keep them)
+                // Playback just stopped: collect the final track promptly
+                if (prevTrackId) void collectPlays();
                 setTrack(null);
                 lastTrackIdRef.current = null;
                 return null;
@@ -333,7 +371,10 @@ export default function NowPlaying() {
                 // duplicate full fetches that discard each other's results
                 // (fetchSeq guard), delaying the UI switch by seconds.
                 lastTrackIdRef.current = data.id;
-                // Track changed - fetch full data
+                // Track changed - collect the just-finished play first
+                // (bounded wait) so the counts in the full fetch already
+                // include it, then fetch full data
+                await collectPlaysBounded();
                 const appliedId = await fetchFullTrackData();
                 if (appliedId !== data.id) {
                     // The full fetch did not put the new track on screen
@@ -549,7 +590,12 @@ export default function NowPlaying() {
     }, [autoNext]);
 
     useEffect(() => {
-        fetchFullTrackData(); // Initial full fetch
+        // Initial full fetch - collect first (bounded) so counts are
+        // fresh on open even after listening with the app closed
+        void (async () => {
+            await collectPlaysBounded();
+            fetchFullTrackData();
+        })();
         const interval = setInterval(() => {
             // If the timer was throttled / the page was frozen, the gap
             // since the last poll start grows far beyond the 15s cadence.
@@ -570,7 +616,10 @@ export default function NowPlaying() {
             // in the background - resync with a full fetch, not just a poll
             if (hiddenAtRef.current && Date.now() - hiddenAtRef.current > 10000) {
                 hiddenAtRef.current = 0;
-                fetchFullTrackData();
+                void (async () => {
+                    await collectPlaysBounded();
+                    fetchFullTrackData();
+                })();
             } else if (Date.now() - lastPollAtRef.current > 3000) {
                 pollTrack();
             }
