@@ -825,11 +825,15 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== DECK COLUMN (tablet): progress -> controls -> rating ===== */}
-            {/* Deck column: in 2-column mode it becomes a bottom-anchored
-                panel (thumb side), so the empty space reads as panel
-                padding instead of floating content. In 1-column mode
+            {/* Deck column: in 2-column mode it becomes a panel whose
+                content is distributed from around the track list's top
+                edge down to the bottom (thumb side). In 1-column mode
                 `contents` keeps the children in the single flow. */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:justify-end min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:justify-between min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            {/* Spacer roughly matching the header row height, so the
+                distribution starts near the track list's top edge.
+                Shrinks when the panel is short (few-track albums). */}
+            <div className="hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
             <div className="flex flex-col items-center py-2 min-[560px]:order-3">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
