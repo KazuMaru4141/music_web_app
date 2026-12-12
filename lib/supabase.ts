@@ -108,17 +108,32 @@ async function resolveAlbumId(
             .eq('name', opts.artistName);
         (sameName || []).forEach(a => artistIds.add(a.id));
     }
-    if (artistIds.size === 0) return albumId;
+    const { data: candidates } = artistIds.size > 0
+        ? await supabase
+            .from('albums')
+            .select('id, title, total_tracks, release_date, is_featured, score')
+            .in('artist_id', Array.from(artistIds))
+        : { data: [] as any[] };
 
-    const { data: candidates } = await supabase
-        .from('albums')
-        .select('id, title, total_tracks, release_date, is_featured, score')
-        .in('artist_id', Array.from(artistIds));
-
-    const matches = (candidates || []).filter(
+    let matches = (candidates || []).filter(
         a => a.id !== albumId && normalizeAlbumTitle(a.title || '') === key
     );
-    if (matches.length === 0) return albumId;
+    if (matches.length === 0) {
+        // Catalog-glitch fallback: Spotify sometimes credits an edition
+        // to a wrong artist page (e.g. Copeland's "In Motion" credited
+        // to an artist literally named "In Motion"), so the artist-scoped
+        // search cannot see the canonical album. Search by exact title
+        // across all artists; the overlap/metadata guards below still
+        // decide whether a candidate is really the same work.
+        const { data: byTitle } = await supabase
+            .from('albums')
+            .select('id, title, total_tracks, release_date, is_featured, score')
+            .ilike('title', title);
+        matches = (byTitle || []).filter(
+            a => a.id !== albumId && normalizeAlbumTitle(a.title || '') === key
+        );
+        if (matches.length === 0) return albumId;
+    }
 
     // Prefer the featured copy, then the higher scored one.
     matches.sort(
@@ -221,11 +236,15 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
         const albumName = albumData?.name || track.album;
         // Accept both Spotify's nested shape and the app's flattened
         // track objects (flat artist_id / artist / release_date fields),
-        // which the rating (like) path passes.
+        // which the rating (like) path passes. Prefer the track's artist
+        // over the album's: Spotify sometimes credits an edition to a
+        // wrong artist page at album level (Copeland's "In Motion"
+        // credited to an artist named "In Motion") while the track
+        // artist stays correct.
         const artistId =
-            albumData?.artists?.[0]?.id || track.artists?.[0]?.id || track.artist_id || null;
+            track.artists?.[0]?.id || track.artist_id || albumData?.artists?.[0]?.id || null;
         const artistName =
-            albumData?.artists?.[0]?.name || track.artists?.[0]?.name || track.artist || null;
+            track.artists?.[0]?.name || track.artist || albumData?.artists?.[0]?.name || null;
         const resolvedAlbumId = albumId
             ? await resolveAlbumId(albumId, artistId, albumName, {
                   totalTracks: albumData?.total_tracks ?? null,
@@ -431,7 +450,9 @@ async function updateAlbumScore(albumId: string) {
  */
 async function saveAlbumFromTrack(album: any, track: any) {
     const now = new Date().toISOString();
-    const artist = album.artists?.[0] || track.artists?.[0];
+    // Prefer the track's artist: album-level attribution can point at a
+    // wrong artist page (see resolveAlbumId fallback comment).
+    const artist = track.artists?.[0] || album.artists?.[0];
 
 
     // Check if album already exists (keep is_featured: the upsert below
