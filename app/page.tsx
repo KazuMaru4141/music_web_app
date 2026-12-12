@@ -8,7 +8,7 @@ const NAV_PILL_CLASS =
 export default function Home() {
 
   return (
-    <main className="min-h-screen bg-[#171310] text-white p-3 md:p-8">
+    <main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
       <nav className="flex flex-nowrap justify-between gap-1.5 mb-2 overflow-x-auto md:justify-end md:gap-2">
         <Link href="/new-releases" className={NAV_PILL_CLASS} title="新譜インボックス">
           <Inbox size={16} />

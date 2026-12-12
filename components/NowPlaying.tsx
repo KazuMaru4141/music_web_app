@@ -731,7 +731,7 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-4 p-4 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}
+        <div className={`flex flex-col min-[560px]:grid gap-3 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}
             style={{
                 backgroundColor: '#171310',
                 backgroundImage: `radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
@@ -844,7 +844,7 @@ export default function NowPlaying() {
                         <button
                             key={star}
                             onClick={() => handleRate(star === 5 && rating === 5 ? 6 : star === 5 && rating === 6 ? 5 : star)}
-                            className={`text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
+                            className={`text-3xl min-[560px]:text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
                                 ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
                                 : 'text-[#57534e] hover:text-[#a89a86]'
                                 }`}
@@ -952,11 +952,11 @@ export default function NowPlaying() {
 
             {/* ===== ALBUM TRACKS: This Album (tabs removed; Top Hits /
                  Discography / Related moved to the artist page) ===== */}
-            <div className={`pt-4 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-2 min-w-0`}>
+            <div className={`pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-44 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1.5 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
+                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
