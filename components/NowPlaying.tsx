@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown } from 'lucide-react';
+import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
@@ -190,7 +190,7 @@ export default function NowPlaying() {
     const [error, setError] = useState('');
     const [queuedTracks, setQueuedTracks] = useState<Set<string>>(new Set());
     const [toast, setToast] = useState<string | null>(null);
-    const [autoNext, setAutoNext] = useState(true);
+    const [autoNext, setAutoNext] = useState(false);
     const currentRowRef = useRef<HTMLDivElement | null>(null);
 
     // Hand mode for tablet layout (deck column side), persisted
@@ -235,7 +235,7 @@ export default function NowPlaying() {
 
     // Refs for keyboard shortcut (avoid re-registering listeners on every render)
     const trackRef = useRef<any>(null);
-    const autoNextRef = useRef(true);
+    const autoNextRef = useRef(false);
     const isProcessingRef = useRef(false);
     const [ratingFlash, setRatingFlash] = useState(false);
 
@@ -866,22 +866,21 @@ export default function NowPlaying() {
                     actions) so the narrow deck column never wraps with an
                     orphan button. In 1-column mode the row wrappers are
                     `contents` and everything flows as one wrapping row. */}
-                <div className="mt-4 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
+                <div className="mt-4 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-1.5 min-[560px]:gap-2 min-[560px]:flex-col">
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
-                        className={`flex items-center space-x-1 h-10 px-3 rounded-full text-xs whitespace-nowrap transition ${autoNext
+                        className={`flex items-center space-x-1 h-10 px-2 min-[560px]:px-3 rounded-full text-[11px] min-[560px]:text-xs whitespace-nowrap transition ${autoNext
                             ? 'acc-active'
                             : 'bg-gray-700/50 text-gray-400 border border-gray-600'
                             }`}
                     >
-                        <span>{autoNext ? '✓' : '○'}</span>
+                        <ChevronsRight size={14} />
                         <span>Rate & Next</span>
-                        <ChevronRight size={12} />
                     </button>
                     <button
                         onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
-                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
+                        className="flex items-center gap-1 h-10 px-2.5 min-[560px]:px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
                         title="操作デッキの左右を切り替え"
                     >
                         <ArrowLeftRight size={12} />
