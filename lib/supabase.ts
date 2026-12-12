@@ -190,7 +190,12 @@ async function resolveAlbumId(
  * Save or update a liked song in the songs table
  * Also saves all album tracks if provided
  */
-export async function saveLikedSong(track: any, rating: number, albumTracks?: any[]) {
+export async function saveLikedSong(
+    track: any,
+    rating: number,
+    albumTracks?: any[],
+    opts?: { autoDefault?: boolean }
+) {
     const now = new Date().toISOString();
     const albumData = typeof track.album === 'object' ? track.album : null;
     const albumId = track.album_id || albumData?.id || '';
@@ -198,11 +203,15 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
     // Check if track already exists
     const { data: existing } = await supabase
         .from('songs')
-        .select('id, album_id')
+        .select('id, album_id, rating')
         .eq('id', track.id)
         .single();
 
     if (existing) {
+        // Auto-register default must never overwrite a real rating.
+        if (opts?.autoDefault && (existing.rating || 0) > 0) {
+            return { status: 'kept', rating: existing.rating };
+        }
         // Update rating
         const { error } = await supabase
             .from('songs')
@@ -262,7 +271,7 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
         if (redirected) {
             const { data: canonSongs } = await supabase
                 .from('songs')
-                .select('id, title')
+                .select('id, title, rating')
                 .eq('album_id', resolvedAlbumId);
             canonTitleSet = new Set(
                 (canonSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
@@ -274,6 +283,13 @@ export async function saveLikedSong(track: any, rating: number, albumTracks?: an
                 s => normalizeAlbumTitle(s.title || '') === normalizeAlbumTitle(track.name || '')
             );
             if (twin) {
+                // Auto-register default (★3 on first play) must not
+                // downgrade the canonical rating: the playing edition's
+                // track id misses the songs lookup, so without this guard
+                // every first play of a merged edition overwrote ★5s.
+                if (opts?.autoDefault && (twin.rating || 0) > 0) {
+                    return { status: 'kept', rating: twin.rating };
+                }
                 const { error } = await supabase
                     .from('songs')
                     .update({ rating, saved_at: now })
@@ -704,15 +720,18 @@ export async function getTrackRating(track: any, albumTracks?: any[]): Promise<n
         .single();
 
     if (error || !data) {
-        // Track not found -> Auto-add with default rating 3
-        await saveLikedSong(track, 3, albumTracks);
-        return 3;
+        // Track not found -> Auto-add with default rating 3. When the
+        // canonical edition already rates this song (merged edition,
+        // different track id), saveLikedSong keeps that rating and
+        // returns it instead of overwriting with the default.
+        const res: any = await saveLikedSong(track, 3, albumTracks, { autoDefault: true });
+        return res?.rating ?? 3;
     }
 
     // Rating 0 means unrated -> treat as default 3 and update DB
     if (data.rating === 0) {
-        await saveLikedSong(track, 3, albumTracks);
-        return 3;
+        const res: any = await saveLikedSong(track, 3, albumTracks, { autoDefault: true });
+        return res?.rating ?? 3;
     }
 
     return data.rating;
