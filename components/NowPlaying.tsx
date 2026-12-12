@@ -866,21 +866,22 @@ export default function NowPlaying() {
                     actions) so the narrow deck column never wraps with an
                     orphan button. In 1-column mode the row wrappers are
                     `contents` and everything flows as one wrapping row. */}
-                <div className="mt-4 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-1.5 min-[560px]:gap-2 min-[560px]:flex-col">
+                <div className="mt-4 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
-                        className={`flex items-center space-x-1 h-10 px-2 min-[560px]:px-3 rounded-full text-[11px] min-[560px]:text-xs whitespace-nowrap transition ${autoNext
+                        className={`flex items-center justify-center space-x-1 w-10 min-[560px]:w-auto h-10 min-[560px]:px-3 rounded-full text-xs whitespace-nowrap transition shrink-0 ${autoNext
                             ? 'acc-active'
-                            : 'bg-gray-700/50 text-gray-400 border border-gray-600'
+                            : 'bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200'
                             }`}
+                        title="Rate & Next（評価したら自動で次の曲へ）"
                     >
-                        <ChevronsRight size={14} />
-                        <span>Rate & Next</span>
+                        <ChevronsRight size={16} />
+                        <span className="hidden min-[560px]:inline">Rate & Next</span>
                     </button>
                     <button
                         onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
-                        className="flex items-center gap-1 h-10 px-2.5 min-[560px]:px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
+                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
                         title="操作デッキの左右を切り替え"
                     >
                         <ArrowLeftRight size={12} />
