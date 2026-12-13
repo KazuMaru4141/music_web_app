@@ -18,7 +18,7 @@ import { supabase } from '@/lib/supabase';
 
 const ALBUM_TANK_PLAYLIST_ID = '6rLNo5wRAXwDSzyGwQQRsB';
 const MIN_AGE_MS = 24 * 60 * 60 * 1000;
-const MAX_REMOVALS = 100;
+const MAX_REMOVALS = 300;
 
 type TankItem = {
     position: number;
