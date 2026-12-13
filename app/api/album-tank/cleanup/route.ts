@@ -30,7 +30,10 @@ type TankItem = {
 
 async function fetchTankItems(): Promise<{ items: TankItem[]; snapshotId: string | null }> {
     const items: TankItem[] = [];
-    let snapshotId: string | null = null;
+    // getPlaylistTracks does not return snapshot_id; fetch it separately
+    // (needed for position-based ghost removal).
+    const playlistRes = await spotifyApi.getPlaylist(ALBUM_TANK_PLAYLIST_ID);
+    let snapshotId: string | null = (playlistRes.body as any).snapshot_id || null;
     let offset = 0;
     const limit = 100;
     for (;;) {
