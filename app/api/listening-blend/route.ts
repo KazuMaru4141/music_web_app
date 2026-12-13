@@ -160,14 +160,21 @@ export async function POST(req: NextRequest) {
         const recentAlbumIds = (recentAlbums || []).map(a => a.id);
         let poolB: Song[] = [];
         if (recentAlbumIds.length > 0) {
-            const ratedHigh = await fetchSongs(q =>
-                q.gte('rating', 4).in('album_id', recentAlbumIds)
-            );
+            // Chunk .in() lists: a single huge list overflows the request URL.
+            const ratedHigh: Song[] = [];
+            for (let i = 0; i < recentAlbumIds.length; i += 100) {
+                ratedHigh.push(...await fetchSongs(q =>
+                    q.gte('rating', 4).in('album_id', recentAlbumIds.slice(i, i + 100))
+                ));
+            }
             const hotAlbumIds = [...new Set(ratedHigh.map(s => s.album_id))];
             if (hotAlbumIds.length > 0) {
-                const unrated = await fetchSongs(q =>
-                    q.eq('rating', 0).in('album_id', hotAlbumIds)
-                );
+                const unrated: Song[] = [];
+                for (let i = 0; i < hotAlbumIds.length; i += 100) {
+                    unrated.push(...await fetchSongs(q =>
+                        q.eq('rating', 0).in('album_id', hotAlbumIds.slice(i, i + 100))
+                    ));
+                }
                 poolB = pickWithAlbumCap(await notMuted(unrated), 10, 3);
             }
         }
