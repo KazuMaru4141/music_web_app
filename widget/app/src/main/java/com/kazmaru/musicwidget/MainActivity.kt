@@ -34,9 +34,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun LauncherSettings(context: Context) {
     val prefs = remember { context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE) }
-    var tab by remember { mutableStateOf(LAUNCHER_TABS.first()) }
-    var version by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+    var tabs by remember {
+        mutableStateOf(
+            prefs.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() } ?: LAUNCHER_TABS
+        )
+    }
+    var tab by remember { mutableStateOf(tabs.first()) }
+    var newTabName by remember { mutableStateOf("") }
+
+    fun saveTabs(list: List<String>) {
+        tabs = list
+        prefs.edit().putString("tabs", list.joinToString(",")).apply()
+        if (tab !in list) tab = list.firstOrNull() ?: ""
+        scope.launch { LauncherWidget().updateAll(context) }
+    }
+    var version by remember { mutableStateOf(0) }
 
     fun current(): MutableList<String> =
         (prefs.getString(tab, null)?.split(",")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
@@ -60,7 +73,7 @@ fun LauncherSettings(context: Context) {
         Text("ランチャー設定", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
         Row {
-            LAUNCHER_TABS.forEach { name ->
+            tabs.forEach { name ->
                 FilterChip(
                     selected = tab == name,
                     onClick = { tab = name },
@@ -68,6 +81,35 @@ fun LauncherSettings(context: Context) {
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = newTabName,
+                onValueChange = { newTabName = it },
+                label = { Text("新しいタブ名") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                val name = newTabName.trim()
+                if (name.isNotEmpty() && name !in tabs) { saveTabs(tabs + name); newTabName = "" }
+            }) { Text("追加") }
+        }
+        Row {
+            TextButton(onClick = {
+                val name = newTabName.trim()
+                if (name.isNotEmpty() && name !in tabs) {
+                    val apps = prefs.getString(tab, null)
+                    prefs.edit().putString(name, apps).remove(tab).apply()
+                    saveTabs(tabs.map { if (it == tab) name else it })
+                    tab = name; newTabName = ""
+                }
+            }) { Text("選択中タブを入力名に変更") }
+            TextButton(onClick = {
+                if (tabs.size > 1) saveTabs(tabs - tab)
+            }) { Text("選択中タブを削除") }
         }
         Spacer(Modifier.height(12.dp))
         key(tab, version) {
