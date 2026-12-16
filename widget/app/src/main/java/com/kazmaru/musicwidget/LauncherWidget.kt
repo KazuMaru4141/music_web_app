@@ -125,6 +125,15 @@ class LauncherWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = LauncherWidget()
 }
 
+class LaunchAppAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val pkg = parameters[ActionParameters.Key<String>("pkg")] ?: return
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+}
+
 class SetLauncherTabAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val tab = parameters[ActionParameters.Key<String>("tab")] ?: return
@@ -196,12 +205,9 @@ private fun LauncherBody(context: Context, tab: String) {
 
 @Composable
 private fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
-    val intent = context.packageManager.getLaunchIntentForPackage(app.pkg)
-    val cellModifier = if (intent != null) {
-        modifier.clickable(actionStartActivity(intent.apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }))
-    } else modifier
+    val cellModifier = modifier.clickable(actionRunCallback<LaunchAppAction>(
+        actionParametersOf(ActionParameters.Key<String>("pkg") to app.pkg)
+    ))
     Column(
         modifier = cellModifier.padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
