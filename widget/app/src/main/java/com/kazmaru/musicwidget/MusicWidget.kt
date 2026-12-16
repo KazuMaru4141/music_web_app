@@ -67,6 +67,8 @@ private val CHIP = Color(0xFF2A241E)
 
 data class BestAlbum(val name: String, val artist: String, val score: Double, val image: Bitmap?)
 data class Upcoming(val artist: String, val title: String, val date: String, val note: String?)
+data class DailyPick(val kind: String, val artist: String, val title: String, val albumId: String?)
+data class FridayState(val week: String, val done: Int, val total: Int, val nextId: Int, val nextArtist: String, val nextTitle: String, val nextAlbumId: String?)
 
 class MusicWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MusicWidget()
@@ -95,6 +97,26 @@ class OpenUrlAction : ActionCallback {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+    }
+}
+
+class PostAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val path = parameters[ActionParameters.Key<String>("path")] ?: return
+        val body = parameters[ActionParameters.Key<String>("body")] ?: "{}"
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            try {
+                val conn = URL(BASE + path).openConnection() as java.net.HttpURLConnection
+                conn.requestMethod = if (path.contains("checklist")) "PATCH" else "POST"
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+                conn.outputStream.use { it.write(body.toByteArray()) }
+                conn.inputStream.bufferedReader().readText()
+            } catch (e: Exception) {
+                // best effort; widget refresh shows the result
+            }
+        }
+        MusicWidget().update(context, glanceId)
     }
 }
 
@@ -141,17 +163,27 @@ private fun WidgetBody(tab: String, year: Int) {
     // the main thread, so a plain fetch here is acceptable for stage 1.
     val best = if (tab == "best") fetchBest(year) else emptyList()
     val upcoming = if (tab == "upcoming") fetchUpcoming() else emptyList()
+    val picks = if (tab == "today") fetchDailyPicks() else emptyList()
+    val friday = if (tab == "friday") fetchFriday() else null
 
     Column(
         modifier = GlanceModifier.fillMaxSize().background(BG).cornerRadius(16.dp).padding(12.dp)
     ) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Chip("🏆 ベスト", tab == "best", GlanceModifier.clickable(
+            Chip("🏆", tab == "best", GlanceModifier.clickable(
                 actionRunCallback<SetTabAction>(actionParametersOf(ActionParameters.Key<String>("tab") to "best"))
             ))
             Spacer(GlanceModifier.width(6.dp))
-            Chip("📅 これから", tab == "upcoming", GlanceModifier.clickable(
+            Chip("📅", tab == "upcoming", GlanceModifier.clickable(
                 actionRunCallback<SetTabAction>(actionParametersOf(ActionParameters.Key<String>("tab") to "upcoming"))
+            ))
+            Spacer(GlanceModifier.width(6.dp))
+            Chip("🎧 今日", tab == "today", GlanceModifier.clickable(
+                actionRunCallback<SetTabAction>(actionParametersOf(ActionParameters.Key<String>("tab") to "today"))
+            ))
+            Spacer(GlanceModifier.width(6.dp))
+            Chip("📋 金曜", tab == "friday", GlanceModifier.clickable(
+                actionRunCallback<SetTabAction>(actionParametersOf(ActionParameters.Key<String>("tab") to "friday"))
             ))
             Spacer(GlanceModifier.defaultWeight())
             Text(
@@ -204,7 +236,7 @@ private fun WidgetBody(tab: String, year: Int) {
                     )
                 }
             }
-        } else {
+        } else if (tab == "upcoming") {
             if (upcoming.isEmpty()) {
                 Text("発売予定なし", style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
             }
@@ -224,6 +256,80 @@ private fun WidgetBody(tab: String, year: Int) {
                         )
                         Text(r.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
                     }
+                }
+            }
+        } else if (tab == "today") {
+            if (picks.isEmpty()) {
+                Text("今日のピックはまだありません", style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
+            }
+            picks.forEach { pick ->
+                Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(
+                        (if (pick.kind == "relisten") "聴き込み直し " else "新規 ") + pick.title,
+                        maxLines = 1,
+                        style = TextStyle(color = ColorProvider(FG), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                    )
+                    Text(pick.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+                    if (pick.albumId != null) {
+                        Spacer(GlanceModifier.height(4.dp))
+                        Row {
+                            Chip("キュー", false, GlanceModifier.clickable(
+                                actionRunCallback<PostAction>(actionParametersOf(
+                                    ActionParameters.Key<String>("path") to "/api/player/queue",
+                                    ActionParameters.Key<String>("body") to "{\"album_id\":\"${pick.albumId}\"}",
+                                ))
+                            ))
+                            Spacer(GlanceModifier.width(6.dp))
+                            Chip("Tank", false, GlanceModifier.clickable(
+                                actionRunCallback<PostAction>(actionParametersOf(
+                                    ActionParameters.Key<String>("path") to "/api/album-tank",
+                                    ActionParameters.Key<String>("body") to "{\"album_ids\":[\"${pick.albumId}\"]}",
+                                ))
+                            ))
+                        }
+                    }
+                }
+            }
+        } else if (tab == "friday") {
+            if (friday == null) {
+                Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
+            } else {
+                Text(
+                    "消化 ${friday.done} / ${friday.total}",
+                    style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                )
+                Spacer(GlanceModifier.height(6.dp))
+                if (friday.nextId > 0) {
+                    Text("次に聴く1枚", style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+                    Text(friday.nextTitle, maxLines = 2, style = TextStyle(color = ColorProvider(FG), fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    Text(friday.nextArtist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+                    Spacer(GlanceModifier.height(6.dp))
+                    Row {
+                        if (friday.nextAlbumId != null) {
+                            Chip("キュー", false, GlanceModifier.clickable(
+                                actionRunCallback<PostAction>(actionParametersOf(
+                                    ActionParameters.Key<String>("path") to "/api/player/queue",
+                                    ActionParameters.Key<String>("body") to "{\"album_id\":\"${friday.nextAlbumId}\"}",
+                                ))
+                            ))
+                            Spacer(GlanceModifier.width(6.dp))
+                            Chip("Tank", false, GlanceModifier.clickable(
+                                actionRunCallback<PostAction>(actionParametersOf(
+                                    ActionParameters.Key<String>("path") to "/api/album-tank",
+                                    ActionParameters.Key<String>("body") to "{\"album_ids\":[\"${friday.nextAlbumId}\"]}",
+                                ))
+                            ))
+                            Spacer(GlanceModifier.width(6.dp))
+                        }
+                        Chip("スキップ", false, GlanceModifier.clickable(
+                            actionRunCallback<PostAction>(actionParametersOf(
+                                ActionParameters.Key<String>("path") to "/api/checklist",
+                                ActionParameters.Key<String>("body") to "{\"id\":${friday.nextId},\"skip\":true}",
+                            ))
+                        ))
+                    }
+                } else {
+                    Text("今週分は消化済み 🎉", style = TextStyle(color = ColorProvider(FG), fontSize = 13.sp, fontWeight = FontWeight.Bold))
                 }
             }
         }
@@ -269,4 +375,52 @@ private fun fetchUpcoming(): List<Upcoming> {
         )
     }
     return out
+}
+
+private fun fetchDailyPicks(): List<DailyPick> {
+    val json = fetchJson("$BASE/api/daily-picks") ?: return emptyList()
+    val picks = json.optJSONArray("picks") ?: return emptyList()
+    val out = mutableListOf<DailyPick>()
+    for (i in 0 until picks.length()) {
+        val p = picks.getJSONObject(i)
+        out.add(
+            DailyPick(
+                p.optString("kind"),
+                p.optString("artist_name"),
+                p.optString("title"),
+                p.optString("spotify_album_id").ifEmpty { null },
+            )
+        )
+    }
+    return out
+}
+
+private fun fetchFriday(): FridayState? {
+    val json = fetchJson("$BASE/api/checklist") ?: return null
+    val weeks = json.optJSONArray("weeks") ?: return null
+    if (weeks.length() == 0) return null
+    val w = weeks.getJSONObject(0)
+    val items = json.optJSONArray("items")
+    var nextId = 0
+    var nextArtist = ""
+    var nextTitle = ""
+    var nextAlbumId: String? = null
+    if (items != null) {
+        for (i in 0 until items.length()) {
+            val it = items.getJSONObject(i)
+            if (!it.optBoolean("heard") && !it.optBoolean("skip") && it.optString("rating").isEmpty()) {
+                nextId = it.optInt("id")
+                nextArtist = it.optString("artist")
+                nextTitle = it.optString("title")
+                nextAlbumId = it.optString("spotify_album_id").ifEmpty { null }
+                break
+            }
+        }
+    }
+    return FridayState(
+        json.optString("week"),
+        w.optInt("done"),
+        w.optInt("total"),
+        nextId, nextArtist, nextTitle, nextAlbumId,
+    )
 }
