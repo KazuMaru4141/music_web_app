@@ -1,0 +1,226 @@
+package com.kazmaru.musicwidget
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.currentState
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.defaultWeight
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.width
+import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.compose.ui.graphics.Color
+import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.state.updateAppWidgetState
+
+// ---------------------------------------------------------------------------
+// Launcher widget (trial): translucent dark x monochrome, 4 category tabs.
+// App list is provisional (mock-based); edit CATEGORIES to swap apps.
+// Package names are launch targets; uninstalled apps simply do nothing.
+// ---------------------------------------------------------------------------
+
+private val TAB_KEY = stringPreferencesKey("launcher_tab")
+
+private data class AppEntry(val label: String, val pkg: String)
+
+private val CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
+    "決済" to listOf(
+        AppEntry("PayPay", "jp.ne.paypay.android.app"),
+        AppEntry("楽天ペイ", "jp.co.rakuten.pay"),
+        AppEntry("d払い", "com.nttdocomo.android.dpayment"),
+        AppEntry("au PAY", "jp.auone.wallet"),
+        AppEntry("メルペイ", "com.kouzoh.mercari"),
+        AppEntry("モバイルSuica", "com.mobilesuica.mobilesuica"),
+        AppEntry("iD", "com.id_creditcard"),
+        AppEntry("QUICPay", "com.jcb.myjcb"),
+    ),
+    "金融" to listOf(
+        AppEntry("楽天銀行", "jp.co.rakuten_bank.rakutenbank"),
+        AppEntry("住信SBI", "jp.co.netbk.smartphoneapp"),
+        AppEntry("三菱UFJ", "jp.mufg.bk.applisp"),
+        AppEntry("ゆうちょ", "jp.japanpost.jp_bank"),
+        AppEntry("楽天証券", "jp.co.rakuten_sec.ist"),
+        AppEntry("SBI証券", "jp.co.sbisec.android.stock"),
+        AppEntry("MoneyForward", "com.moneyforward.moneyforward"),
+        AppEntry("家計簿", "net.zaim.beta"),
+    ),
+    "エンタメ" to listOf(
+        AppEntry("Spotify", "com.spotify.music"),
+        AppEntry("YouTube", "com.google.android.youtube"),
+        AppEntry("Netflix", "com.netflix.mediaclient"),
+        AppEntry("Prime Video", "com.amazon.avod.thirdpartyclient"),
+        AppEntry("X", "com.twitter.android"),
+        AppEntry("Instagram", "com.instagram.android"),
+        AppEntry("LINE", "jp.naver.line.android"),
+        AppEntry("Kindle", "com.amazon.kindle"),
+    ),
+    "ツール" to listOf(
+        AppEntry("Gmail", "com.google.android.gm"),
+        AppEntry("カレンダー", "com.google.android.calendar"),
+        AppEntry("マップ", "com.google.android.apps.maps"),
+        AppEntry("Chrome", "com.android.chrome"),
+        AppEntry("Obsidian", "md.obsidian"),
+        AppEntry("メモ", "com.google.android.keep"),
+        AppEntry("カメラ", "com.google.android.GoogleCamera"),
+        AppEntry("設定", "com.android.settings"),
+    ),
+)
+
+private val DOCK = listOf(
+    AppEntry("電話", "com.google.android.dialer"),
+    AppEntry("LINE", "jp.naver.line.android"),
+    AppEntry("Spotify", "com.spotify.music"),
+    AppEntry("Gmail", "com.google.android.gm"),
+    AppEntry("カメラ", "com.google.android.GoogleCamera"),
+)
+
+private val BG = Color(0xCC171310)
+private val FG = Color(0xFFF5EFE6)
+private val MUTED = Color(0xFF9A9186)
+private val CHIP_BG = Color(0x33F5EFE6)
+
+class LauncherWidget : GlanceAppWidget() {
+    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val prefs = currentState<Preferences>()
+            val tab = prefs[TAB_KEY] ?: CATEGORIES.keys.first()
+            LauncherBody(context, tab)
+        }
+    }
+}
+
+class LauncherWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = LauncherWidget()
+}
+
+class SetLauncherTabAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val tab = parameters[ActionParameters.Key<String>("tab")] ?: return
+        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            prefs.toMutablePreferences().apply { this[TAB_KEY] = tab }
+        }
+        LauncherWidget().update(context, glanceId)
+    }
+}
+
+@Composable
+private fun LauncherBody(context: Context, tab: String) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize()
+            .background(ColorProvider(BG))
+            .cornerRadius(24.dp)
+            .padding(12.dp)
+    ) {
+        // Category tabs
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            CATEGORIES.keys.forEach { name ->
+                val selected = name == tab
+                Box(
+                    modifier = GlanceModifier.defaultWeight()
+                        .background(ColorProvider(if (selected) FG else CHIP_BG))
+                        .cornerRadius(16.dp)
+                        .clickable(actionRunCallback<SetLauncherTabAction>(
+                            actionParametersOf(ActionParameters.Key<String>("tab") to name)
+                        ))
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        name,
+                        style = TextStyle(
+                            color = ColorProvider(if (selected) Color(0xFF26221E) else FG),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    )
+                }
+                Spacer(GlanceModifier.width(6.dp))
+            }
+        }
+        Spacer(GlanceModifier.height(10.dp))
+
+        // App grid: 4 per row
+        val apps = CATEGORIES[tab] ?: emptyList()
+        apps.chunked(4).forEach { rowApps ->
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                rowApps.forEach { app ->
+                    AppCell(context, app, GlanceModifier.defaultWeight())
+                }
+                repeat(4 - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
+            }
+            Spacer(GlanceModifier.height(8.dp))
+        }
+
+        Spacer(GlanceModifier.defaultWeight())
+
+        // Dock
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            DOCK.forEach { app ->
+                AppCell(context, app, GlanceModifier.defaultWeight())
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
+    val intent = context.packageManager.getLaunchIntentForPackage(app.pkg)
+    val cellModifier = if (intent != null) {
+        modifier.clickable(actionStartActivity(intent.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }))
+    } else modifier
+    Column(
+        modifier = cellModifier.padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = GlanceModifier.background(ColorProvider(CHIP_BG)).cornerRadius(14.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                app.label.take(1),
+                style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            )
+        }
+        Spacer(GlanceModifier.height(3.dp))
+        Text(
+            app.label,
+            style = TextStyle(color = ColorProvider(MUTED), fontSize = 10.sp),
+            maxLines = 1,
+        )
+    }
+}
