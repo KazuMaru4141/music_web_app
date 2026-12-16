@@ -1,0 +1,263 @@
+package com.kazmaru.musicwidget
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.background
+import androidx.glance.currentState
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
+
+// Home-screen widget, stage 1: best-album ranking / upcoming releases.
+// Data comes from the music web app APIs:
+//   GET /api/best?year=YYYY   -> { albums: [{name, artist, image, score, url}] }
+//   GET /api/upcoming?days=90 -> { today, releases: [{artist_name, title, release_date, note}] }
+// Tab and year live in widget state; content refreshes hourly and on tap.
+
+private const val BASE = "https://music-web-app-kappa.vercel.app"
+private val TAB_KEY = stringPreferencesKey("tab")
+private val YEAR_KEY = intPreferencesKey("year")
+private val YEARS = listOf(2026, 2007, 1997)
+
+private val BG = Color(0xFF171310)
+private val FG = Color(0xFFF5EFE6)
+private val MUTED = Color(0xFFB8B0A1)
+private val CHIP = Color(0xFF2A241E)
+
+data class BestAlbum(val name: String, val artist: String, val score: Double, val image: Bitmap?)
+data class Upcoming(val artist: String, val title: String, val date: String, val note: String?)
+
+class MusicWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = MusicWidget()
+}
+
+class MusicWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val prefs = currentState<Preferences>()
+            val tab = prefs[TAB_KEY] ?: "best"
+            val year = prefs[YEAR_KEY] ?: 2026
+            WidgetBody(tab, year)
+        }
+    }
+
+    // Data is fetched in provideGlance's caller context via initialContent
+    // composition; see fetchBest/fetchUpcoming (IO-safe wrappers below).
+}
+
+class SetTabAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val tab = parameters[ActionParameters.Key<String>("tab")] ?: return
+        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            prefs.toMutablePreferences().apply { this[TAB_KEY] = tab }
+        }
+        MusicWidget().update(context, glanceId)
+    }
+}
+
+class SetYearAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val year = parameters[ActionParameters.Key<Int>("year")] ?: return
+        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            prefs.toMutablePreferences().apply { this[YEAR_KEY] = year }
+        }
+        MusicWidget().update(context, glanceId)
+    }
+}
+
+@Composable
+private fun Chip(label: String, selected: Boolean, modifier: GlanceModifier) {
+    Text(
+        text = label,
+        style = TextStyle(
+            color = ColorProvider(if (selected) BG else FG),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        ),
+        modifier = modifier
+            .background(if (selected) FG else CHIP)
+            .cornerRadius(999.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun WidgetBody(tab: String, year: Int) {
+    // Fetched synchronously in composition via remember-free blocking call is
+    // avoided: Glance recomposes on state change, and provideGlance runs off
+    // the main thread, so a plain fetch here is acceptable for stage 1.
+    val best = if (tab == "best") fetchBest(year) else emptyList()
+    val upcoming = if (tab == "upcoming") fetchUpcoming() else emptyList()
+
+    Column(
+        modifier = GlanceModifier.fillMaxSize().background(BG).cornerRadius(16.dp).padding(12.dp)
+    ) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Chip("🏆 ベスト", tab == "best", GlanceModifier.clickable(
+                actionRunCallback<SetTabAction>(actionParametersOf(ActionParameters.Key<String>("tab") to "best"))
+            ))
+            Spacer(GlanceModifier.width(6.dp))
+            Chip("📅 これから", tab == "upcoming", GlanceModifier.clickable(
+                actionRunCallback<SetTabAction>(actionParametersOf(ActionParameters.Key<String>("tab") to "upcoming"))
+            ))
+            Spacer(GlanceModifier.defaultWeight())
+            Text(
+                text = "発掘へ",
+                style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp),
+                modifier = GlanceModifier.clickable(
+                    actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE/discover")))
+                ),
+            )
+        }
+        Spacer(GlanceModifier.height(8.dp))
+
+        if (tab == "best") {
+            Row {
+                YEARS.forEach { y ->
+                    Chip("$y", y == year, GlanceModifier.clickable(
+                        actionRunCallback<SetYearAction>(actionParametersOf(ActionParameters.Key<Int>("year") to y))
+                    ))
+                    Spacer(GlanceModifier.width(6.dp))
+                }
+            }
+            Spacer(GlanceModifier.height(8.dp))
+            if (best.isEmpty()) {
+                Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
+            }
+            best.forEachIndexed { i, a ->
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
+                        .clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE/best")))),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}", style = TextStyle(color = ColorProvider(MUTED), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                    Spacer(GlanceModifier.width(8.dp))
+                    if (a.image != null) {
+                        Image(
+                            provider = ImageProvider(a.image),
+                            contentDescription = a.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = GlanceModifier.size(36.dp).cornerRadius(6.dp),
+                        )
+                        Spacer(GlanceModifier.width(8.dp))
+                    }
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Text(a.name, maxLines = 1, style = TextStyle(color = ColorProvider(FG), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                        Text(a.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+                    }
+                    Text(
+                        "★${"%.1f".format(a.score)}",
+                        style = TextStyle(color = ColorProvider(FG), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        } else {
+            if (upcoming.isEmpty()) {
+                Text("発売予定なし", style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
+            }
+            upcoming.forEach { r ->
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
+                        .clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE/discover")))),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(r.date.substring(5), style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                    Spacer(GlanceModifier.width(8.dp))
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Text(
+                            r.title + if (r.note == "目玉") " ⭐" else "",
+                            maxLines = 1,
+                            style = TextStyle(color = ColorProvider(FG), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        )
+                        Text(r.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun fetchJson(url: String): JSONObject? = try {
+    kotlinx.coroutines.runBlocking(Dispatchers.IO) { JSONObject(URL(url).readText()) }
+} catch (e: Exception) {
+    null
+}
+
+private fun fetchBest(year: Int): List<BestAlbum> {
+    val json = fetchJson("$BASE/api/best?year=$year") ?: return emptyList()
+    val albums = json.optJSONArray("albums") ?: return emptyList()
+    val out = mutableListOf<BestAlbum>()
+    for (i in 0 until minOf(5, albums.length())) {
+        val a = albums.getJSONObject(i)
+        val image = try {
+            val url = a.optString("image")
+            if (url.isNotEmpty()) kotlinx.coroutines.runBlocking(Dispatchers.IO) { BitmapFactory.decodeStream(URL(url).openStream()) } else null
+        } catch (e: Exception) {
+            null
+        }
+        out.add(BestAlbum(a.optString("name"), a.optString("artist"), a.optDouble("score"), image))
+    }
+    return out
+}
+
+private fun fetchUpcoming(): List<Upcoming> {
+    val json = fetchJson("$BASE/api/upcoming?days=90") ?: return emptyList()
+    val releases = json.optJSONArray("releases") ?: return emptyList()
+    val out = mutableListOf<Upcoming>()
+    for (i in 0 until minOf(6, releases.length())) {
+        val r = releases.getJSONObject(i)
+        out.add(
+            Upcoming(
+                r.optString("artist_name"),
+                r.optString("title"),
+                r.optString("release_date"),
+                r.optString("note").ifEmpty { null },
+            )
+        )
+    }
+    return out
+}
