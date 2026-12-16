@@ -182,7 +182,7 @@ private fun Chip(label: String, selected: Boolean, modifier: GlanceModifier) {
         text = label,
         style = TextStyle(
             color = ColorProvider(if (selected) BG else FG),
-            fontSize = 14.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
         ),
         modifier = modifier
@@ -224,7 +224,7 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
             Spacer(GlanceModifier.defaultWeight())
             Text(
                 text = "発掘へ",
-                style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp),
+                style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp),
                 modifier = GlanceModifier.clickable(
                     actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/discover"))
                 ),
@@ -232,7 +232,7 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
         }
         if (!lastMsg.isNullOrEmpty()) {
             Spacer(GlanceModifier.height(6.dp))
-            Text(lastMsg, style = TextStyle(color = ColorProvider(Color(0xFF8FE3B0)), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            Text(lastMsg, style = TextStyle(color = ColorProvider(Color(0xFF8FE3B0)), fontSize = 15.sp, fontWeight = FontWeight.Bold))
         }
         Spacer(GlanceModifier.height(8.dp))
 
@@ -254,7 +254,7 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
             }
             Spacer(GlanceModifier.height(8.dp))
             if (best.isEmpty()) {
-                Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 14.sp))
+                Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp))
             }
             best.forEachIndexed { i, a ->
                 Row(
@@ -262,30 +262,30 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
                         .clickable(actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/best"))),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}", style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    Text("${i + 1}", style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp, fontWeight = FontWeight.Bold))
                     Spacer(GlanceModifier.width(8.dp))
                     if (a.image != null) {
                         Image(
                             provider = ImageProvider(a.image),
                             contentDescription = a.name,
                             contentScale = ContentScale.Crop,
-                            modifier = GlanceModifier.size(36.dp).cornerRadius(6.dp),
+                            modifier = GlanceModifier.size(44.dp).cornerRadius(6.dp),
                         )
                         Spacer(GlanceModifier.width(8.dp))
                     }
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(a.name, maxLines = 1, style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                        Text(a.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp))
+                        Text(a.name, maxLines = 1, style = TextStyle(color = ColorProvider(FG), fontSize = 17.sp, fontWeight = FontWeight.Bold))
+                        Text(a.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp))
                     }
                     Text(
                         "★${"%.1f".format(a.score)}",
-                        style = TextStyle(color = ColorProvider(FG), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = ColorProvider(FG), fontSize = 16.sp, fontWeight = FontWeight.Bold),
                     )
                 }
             }
         } else if (tab == "upcoming") {
             if (upcoming.isEmpty()) {
-                Text("発売予定なし", style = TextStyle(color = ColorProvider(MUTED), fontSize = 14.sp))
+                Text("発売予定なし", style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp))
             }
             upcoming.forEach { r ->
                 Row(
@@ -293,30 +293,30 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
                         .clickable(actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/discover"))),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(r.date.substring(5), style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    Text(r.date.substring(5), style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp, fontWeight = FontWeight.Bold))
                     Spacer(GlanceModifier.width(8.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Text(
                             r.title + if (r.note == "目玉") " ⭐" else "",
                             maxLines = 1,
-                            style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                            style = TextStyle(color = ColorProvider(FG), fontSize = 17.sp, fontWeight = FontWeight.Bold),
                         )
-                        Text(r.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp))
+                        Text(r.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp))
                     }
                 }
             }
         } else if (tab == "today") {
             if (picks.isEmpty()) {
-                Text("今日のピックはまだありません", style = TextStyle(color = ColorProvider(MUTED), fontSize = 14.sp))
+                Text("今日のピックはまだありません", style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp))
             }
             picks.forEach { pick ->
                 Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(
                         (if (pick.kind == "relisten") "聴き込み直し " else "新規 ") + pick.title,
                         maxLines = 1,
-                        style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = ColorProvider(FG), fontSize = 17.sp, fontWeight = FontWeight.Bold),
                     )
-                    Text(pick.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp))
+                    Text(pick.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp))
                     if (pick.albumId != null) {
                         Spacer(GlanceModifier.height(4.dp))
                         Row {
@@ -339,17 +339,17 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
             }
         } else if (tab == "friday") {
             if (friday == null) {
-                Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 14.sp))
+                Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp))
             } else {
                 Text(
                     "消化 ${friday.done} / ${friday.total}",
-                    style = TextStyle(color = ColorProvider(MUTED), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 )
                 Spacer(GlanceModifier.height(6.dp))
                 if (friday.nextId > 0) {
-                    Text("次に聴く1枚", style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp))
-                    Text(friday.nextTitle, maxLines = 2, style = TextStyle(color = ColorProvider(FG), fontSize = 14.sp, fontWeight = FontWeight.Bold))
-                    Text(friday.nextArtist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 15.sp))
+                    Text("次に聴く1枚", style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp))
+                    Text(friday.nextTitle, maxLines = 2, style = TextStyle(color = ColorProvider(FG), fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                    Text(friday.nextArtist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp))
                     Spacer(GlanceModifier.height(6.dp))
                     Row {
                         if (friday.nextAlbumId != null) {
@@ -376,7 +376,7 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
                         ))
                     }
                 } else {
-                    Text("今週分は消化済み 🎉", style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    Text("今週分は消化済み 🎉", style = TextStyle(color = ColorProvider(FG), fontSize = 17.sp, fontWeight = FontWeight.Bold))
                 }
             }
         }
