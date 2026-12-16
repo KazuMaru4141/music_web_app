@@ -39,6 +39,9 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -256,7 +259,8 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
             if (best.isEmpty()) {
                 Text("読み込み中…", style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp))
             }
-            best.forEachIndexed { i, a ->
+            LazyColumn(modifier = GlanceModifier.defaultWeight()) {
+              itemsIndexed(best) { i, a ->
                 Row(
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
                         .clickable(actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/best"))),
@@ -282,12 +286,14 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
                         style = TextStyle(color = ColorProvider(FG), fontSize = 16.sp, fontWeight = FontWeight.Bold),
                     )
                 }
+              }
             }
         } else if (tab == "upcoming") {
             if (upcoming.isEmpty()) {
                 Text("発売予定なし", style = TextStyle(color = ColorProvider(MUTED), fontSize = 16.sp))
             }
-            upcoming.forEach { r ->
+            LazyColumn(modifier = GlanceModifier.defaultWeight()) {
+              items(upcoming) { r ->
                 Row(
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
                         .clickable(actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/discover"))),
@@ -304,6 +310,7 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
                         Text(r.artist, maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 17.sp))
                     }
                 }
+              }
             }
         } else if (tab == "today") {
             if (picks.isEmpty()) {
