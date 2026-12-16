@@ -69,3 +69,44 @@ export async function GET(req: NextRequest) {
         mismatches, missing,
     });
 }
+
+// POST /api/audit-titles { rows: [{id, db_title, spotify_title,
+//   db_release_date, spotify_release_date}] }
+// Applies title/date fixes, guarded by the current DB title so rows that
+// changed since the audit are left alone.
+export async function POST(req: NextRequest) {
+    const body = await req.json().catch(() => null);
+    const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 500) : [];
+    if (rows.length === 0) return NextResponse.json({ error: 'rows is required' }, { status: 400 });
+
+    const supabase = createClient(
+        (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    );
+
+    let updated = 0;
+    let skipped = 0;
+    for (const r of rows) {
+        const patch: any = {};
+        if (r.spotify_title && normalizeTitle(r.db_title) !== normalizeTitle(r.spotify_title)) {
+            patch.title = r.spotify_title;
+        }
+        if (r.db_release_date && r.spotify_release_date &&
+            String(r.db_release_date).slice(0, 4) !== String(r.spotify_release_date).slice(0, 4)) {
+            let d = String(r.spotify_release_date);
+            if (d.length === 4) d += '-01-01';
+            else if (d.length === 7) d += '-01';
+            patch.release_date = d;
+        }
+        if (Object.keys(patch).length === 0) { skipped++; continue; }
+        const { data, error } = await supabase
+            .from('albums')
+            .update(patch)
+            .eq('id', r.id)
+            .eq('title', r.db_title)
+            .select('id');
+        if (error) return NextResponse.json({ error: error.message, updated, skipped }, { status: 500 });
+        if (data && data.length > 0) updated++; else skipped++;
+    }
+    return NextResponse.json({ updated, skipped });
+}
