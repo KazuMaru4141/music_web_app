@@ -59,6 +59,7 @@ private const val BASE = "https://music-web-app-kappa.vercel.app"
 private val TAB_KEY = stringPreferencesKey("tab")
 private val YEAR_KEY = intPreferencesKey("year")
 private val MSG_KEY = stringPreferencesKey("last_msg")
+private val COUNT_KEY = intPreferencesKey("best_count")
 private val YEARS = listOf(2026, 2007, 1997)
 
 private val BG = Color(0xFF171310)
@@ -83,7 +84,7 @@ class MusicWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val tab = prefs[TAB_KEY] ?: "best"
             val year = prefs[YEAR_KEY] ?: 2026
-            WidgetBody(tab, year, prefs[MSG_KEY])
+            WidgetBody(tab, year, prefs[MSG_KEY], prefs[COUNT_KEY] ?: 5)
         }
     }
 
@@ -145,6 +146,16 @@ class PostAction : ActionCallback {
     }
 }
 
+class SetCountAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val count = parameters[ActionParameters.Key<Int>("count")] ?: return
+        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            prefs.toMutablePreferences().apply { this[COUNT_KEY] = count }
+        }
+        MusicWidget().update(context, glanceId)
+    }
+}
+
 class SetTabAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val tab = parameters[ActionParameters.Key<String>("tab")] ?: return
@@ -182,11 +193,11 @@ private fun Chip(label: String, selected: Boolean, modifier: GlanceModifier) {
 }
 
 @Composable
-private fun WidgetBody(tab: String, year: Int, lastMsg: String?) {
+private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int) {
     // Fetched synchronously in composition via remember-free blocking call is
     // avoided: Glance recomposes on state change, and provideGlance runs off
     // the main thread, so a plain fetch here is acceptable for stage 1.
-    val best = if (tab == "best") fetchBest(year) else emptyList()
+    val best = if (tab == "best") fetchBest(year, bestCount) else emptyList()
     val upcoming = if (tab == "upcoming") fetchUpcoming() else emptyList()
     val picks = if (tab == "today") fetchDailyPicks() else emptyList()
     val friday = if (tab == "friday") fetchFriday() else null
@@ -232,6 +243,13 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?) {
                         actionRunCallback<SetYearAction>(actionParametersOf(ActionParameters.Key<Int>("year") to y))
                     ))
                     Spacer(GlanceModifier.width(6.dp))
+                }
+                Spacer(GlanceModifier.defaultWeight())
+                listOf(5, 10, 20, 50).forEach { c ->
+                    Chip("$c", c == bestCount, GlanceModifier.clickable(
+                        actionRunCallback<SetCountAction>(actionParametersOf(ActionParameters.Key<Int>("count") to c))
+                    ))
+                    Spacer(GlanceModifier.width(4.dp))
                 }
             }
             Spacer(GlanceModifier.height(8.dp))
@@ -371,11 +389,11 @@ private fun fetchJson(url: String): JSONObject? = try {
     null
 }
 
-private fun fetchBest(year: Int): List<BestAlbum> {
+private fun fetchBest(year: Int, count: Int): List<BestAlbum> {
     val json = fetchJson("$BASE/api/best?year=$year") ?: return emptyList()
     val albums = json.optJSONArray("albums") ?: return emptyList()
     val out = mutableListOf<BestAlbum>()
-    for (i in 0 until minOf(5, albums.length())) {
+    for (i in 0 until minOf(count, albums.length())) {
         val a = albums.getJSONObject(i)
         val image = try {
             val url = a.optString("image")
