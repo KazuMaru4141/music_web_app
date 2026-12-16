@@ -121,6 +121,7 @@ export async function GET(req: NextRequest) {
         >();
         try {
             const accessToken = await getValidAccessToken();
+            if (!accessToken) throw new Error('Not authenticated');
             spotifyApi.setAccessToken(accessToken);
             const ids = targets.map((a) => a.id).filter((id): id is string => !!id);
             for (let i = 0; i < ids.length; i += 20) {
