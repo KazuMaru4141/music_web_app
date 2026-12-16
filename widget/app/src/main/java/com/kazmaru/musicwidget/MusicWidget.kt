@@ -395,9 +395,14 @@ private fun fetchBest(year: Int, count: Int): List<BestAlbum> {
     val out = mutableListOf<BestAlbum>()
     for (i in 0 until minOf(count, albums.length())) {
         val a = albums.getJSONObject(i)
+        // Covers only for the top 10 and downscaled: 50 full-size bitmaps
+        // blow the RemoteViews size limit ("ウィジェットを読み込めません").
         val image = try {
             val url = a.optString("image")
-            if (url.isNotEmpty()) kotlinx.coroutines.runBlocking(Dispatchers.IO) { BitmapFactory.decodeStream(URL(url).openStream()) } else null
+            if (i < 10 && url.isNotEmpty()) {
+                val raw = kotlinx.coroutines.runBlocking(Dispatchers.IO) { BitmapFactory.decodeStream(URL(url).openStream()) }
+                if (raw != null) Bitmap.createScaledBitmap(raw, 96, 96, true) else null
+            } else null
         } catch (e: Exception) {
             null
         }
