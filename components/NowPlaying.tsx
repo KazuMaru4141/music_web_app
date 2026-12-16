@@ -776,7 +776,7 @@ export default function NowPlaying() {
                     </h2>
                     <Link
                         href={`/artists/${track.artist_id}`}
-                        className="text-sm min-[560px]:text-base text-gray-300 acc-hover transition truncate block"
+                        className="text-sm min-[560px]:text-base text-gray-200 acc-hover transition truncate block"
                     >
                         {track.artist}
                     </Link>
@@ -787,12 +787,12 @@ export default function NowPlaying() {
                                 href={track.album_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-xs text-gray-500 acc-hover transition"
+                                className="text-xs text-gray-300 acc-hover transition"
                             >
                                 {track.album}
                             </a>
                             {track.release_date && (
-                                <span className="text-xs text-gray-600 ml-1 shrink-0">
+                                <span className="text-xs text-gray-400 ml-1 shrink-0">
                                     • {track.release_date}
                                 </span>
                             )}
