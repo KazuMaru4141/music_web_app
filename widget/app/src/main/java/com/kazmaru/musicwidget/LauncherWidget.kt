@@ -147,8 +147,11 @@ class LauncherWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val prefs = currentState<Preferences>()
-            val tab = prefs[TAB_KEY] ?: CATEGORIES.keys.first()
-            LauncherBody(context, tab)
+            val tabs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
+                .getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
+                ?: CATEGORIES.keys.toList()
+            val tab = prefs[TAB_KEY]?.takeIf { it in tabs } ?: tabs.first()
+            LauncherBody(context, tab, tabs)
         }
     }
 }
@@ -177,7 +180,7 @@ class SetLauncherTabAction : ActionCallback {
 }
 
 @Composable
-private fun LauncherBody(context: Context, tab: String) {
+private fun LauncherBody(context: Context, tab: String, tabs: List<String> = CATEGORIES.keys.toList()) {
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(BG))
@@ -208,7 +211,7 @@ private fun LauncherBody(context: Context, tab: String) {
         Spacer(GlanceModifier.defaultWeight())
         // Category tabs
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            CATEGORIES.keys.forEach { name ->
+            tabs.forEach { name ->
                 val selected = name == tab
                 Box(
                     modifier = GlanceModifier.defaultWeight()
