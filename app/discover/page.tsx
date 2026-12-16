@@ -7,6 +7,7 @@ import { ArrowLeft, Cake, CalendarDays, Inbox, ListChecks } from 'lucide-react';
 import AnniversaryTab from '@/components/AnniversaryTab';
 import InboxTab from '@/components/InboxTab';
 import UpcomingTab from '@/components/UpcomingTab';
+import ChecklistTab from '@/components/ChecklistTab';
 
 // Discovery hub (/discover): one place for digging.
 // Tabs: upcoming (release calendar) / inbox (watcher finds) /
@@ -61,17 +62,7 @@ function DiscoverInner() {
 
             {tab === 'upcoming' && <UpcomingTab />}
             {tab === 'inbox' && <InboxTab />}
-            {tab === 'checklist' && (
-                <div className="py-8 text-center">
-                    <p className="text-sm text-gray-400 mb-3">チェックリストは移行準備中</p>
-                    <Link
-                        href="/checklist"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold hover:bg-white/10 transition"
-                    >
-                        <ListChecks size={14} /> チェックリストを開く
-                    </Link>
-                </div>
-            )}
+            {tab === 'checklist' && <ChecklistTab embedded />}
             {tab === 'anniversary' && <AnniversaryTab />}
         </main>
     );
