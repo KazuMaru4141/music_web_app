@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Inbox, Trophy, Award, Library, ListChecks } from 'lucide-react';
+import { Inbox, Trophy, Award, Library, ListChecks, Cake } from 'lucide-react';
 import NowPlaying from '@/components/NowPlaying';
 
 const NAV_PILL_CLASS =
@@ -21,6 +21,10 @@ export default function Home() {
         <Link href="/awards" className={NAV_PILL_CLASS} title="ベストアーティスト賞">
           <Award size={16} />
           <span>アワード</span>
+        </Link>
+        <Link href="/anniversary" className={NAV_PILL_CLASS} title="周年枠（2007 / 2017）">
+          <Cake size={16} />
+          <span>周年</span>
         </Link>
         <Link href="/library" className={NAV_PILL_CLASS} title="Library / レポート">
           <Library size={16} />
