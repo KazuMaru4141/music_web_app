@@ -92,6 +92,7 @@ export async function POST(req: NextRequest) {
             patch.title = r.spotify_title;
         }
         if (r.db_release_date && r.spotify_release_date &&
+            String(r.spotify_release_date).slice(0, 4) !== '0000' &&
             String(r.db_release_date).slice(0, 4) !== String(r.spotify_release_date).slice(0, 4)) {
             let d = String(r.spotify_release_date);
             if (d.length === 4) d += '-01-01';
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
             .eq('id', r.id)
             .eq('title', r.db_title)
             .select('id');
-        if (error) return NextResponse.json({ error: error.message, updated, skipped }, { status: 500 });
+        if (error) { skipped++; continue; }
         if (data && data.length > 0) updated++; else skipped++;
     }
     return NextResponse.json({ updated, skipped });
