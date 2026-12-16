@@ -122,7 +122,7 @@ export async function GET(req: NextRequest) {
         try {
             const accessToken = await getValidAccessToken();
             spotifyApi.setAccessToken(accessToken);
-            const ids = targets.map((a) => a.id);
+            const ids = targets.map((a) => a.id).filter((id): id is string => !!id);
             for (let i = 0; i < ids.length; i += 20) {
                 const res = await spotifyApi.getAlbums(ids.slice(i, i + 20));
                 for (const album of res.body.albums || []) {
