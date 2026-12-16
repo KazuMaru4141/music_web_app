@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 
     const { data: rows, count, error } = await supabase
         .from('albums')
-        .select('id, name, release_date, score', { count: 'exact' })
+        .select('id, title, release_date, score', { count: 'exact' })
         .lt('score', 60)
         .order('id', { ascending: true })
         .range(offset, offset + limit - 1);
@@ -48,14 +48,14 @@ export async function GET(req: NextRequest) {
         for (const r of chunk) {
             const sp = byId.get(r.id);
             if (!sp) { missing.push(r.id); continue; }
-            const titleBad = normalizeTitle(r.name) !== normalizeTitle(sp.name);
+            const titleBad = normalizeTitle(r.title) !== normalizeTitle(sp.name);
             const dbYear = r.release_date ? String(r.release_date).slice(0, 4) : null;
             const spYear = sp.release_date ? String(sp.release_date).slice(0, 4) : null;
             const yearBad = !!dbYear && !!spYear && dbYear !== spYear;
             if (titleBad || yearBad) {
                 mismatches.push({
                     id: r.id, score: r.score,
-                    db_title: r.name, spotify_title: sp.name,
+                    db_title: r.title, spotify_title: sp.name,
                     db_release_date: r.release_date, spotify_release_date: sp.release_date,
                     artist: sp.artists?.[0]?.name || null,
                 });
