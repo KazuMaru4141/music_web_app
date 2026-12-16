@@ -18,7 +18,6 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -89,6 +88,16 @@ class MusicWidget : GlanceAppWidget() {
     // composition; see fetchBest/fetchUpcoming (IO-safe wrappers below).
 }
 
+class OpenUrlAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val url = parameters[ActionParameters.Key<String>("url")] ?: return
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+}
+
 class SetTabAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val tab = parameters[ActionParameters.Key<String>("tab")] ?: return
@@ -149,7 +158,7 @@ private fun WidgetBody(tab: String, year: Int) {
                 text = "発掘へ",
                 style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp),
                 modifier = GlanceModifier.clickable(
-                    actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE/discover")))
+                    actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/discover"))
                 ),
             )
         }
@@ -171,7 +180,7 @@ private fun WidgetBody(tab: String, year: Int) {
             best.forEachIndexed { i, a ->
                 Row(
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
-                        .clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE/best")))),
+                        .clickable(actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/best"))),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${i + 1}", style = TextStyle(color = ColorProvider(MUTED), fontSize = 13.sp, fontWeight = FontWeight.Bold))
@@ -202,7 +211,7 @@ private fun WidgetBody(tab: String, year: Int) {
             upcoming.forEach { r ->
                 Row(
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
-                        .clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE/discover")))),
+                        .clickable(actionRunCallback<OpenUrlAction>(actionParametersOf(ActionParameters.Key<String>("url") to "$BASE/discover"))),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(r.date.substring(5), style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp, fontWeight = FontWeight.Bold))
