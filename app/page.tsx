@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Inbox, Trophy, Award, Library, ListChecks, Cake } from 'lucide-react';
+import { Compass, Trophy, Award, Library } from 'lucide-react';
 import NowPlaying from '@/components/NowPlaying';
 
 const NAV_PILL_CLASS =
@@ -10,9 +10,9 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
       <nav className="flex flex-nowrap justify-between gap-1.5 mb-2 overflow-x-auto md:justify-end md:gap-2">
-        <Link href="/new-releases" className={NAV_PILL_CLASS} title="新譜インボックス">
-          <Inbox size={16} />
-          <span className="hidden md:inline">新譜</span>
+        <Link href="/discover" className={NAV_PILL_CLASS} title="発掘（これから／インボックス／チェックリスト／周年）">
+          <Compass size={16} />
+          <span className="hidden md:inline">発掘</span>
         </Link>
         <Link href="/best" className={NAV_PILL_CLASS} title="年間ベスト候補">
           <Trophy size={16} />
@@ -22,17 +22,9 @@ export default function Home() {
           <Award size={16} />
           <span className="hidden md:inline">アワード</span>
         </Link>
-        <Link href="/anniversary" className={NAV_PILL_CLASS} title="周年枠（2007 / 2017）">
-          <Cake size={16} />
-          <span className="hidden md:inline">周年</span>
-        </Link>
         <Link href="/library" className={NAV_PILL_CLASS} title="Library / レポート">
           <Library size={16} />
           <span className="hidden md:inline">レポート</span>
-        </Link>
-        <Link href="/checklist" className={NAV_PILL_CLASS} title="金曜新譜チェックリスト">
-          <ListChecks size={16} />
-          <span className="hidden md:inline">チェックリスト</span>
         </Link>
       </nav>
       <section>
