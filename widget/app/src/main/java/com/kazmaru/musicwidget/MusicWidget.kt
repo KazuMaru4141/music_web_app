@@ -87,7 +87,7 @@ class MusicWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val tab = prefs[TAB_KEY] ?: "best"
             val year = prefs[YEAR_KEY] ?: 2026
-            WidgetBody(tab, year, prefs[MSG_KEY], prefs[COUNT_KEY] ?: 5)
+            WidgetBody(tab, year, prefs[MSG_KEY], 50)
         }
     }
 
@@ -246,13 +246,6 @@ private fun WidgetBody(tab: String, year: Int, lastMsg: String?, bestCount: Int)
                         actionRunCallback<SetYearAction>(actionParametersOf(ActionParameters.Key<Int>("year") to y))
                     ))
                     Spacer(GlanceModifier.width(6.dp))
-                }
-                Spacer(GlanceModifier.defaultWeight())
-                listOf(5, 10, 20, 50).forEach { c ->
-                    Chip("$c", c == bestCount, GlanceModifier.clickable(
-                        actionRunCallback<SetCountAction>(actionParametersOf(ActionParameters.Key<Int>("count") to c))
-                    ))
-                    Spacer(GlanceModifier.width(4.dp))
                 }
             }
             Spacer(GlanceModifier.height(8.dp))
