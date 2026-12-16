@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Cake, CalendarDays, Inbox, ListChecks } from 'lucide-react';
 import AnniversaryTab from '@/components/AnniversaryTab';
 import InboxTab from '@/components/InboxTab';
+import UpcomingTab from '@/components/UpcomingTab';
 
 // Discovery hub (/discover): one place for digging.
 // Tabs: upcoming (release calendar) / inbox (watcher finds) /
@@ -26,7 +27,7 @@ function DiscoverInner() {
     const params = useSearchParams();
     const initial = params.get('tab');
     const [tab, setTab] = useState<TabKey>(
-        TABS.some((t) => t.key === initial) ? (initial as TabKey) : 'inbox'
+        TABS.some((t) => t.key === initial) ? (initial as TabKey) : 'upcoming'
     );
 
     return (
@@ -58,11 +59,7 @@ function DiscoverInner() {
                 ))}
             </div>
 
-            {tab === 'upcoming' && (
-                <p className="text-sm text-gray-400 py-8 text-center">
-                    新譜リリースカレンダーは準備中（段階2で追加）
-                </p>
-            )}
+            {tab === 'upcoming' && <UpcomingTab />}
             {tab === 'inbox' && <InboxTab />}
             {tab === 'checklist' && (
                 <div className="py-8 text-center">
