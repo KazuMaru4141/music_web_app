@@ -11,7 +11,9 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const albumId = body?.album_id ? String(body.album_id) : null;
-    const trackId = body?.track_id ? String(body.track_id) : null;
+    // NowPlaying track rows send { uri: 'spotify:track:<id>' }
+    const trackId = body?.track_id ? String(body.track_id)
+        : (typeof body?.uri === 'string' ? body.uri.split(':').pop() : null);
     if (!albumId && !trackId) {
         return NextResponse.json({ error: 'album_id or track_id is required' }, { status: 400 });
     }
