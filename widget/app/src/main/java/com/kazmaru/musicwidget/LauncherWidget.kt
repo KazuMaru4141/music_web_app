@@ -62,6 +62,8 @@ private val CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
         AppEntry("モバイルSuica", "com.mobilesuica.mobilesuica"),
         AppEntry("iD", "com.id_creditcard"),
         AppEntry("QUICPay", "com.jcb.myjcb"),
+        AppEntry("楽天Edy", "jp.rakuten.edy.app"),
+        AppEntry("WAON", "jp.aeon.waon"),
     ),
     "金融" to listOf(
         AppEntry("楽天銀行", "jp.co.rakuten_bank.rakutenbank"),
@@ -72,6 +74,8 @@ private val CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
         AppEntry("SBI証券", "jp.co.sbisec.android.stock"),
         AppEntry("MoneyForward", "com.moneyforward.moneyforward"),
         AppEntry("家計簿", "net.zaim.beta"),
+        AppEntry("PayPay銀行", "jp.co.japannetbank.smartphoneapp"),
+        AppEntry("イオン銀行", "jp.co.aeonbank.aeonbank"),
     ),
     "エンタメ" to listOf(
         AppEntry("Spotify", "com.spotify.music"),
@@ -82,6 +86,8 @@ private val CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
         AppEntry("Instagram", "com.instagram.android"),
         AppEntry("LINE", "jp.naver.line.android"),
         AppEntry("Kindle", "com.amazon.kindle"),
+        AppEntry("TVer", "jp.tver.app"),
+        AppEntry("radiko", "jp.radiko.Player"),
     ),
     "ツール" to listOf(
         AppEntry("Gmail", "com.google.android.gm"),
@@ -92,6 +98,8 @@ private val CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
         AppEntry("メモ", "com.google.android.keep"),
         AppEntry("カメラ", "com.google.android.GoogleCamera"),
         AppEntry("設定", "com.android.settings"),
+        AppEntry("翻訳", "com.google.android.apps.translate"),
+        AppEntry("電卓", "com.google.android.calculator"),
     ),
 )
 
@@ -181,12 +189,12 @@ private fun LauncherBody(context: Context, tab: String) {
 
         // App grid: 4 per row
         val apps = CATEGORIES[tab] ?: emptyList()
-        apps.chunked(4).forEach { rowApps ->
+        apps.chunked(5).forEach { rowApps ->
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 rowApps.forEach { app ->
                     AppCell(context, app, GlanceModifier.defaultWeight())
                 }
-                repeat(4 - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
+                repeat(5 - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
             }
             Spacer(GlanceModifier.height(8.dp))
         }
