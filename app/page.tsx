@@ -12,27 +12,27 @@ export default function Home() {
       <nav className="flex flex-nowrap justify-between gap-1.5 mb-2 overflow-x-auto md:justify-end md:gap-2">
         <Link href="/new-releases" className={NAV_PILL_CLASS} title="新譜インボックス">
           <Inbox size={16} />
-          <span>新譜</span>
+          <span className="hidden md:inline">新譜</span>
         </Link>
         <Link href="/best" className={NAV_PILL_CLASS} title="年間ベスト候補">
           <Trophy size={16} />
-          <span>ベスト</span>
+          <span className="hidden md:inline">ベスト</span>
         </Link>
         <Link href="/awards" className={NAV_PILL_CLASS} title="ベストアーティスト賞">
           <Award size={16} />
-          <span>アワード</span>
+          <span className="hidden md:inline">アワード</span>
         </Link>
         <Link href="/anniversary" className={NAV_PILL_CLASS} title="周年枠（2007 / 2017）">
           <Cake size={16} />
-          <span>周年</span>
+          <span className="hidden md:inline">周年</span>
         </Link>
         <Link href="/library" className={NAV_PILL_CLASS} title="Library / レポート">
           <Library size={16} />
-          <span>レポート</span>
+          <span className="hidden md:inline">レポート</span>
         </Link>
         <Link href="/checklist" className={NAV_PILL_CLASS} title="金曜新譜チェックリスト">
           <ListChecks size={16} />
-          <span>チェックリスト</span>
+          <span className="hidden md:inline">チェックリスト</span>
         </Link>
       </nav>
       <section>
