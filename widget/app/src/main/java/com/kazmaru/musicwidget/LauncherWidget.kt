@@ -2,6 +2,14 @@ package com.kazmaru.musicwidget
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,6 +119,23 @@ private val DOCK = listOf(
     AppEntry("カメラ", "com.google.android.GoogleCamera"),
 )
 
+private fun monoIcon(context: Context, pkg: String): Bitmap? {
+    return try {
+        val drawable = context.packageManager.getApplicationIcon(pkg)
+        val size = 96
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        drawable.setBounds(0, 0, size, size)
+        val paint = Paint().apply {
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        }
+        val layer = canvas.saveLayer(null, paint)
+        drawable.draw(canvas)
+        canvas.restoreToCount(layer)
+        bmp
+    } catch (e: Exception) { null }
+}
+
 private val BG = Color(0xCC171310)
 private val FG = Color(0xFFF5EFE6)
 private val MUTED = Color(0xFF9A9186)
@@ -159,6 +184,19 @@ private fun LauncherBody(context: Context, tab: String) {
             .cornerRadius(24.dp)
             .padding(12.dp)
     ) {
+        // App grid: 4 per row
+        val apps = CATEGORIES[tab] ?: emptyList()
+        apps.chunked(5).forEach { rowApps ->
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                rowApps.forEach { app ->
+                    AppCell(context, app, GlanceModifier.defaultWeight())
+                }
+                repeat(5 - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
+            }
+            Spacer(GlanceModifier.height(8.dp))
+        }
+
+        Spacer(GlanceModifier.defaultWeight())
         // Category tabs
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             CATEGORIES.keys.forEach { name ->
@@ -187,26 +225,6 @@ private fun LauncherBody(context: Context, tab: String) {
         }
         Spacer(GlanceModifier.height(10.dp))
 
-        // App grid: 4 per row
-        val apps = CATEGORIES[tab] ?: emptyList()
-        apps.chunked(5).forEach { rowApps ->
-            Row(modifier = GlanceModifier.fillMaxWidth()) {
-                rowApps.forEach { app ->
-                    AppCell(context, app, GlanceModifier.defaultWeight())
-                }
-                repeat(5 - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
-            }
-            Spacer(GlanceModifier.height(8.dp))
-        }
-
-        Spacer(GlanceModifier.defaultWeight())
-
-        // Dock
-        Row(modifier = GlanceModifier.fillMaxWidth()) {
-            DOCK.forEach { app ->
-                AppCell(context, app, GlanceModifier.defaultWeight())
-            }
-        }
     }
 }
 
@@ -219,15 +237,24 @@ private fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
         modifier = cellModifier.padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = GlanceModifier.background(ColorProvider(CHIP_BG)).cornerRadius(14.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                app.label.take(1),
-                style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        val icon = monoIcon(context, app.pkg)
+        if (icon != null) {
+            Image(
+                provider = ImageProvider(icon),
+                contentDescription = app.label,
+                modifier = GlanceModifier.size(44.dp).cornerRadius(12.dp),
             )
+        } else {
+            Box(
+                modifier = GlanceModifier.background(ColorProvider(CHIP_BG)).cornerRadius(14.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    app.label.take(1),
+                    style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                )
+            }
         }
         Spacer(GlanceModifier.height(3.dp))
         Text(
