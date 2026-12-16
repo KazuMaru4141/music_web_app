@@ -185,7 +185,16 @@ private fun LauncherBody(context: Context, tab: String) {
             .padding(12.dp)
     ) {
         // App grid: 4 per row
-        val apps = CATEGORIES[tab] ?: emptyList()
+        val saved = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
+            .getString(tab, null)
+        val apps = if (saved.isNullOrBlank()) CATEGORIES[tab] ?: emptyList()
+            else saved.split(",").filter { it.isNotBlank() }.map { pkg ->
+                val label = try {
+                    context.packageManager.getApplicationLabel(
+                        context.packageManager.getApplicationInfo(pkg, 0)).toString()
+                } catch (e: Exception) { pkg }
+                AppEntry(label, pkg)
+            }
         apps.chunked(5).forEach { rowApps ->
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 rowApps.forEach { app ->
@@ -256,11 +265,5 @@ private fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
                 )
             }
         }
-        Spacer(GlanceModifier.height(3.dp))
-        Text(
-            app.label,
-            style = TextStyle(color = ColorProvider(MUTED), fontSize = 10.sp),
-            maxLines = 1,
-        )
     }
 }
