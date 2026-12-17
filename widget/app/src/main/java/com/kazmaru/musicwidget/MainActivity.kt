@@ -45,6 +45,7 @@ fun LauncherSettings(context: Context) {
     var tab by remember { mutableStateOf(tabs.first()) }
     var newTabName by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var version by remember { mutableStateOf(0) }
     var presetText by remember { mutableStateOf("") }
     var presetPath by remember {
         mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
@@ -77,7 +78,6 @@ fun LauncherSettings(context: Context) {
         if (tab !in list) tab = list.firstOrNull() ?: ""
         scope.launch { LauncherWidget().updateAll(context) }
     }
-    var version by remember { mutableStateOf(0) }
 
     fun current(): MutableList<String> =
         (prefs.getString(tab, null)?.split(",")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
