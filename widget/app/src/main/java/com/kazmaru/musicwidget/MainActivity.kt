@@ -141,6 +141,8 @@ fun LauncherSettings(context: Context) {
 
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("ランチャー設定", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(16.dp))
+        ScrobblerLog(context)
         Spacer(Modifier.height(12.dp))
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             tabs.forEach { name ->
@@ -412,6 +414,45 @@ fun LauncherSettings(context: Context) {
                     Text(label, style = MaterialTheme.typography.bodyLarge)
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+fun ScrobblerLog(context: Context) {
+    var refresh by remember { mutableStateOf(0) }
+    val prefs = remember { context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE) }
+    Column {
+        Text("スクロブラー試作（ログのみ）", style = MaterialTheme.typography.titleMedium)
+        val lastAlive = key(refresh) { prefs.getLong("last_alive", 0) }
+        Text(
+            if (lastAlive == 0L) "サービス未稼働（通知アクセスを許可してね）"
+            else "最終検知: " + java.text.SimpleDateFormat("MM/dd HH:mm:ss", java.util.Locale.JAPAN)
+                .format(java.util.Date(lastAlive))
+        )
+        Row {
+            Button(onClick = {
+                context.startActivity(
+                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("通知アクセス設定を開く") }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { refresh++ }) { Text("ログ更新") }
+        }
+        val log = key(refresh) {
+            try {
+                val arr = org.json.JSONArray(prefs.getString("log", "[]"))
+                (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
+            } catch (e: Exception) { emptyList() }
+        }
+        Text("記録 ${log.size}件（新しい順）")
+        log.take(30).forEach { item ->
+            val time = java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.JAPAN)
+                .format(java.util.Date(item.optLong("start")))
+            val mark = if (item.optString("status") == "completed") "✓" else "–"
+            Text("$mark $time ${item.optString("artist")} - ${item.optString("title")}" +
+                " (${item.optLong("played_ms") / 1000}秒)")
         }
     }
 }
