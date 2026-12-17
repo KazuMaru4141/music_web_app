@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -71,7 +73,7 @@ fun LauncherSettings(context: Context) {
             .sortedBy { it.second }
     }
 
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("ランチャー設定", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
         Row {
@@ -172,7 +174,7 @@ fun LauncherSettings(context: Context) {
         )
         Spacer(Modifier.height(8.dp))
         Text("インストール済みアプリ（タップで追加／解除）", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp)) {
             items(installed.filter {
                 query.isBlank() || it.second.contains(query, ignoreCase = true) ||
                     it.first.contains(query, ignoreCase = true)
