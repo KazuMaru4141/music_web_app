@@ -119,15 +119,39 @@ private val DOCK = listOf(
     AppEntry("カメラ", "com.google.android.GoogleCamera"),
 )
 
+// Converted-icon cache: tab switches were re-fetching and re-converting
+// every icon. Memory cache for repeat switches, file cache in cacheDir
+// so it also survives process death. Key includes tint.
+private val iconCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+private val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
 private fun monoIcon(context: Context, pkg: String): Bitmap? {
+    val tintKey = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
+        .getString("icon_tint", "gray") ?: "gray"
+    val key = "$pkg|$tintKey"
+    iconCache[key]?.let { return it }
+    val cacheFile = java.io.File(context.cacheDir, "launcher_icon_" + key.hashCode() + ".png")
+    if (cacheFile.exists()) {
+        android.graphics.BitmapFactory.decodeFile(cacheFile.absolutePath)?.let {
+            iconCache[key] = it
+            return it
+        }
+    }
+    val bmp = convertIcon(context, pkg, tintKey) ?: return null
+    iconCache[key] = bmp
+    try {
+        cacheFile.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    } catch (e: Exception) { }
+    return bmp
+}
+
+private fun convertIcon(context: Context, pkg: String, tint: String): Bitmap? {
     return try {
         val drawable = context.packageManager.getApplicationIcon(pkg)
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         drawable.setBounds(0, 0, size, size)
-        val tint = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-            .getString("icon_tint", "gray") ?: "gray"
         val matrix = ColorMatrix().apply { setSaturation(0f) }
         when (tint) {
             "warm" -> matrix.postConcat(ColorMatrix(floatArrayOf(
@@ -243,10 +267,12 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
                         .removePrefix("https://").removePrefix("http://").take(12)
                     pkg.startsWith("shortcut:") ->
                         SHORTCUTS.firstOrNull { it.first == pkg }?.second ?: pkg
-                    else -> try {
-                        context.packageManager.getApplicationLabel(
-                            context.packageManager.getApplicationInfo(pkg, 0)).toString()
-                    } catch (e: Exception) { pkg }
+                    else -> labelCache.getOrPut(pkg) {
+                        try {
+                            context.packageManager.getApplicationLabel(
+                                context.packageManager.getApplicationInfo(pkg, 0)).toString()
+                        } catch (e: Exception) { pkg }
+                    }
                 }
                 AppEntry(label, pkg)
             }
