@@ -157,6 +157,7 @@ class ScrobblerService : NotificationListenerService() {
             lastTick = if (playing) now else 0
             lastPosition = position
             markAlive()
+            checkConfirm()
             return
         }
         if (playing && lastTick > 0) {
