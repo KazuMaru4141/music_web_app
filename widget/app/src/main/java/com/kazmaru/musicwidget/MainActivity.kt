@@ -75,6 +75,7 @@ fun LauncherSettings(context: Context) {
     var presetMsg by remember { mutableStateOf("") }
     var skinAlpha by remember { mutableStateOf(prefs.getFloat("skin_alpha", 0.8f)) }
     var skinCorner by remember { mutableStateOf(prefs.getFloat("skin_corner", 24f)) }
+    var iconTint by remember { mutableStateOf(prefs.getString("icon_tint", "gray") ?: "gray") }
 
     fun buildPreset(): String {
         val sb = StringBuilder()
@@ -233,6 +234,24 @@ fun LauncherSettings(context: Context) {
             },
             valueRange = 0f..48f,
         )
+        Text("アイコンの色味")
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            listOf(
+                "gray" to "グレー", "warm" to "暖色", "cool" to "寒色",
+                "sepia" to "セピア", "bright" to "明るめ", "dark" to "暗め",
+            ).forEach { (key, label) ->
+                FilterChip(
+                    selected = iconTint == key,
+                    onClick = {
+                        iconTint = key
+                        prefs.edit().putString("icon_tint", key).apply()
+                        refreshWidget()
+                    },
+                    label = { Text(label) },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
         Text("プリセット", style = MaterialTheme.typography.titleMedium)
         Row {
