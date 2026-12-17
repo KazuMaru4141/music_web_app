@@ -164,8 +164,13 @@ class ScrobblerService : NotificationListenerService() {
     }
 
     private fun checkConfirm() {
-        if (!confirmed && currentDuration in 30_000..1_200_000) {
-            val threshold = minOf(currentDuration / 2, 240_000L)
+        val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+        val minMs = prefs.getInt("min_duration_sec", 30) * 1000L
+        val maxMs = prefs.getInt("max_duration_min", 20) * 60_000L
+        if (!confirmed && currentDuration in minMs..maxMs) {
+            val percent = prefs.getInt("confirm_percent", 50)
+            val capMs = prefs.getInt("confirm_cap_min", 4) * 60_000L
+            val threshold = minOf(currentDuration * percent / 100, capMs)
             if (accumulatedMs >= threshold) {
                 confirmed = true
                 writeLog("completed")
