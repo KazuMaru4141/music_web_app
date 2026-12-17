@@ -58,7 +58,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 
 private val TAB_KEY = stringPreferencesKey("launcher_tab")
 
-private data class AppEntry(val label: String, val pkg: String)
+data class AppEntry(val label: String, val pkg: String)
 
 val DEFAULT_DEFAULT_CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
     "決済" to listOf(
