@@ -61,6 +61,9 @@ fun LauncherSettings(context: Context) {
     var version by remember { mutableStateOf(0) }
     var presetText by remember { mutableStateOf("") }
     var presetPath by remember {
+        mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
+    }
+    var presetMsg by remember { mutableStateOf("") }
     var gridColumns by remember { mutableStateOf(prefs.getInt("grid_columns", 5)) }
     var iconSize by remember { mutableStateOf(prefs.getString("icon_size", "medium") ?: "medium") }
     var urlInput by remember { mutableStateOf("") }
@@ -110,9 +113,6 @@ fun LauncherSettings(context: Context) {
             "読み込んだよ"
         } catch (e: Exception) { "読み込み失敗: ${e.message}" }
     }
-        mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
-    }
-    var presetMsg by remember { mutableStateOf("") }
     var skinAlpha by remember { mutableStateOf(prefs.getFloat("skin_alpha", 0.8f)) }
     var skinCorner by remember { mutableStateOf(prefs.getFloat("skin_corner", 24f)) }
     var iconTint by remember { mutableStateOf(prefs.getString("icon_tint", "gray") ?: "gray") }
