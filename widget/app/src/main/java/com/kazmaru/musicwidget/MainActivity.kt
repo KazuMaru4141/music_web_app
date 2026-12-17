@@ -42,6 +42,8 @@ fun LauncherSettings(context: Context) {
     }
     var tab by remember { mutableStateOf(tabs.first()) }
     var newTabName by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var presetText by remember { mutableStateOf("") }
 
     fun saveTabs(list: List<String>) {
         tabs = list
@@ -130,18 +132,64 @@ fun LauncherSettings(context: Context) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("インストール済みアプリ（タップで追加）", style = MaterialTheme.typography.titleMedium)
+        Text("プリセット", style = MaterialTheme.typography.titleMedium)
+        Row {
+            Button(onClick = {
+                val sb = StringBuilder()
+                sb.append("tabs=").append(tabs.joinToString(",")).append("\n")
+                tabs.forEach { t ->
+                    sb.append(t).append("=").append(prefs.getString(t, "") ?: "").append("\n")
+                }
+                presetText = sb.toString()
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("launcher preset", presetText))
+            }) { Text("書き出してコピー") }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val text = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: presetText
+                var newTabs: List<String>? = null
+                text.lines().forEach { line ->
+                    val idx = line.indexOf('=')
+                    if (idx > 0) {
+                        val k = line.substring(0, idx).trim()
+                        val v = line.substring(idx + 1).trim()
+                        if (k == "tabs") newTabs = v.split(",").filter { it.isNotBlank() }
+                        else prefs.edit().putString(k, v).apply()
+                    }
+                }
+                newTabs?.let { saveTabs(it) }
+                version++
+            }) { Text("貼り付けて読み込み") }
+        }
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("アプリ検索") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("インストール済みアプリ（タップで追加／解除）", style = MaterialTheme.typography.titleMedium)
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(installed) { (pkg, label) ->
-                Text(
-                    label,
+            items(installed.filter {
+                query.isBlank() || it.second.contains(query, ignoreCase = true) ||
+                    it.first.contains(query, ignoreCase = true)
+            }) { (pkg, label) ->
+                val registered = key(tab, version) { pkg in current() }
+                Row(
                     modifier = Modifier.fillMaxWidth()
                         .clickable {
                             val l = current()
-                            if (pkg !in l) { l.add(pkg); save(l) }
+                            if (pkg in l) l.remove(pkg) else l.add(pkg)
+                            save(l)
                         }
                         .padding(vertical = 10.dp),
-                )
+                ) {
+                    Text(if (registered) "✓ " else "　 ", style = MaterialTheme.typography.bodyLarge)
+                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }
