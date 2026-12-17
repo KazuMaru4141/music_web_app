@@ -52,7 +52,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 
 // ---------------------------------------------------------------------------
 // Launcher widget (trial): translucent dark x monochrome, 4 category tabs.
-// App list is provisional (mock-based); edit CATEGORIES to swap apps.
+// App list is provisional (mock-based); edit DEFAULT_CATEGORIES to swap apps.
 // Package names are launch targets; uninstalled apps simply do nothing.
 // ---------------------------------------------------------------------------
 
@@ -60,7 +60,7 @@ private val TAB_KEY = stringPreferencesKey("launcher_tab")
 
 private data class AppEntry(val label: String, val pkg: String)
 
-private val CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
+val DEFAULT_DEFAULT_CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
     "決済" to listOf(
         AppEntry("PayPay", "jp.ne.paypay.android.app"),
         AppEntry("楽天ペイ", "jp.co.rakuten.pay"),
@@ -149,7 +149,7 @@ class LauncherWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val tabs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
                 .getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
-                ?: CATEGORIES.keys.toList()
+                ?: DEFAULT_CATEGORIES.keys.toList()
             val tab = prefs[TAB_KEY]?.takeIf { it in tabs } ?: tabs.first()
             LauncherBody(context, tab, tabs)
         }
@@ -180,7 +180,7 @@ class SetLauncherTabAction : ActionCallback {
 }
 
 @Composable
-private fun LauncherBody(context: Context, tab: String, tabs: List<String> = CATEGORIES.keys.toList()) {
+private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEFAULT_CATEGORIES.keys.toList()) {
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(BG))
@@ -190,7 +190,7 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = CAT
         // App grid: 4 per row
         val saved = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
             .getString(tab, null)
-        val apps = if (saved.isNullOrBlank()) CATEGORIES[tab] ?: emptyList()
+        val apps = if (saved.isNullOrBlank()) DEFAULT_CATEGORIES[tab] ?: emptyList()
             else saved.split(",").filter { it.isNotBlank() }.map { pkg ->
                 val label = try {
                     context.packageManager.getApplicationLabel(
