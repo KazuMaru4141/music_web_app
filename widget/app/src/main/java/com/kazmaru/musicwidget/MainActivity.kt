@@ -105,8 +105,17 @@ fun LauncherSettings(context: Context) {
         refreshWidget()
     }
 
-    fun current(): MutableList<String> =
-        (prefs.getString(tab, null)?.split(",")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
+    fun current(): MutableList<String> {
+        val saved = prefs.getString(tab, null)
+        if (saved == null) {
+            val defaults = DEFAULT_CATEGORIES[tab]?.map { it.pkg } ?: emptyList()
+            if (defaults.isNotEmpty()) {
+                prefs.edit().putString(tab, defaults.joinToString(",")).apply()
+            }
+            return defaults.toMutableList()
+        }
+        return saved.split(",").filter { it.isNotBlank() }.toMutableList()
+    }
 
     fun save(list: List<String>) {
         prefs.edit().putString(tab, list.joinToString(",")).apply()
