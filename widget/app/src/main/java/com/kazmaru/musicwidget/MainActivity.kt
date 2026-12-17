@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -135,7 +136,7 @@ fun LauncherSettings(context: Context) {
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("ランチャー設定", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
-        Row {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             tabs.forEach { name ->
                 FilterChip(
                     selected = tab == name,
