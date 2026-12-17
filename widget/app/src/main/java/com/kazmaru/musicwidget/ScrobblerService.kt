@@ -137,7 +137,7 @@ class ScrobblerService : NotificationListenerService() {
             (lastPosition > 60_000 || accumulatedMs > 30_000)
 
         if (key != sessionKey || rewound) {
-            if (playing && lastTick > 0 && key != sessionKey) {
+            if (playing && lastTick > 0) {
                 // settle previous track time before switching
                 accumulatedMs += (now - lastTick).coerceIn(0, 10_000)
             }
