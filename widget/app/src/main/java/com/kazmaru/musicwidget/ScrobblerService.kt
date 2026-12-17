@@ -26,6 +26,7 @@ class ScrobblerService : NotificationListenerService() {
     private var currentDuration: Long = 0
     private var confirmed = false
     private var maxPosition: Long = 0
+    private var isPlaying = false
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -127,6 +128,7 @@ class ScrobblerService : NotificationListenerService() {
         val album = md.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         val duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
         val playing = state?.state == PlaybackState.STATE_PLAYING
+        isPlaying = playing
         // Estimate current position (state.position can be stale)
         val position = if (state != null && playing) {
             state.position + (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime)
@@ -178,7 +180,7 @@ class ScrobblerService : NotificationListenerService() {
             val percent = prefs.getInt("confirm_percent", 50)
             val capMs = prefs.getInt("confirm_cap_min", 4) * 60_000L
             val threshold = minOf(currentDuration * percent / 100, capMs)
-            if (accumulatedMs >= threshold || maxPosition >= threshold) {
+            if (accumulatedMs >= threshold || (isPlaying && accumulatedMs >= 10_000 && maxPosition >= threshold)) {
                 confirmed = true
                 prefs.edit()
                     .putString("last_confirmed_key", sessionKey)
