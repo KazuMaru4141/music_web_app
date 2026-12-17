@@ -46,6 +46,30 @@ fun LauncherSettings(context: Context) {
     var newTabName by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var presetText by remember { mutableStateOf("") }
+    var presetPath by remember {
+        mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
+    }
+    var presetMsg by remember { mutableStateOf("") }
+
+    fun buildPreset(): String {
+        val sb = StringBuilder()
+        sb.append("tabs=").append(tabs.joinToString(",")).append("\n")
+        tabs.forEach { t -> sb.append(t).append("=").append(prefs.getString(t, "") ?: "").append("\n") }
+        return sb.toString()
+    }
+    fun applyPreset(text: String) {
+        var newTabs: List<String>? = null
+        text.lines().forEach { line ->
+            val idx = line.indexOf('=')
+            if (idx > 0) {
+                val k = line.substring(0, idx).trim(); val v = line.substring(idx + 1).trim()
+                if (k == "tabs") newTabs = v.split(",").filter { it.isNotBlank() }
+                else prefs.edit().putString(k, v).apply()
+            }
+        }
+        newTabs?.let { saveTabs(it) }
+        version++
+    }
 
     fun saveTabs(list: List<String>) {
         tabs = list
@@ -164,6 +188,32 @@ fun LauncherSettings(context: Context) {
                 version++
             }) { Text("貼り付けて読み込み") }
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = presetPath,
+            onValueChange = { presetPath = it; prefs.edit().putString("preset_path", it).apply() },
+            label = { Text("プリセットファイルのパス") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Row {
+            Button(onClick = {
+                presetMsg = try {
+                    val f = java.io.File(presetPath)
+                    f.parentFile?.mkdirs()
+                    f.writeText(buildPreset())
+                    "書き出したよ: $presetPath"
+                } catch (e: Exception) { "書き出し失敗: ${e.message}" }
+            }) { Text("ファイルへ書き出し") }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                presetMsg = try {
+                    applyPreset(java.io.File(presetPath).readText())
+                    "読み込んだよ: $presetPath"
+                } catch (e: Exception) { "読み込み失敗: ${e.message}" }
+            }) { Text("ファイルから読み込み") }
+        }
+        if (presetMsg.isNotEmpty()) Text(presetMsg)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = query,
