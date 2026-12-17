@@ -176,7 +176,36 @@ class LauncherWidgetReceiver : GlanceAppWidgetReceiver() {
 class LaunchAppAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val pkg = parameters[ActionParameters.Key<String>("pkg")] ?: return
-        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return
+        val intent = when {
+            pkg.startsWith("url:") -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse(pkg.removePrefix("url:")))
+            pkg.startsWith("shortcut:") -> shortcutIntent(context, pkg.removePrefix("shortcut:"))
+            else -> context.packageManager.getLaunchIntentForPackage(pkg)
+        } ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { context.startActivity(intent) } catch (e: Exception) { }
+    }
+}
+
+fun shortcutIntent(context: Context, id: String): Intent? = when (id) {
+    "paypay_pay" -> context.packageManager.getLaunchIntentForPackage("jp.ne.paypay.android.app")
+    "camera_qr" -> Intent("android.media.action.STILL_IMAGE_CAMERA")
+    "line_talk" -> context.packageManager.getLaunchIntentForPackage("jp.naver.line.android")
+    "spotify_search" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search"))
+    "maps_home" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=home"))
+    else -> null
+}
+
+val SHORTCUTS = listOf(
+    "shortcut:paypay_pay" to "PayPay支払い",
+    "shortcut:camera_qr" to "カメラQR",
+    "shortcut:line_talk" to "LINEトーク",
+    "shortcut:spotify_search" to "Spotify検索",
+    "shortcut:maps_home" to "マップ自宅",
+)
+
+class OpenSettingsAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val intent = Intent(context, MainActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }
@@ -204,22 +233,29 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
             .padding(12.dp)
     ) {
         // App grid: 4 per row
+        val columns = skinPrefs.getInt("grid_columns", 5).coerceIn(3, 7)
         val saved = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
             .getString(tab, null)
         val apps = if (saved.isNullOrBlank()) DEFAULT_CATEGORIES[tab] ?: emptyList()
             else saved.split(",").filter { it.isNotBlank() }.map { pkg ->
-                val label = try {
-                    context.packageManager.getApplicationLabel(
-                        context.packageManager.getApplicationInfo(pkg, 0)).toString()
-                } catch (e: Exception) { pkg }
+                val label = when {
+                    pkg.startsWith("url:") -> pkg.removePrefix("url:")
+                        .removePrefix("https://").removePrefix("http://").take(12)
+                    pkg.startsWith("shortcut:") ->
+                        SHORTCUTS.firstOrNull { it.first == pkg }?.second ?: pkg
+                    else -> try {
+                        context.packageManager.getApplicationLabel(
+                            context.packageManager.getApplicationInfo(pkg, 0)).toString()
+                    } catch (e: Exception) { pkg }
+                }
                 AppEntry(label, pkg)
             }
-        apps.chunked(5).forEach { rowApps ->
+        apps.chunked(columns).forEach { rowApps ->
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 rowApps.forEach { app ->
                     AppCell(context, app, GlanceModifier.defaultWeight())
                 }
-                repeat(5 - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
+                repeat(columns - rowApps.size) { Spacer(GlanceModifier.defaultWeight()) }
             }
             Spacer(GlanceModifier.height(8.dp))
         }
@@ -233,9 +269,12 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
                     modifier = GlanceModifier.defaultWeight()
                         .background(ColorProvider(if (selected) FG else CHIP_BG))
                         .cornerRadius(16.dp)
-                        .clickable(actionRunCallback<SetLauncherTabAction>(
-                            actionParametersOf(ActionParameters.Key<String>("tab") to name)
-                        ))
+                        .clickable(
+                            if (selected) actionRunCallback<OpenSettingsAction>()
+                            else actionRunCallback<SetLauncherTabAction>(
+                                actionParametersOf(ActionParameters.Key<String>("tab") to name)
+                            )
+                        )
                         .padding(vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -270,7 +309,11 @@ private fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
             Image(
                 provider = ImageProvider(icon),
                 contentDescription = app.label,
-                modifier = GlanceModifier.size(44.dp).cornerRadius(12.dp),
+                modifier = GlanceModifier.size(
+                    when (context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
+                        .getString("icon_size", "medium")) {
+                        "small" -> 36.dp; "large" -> 52.dp; else -> 44.dp
+                    }).cornerRadius(12.dp),
             )
         } else {
             Box(
