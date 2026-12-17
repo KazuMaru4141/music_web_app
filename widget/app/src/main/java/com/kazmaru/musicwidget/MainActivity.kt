@@ -113,9 +113,9 @@ fun LauncherSettings(context: Context) {
             if (defaults.isNotEmpty()) {
                 prefs.edit().putString(tab, defaults.joinToString(",")).apply()
             }
-            return defaults.toMutableList()
+            return ArrayList(defaults)
         }
-        return saved.split(",").filter { it.isNotBlank() }.toMutableList()
+        return ArrayList(saved.split(",").filter { it.isNotBlank() })
     }
 
     fun save(list: List<String>) {
