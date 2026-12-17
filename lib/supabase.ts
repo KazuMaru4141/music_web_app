@@ -342,6 +342,10 @@ export async function saveLikedSong(
             });
 
         if (error) throw error;
+        if (canonTitleSet) {
+            const k = normalizeAlbumTitle(track.name || '');
+            if (k) canonTitleSet.add(k);
+        }
 
         // 3. Save all other album tracks if provided
         if (albumTracks && albumTracks.length > 0 && resolvedAlbumId) {
@@ -364,38 +368,6 @@ export async function saveLikedSong(
         return { status: 'added' };
     }
 }
-
-/**
- * Save all tracks from an album to songs table (unrated tracks get rating = 0)
- */
-async function saveAlbumTracks(albumTracks: any[], albumId: string) {
-    const now = new Date().toISOString();
-
-    for (const t of albumTracks) {
-        // Check if track already exists
-        const { data: existing } = await supabase
-            .from('songs')
-            .select('id')
-            .eq('id', t.id)
-            .single();
-
-        if (!existing) {
-            // Insert with rating = 0
-            await supabase
-                .from('songs')
-                .insert({
-                    id: t.id,
-                    album_id: albumId,
-                    title: t.name,
-                    url: t.external_urls?.spotify || `https://open.spotify.com/track/${t.id}`,
-                    rating: 0,
-                    saved_at: now,
-                    created_at: now,
-                });
-        }
-    }
-}
-
 
 /**
  * Like saveAlbumTracks, but also skips tracks whose normalized title
@@ -535,6 +507,7 @@ async function saveAlbumFromTrack(album: any, track: any) {
         for (const k of Object.keys(albumData)) {
             if (albumData[k] === null || albumData[k] === '') delete albumData[k];
         }
+        delete albumData.id;
     }
 
     const { error } = existing
@@ -707,16 +680,8 @@ export async function saveAlbum(album: any) {
         album_popularity: album.popularity || null,
         is_featured: newFeaturedStatus,
         saved_at: now,
+        created_at: now,
     };
-
-    if (!existing) {
-        albumData.created_at = now;
-    } else {
-        // Preserve existing values when caller data is incomplete
-        for (const k of Object.keys(albumData)) {
-            if (albumData[k] === null || albumData[k] === '') delete albumData[k];
-        }
-    }
 
     const { data, error } = await supabase
         .from('albums')
