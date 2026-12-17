@@ -181,10 +181,13 @@ class SetLauncherTabAction : ActionCallback {
 
 @Composable
 private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEFAULT_CATEGORIES.keys.toList()) {
+    val skinPrefs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
+    val alpha = skinPrefs.getFloat("skin_alpha", 0.8f).coerceIn(0f, 1f)
+    val corner = skinPrefs.getFloat("skin_corner", 24f).coerceIn(0f, 48f)
     Column(
         modifier = GlanceModifier.fillMaxSize()
-            .background(ColorProvider(BG))
-            .cornerRadius(24.dp)
+            .background(ColorProvider(BG.copy(alpha = alpha)))
+            .cornerRadius(corner.dp)
             .padding(12.dp)
     ) {
         // App grid: 4 per row
