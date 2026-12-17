@@ -15,9 +15,10 @@ const SKIP_TITLE = /\b(live|greatest hits|best of|collection|anthology|remaster(
 export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const playlistIds: string[] = Array.isArray(body?.playlist_ids) ? body.playlist_ids.slice(0, 10) : [];
+    const trackIds: string[] = Array.isArray(body?.track_ids) ? body.track_ids.slice(0, 2000) : [];
     const limit = Math.min(200, Math.max(1, body?.limit || 50));
     const dryRun = body?.dry_run === true;
-    if (playlistIds.length === 0) {
+    if (playlistIds.length === 0 && trackIds.length === 0) {
         return NextResponse.json({ error: 'playlist_ids is required' }, { status: 400 });
     }
 
@@ -30,8 +31,16 @@ export async function POST(req: NextRequest) {
         process.env.SUPABASE_SERVICE_ROLE_KEY!,
     );
 
-    // Collect album ids from playlists (first 200 tracks each).
+    // Collect album ids. Official playlists 404 with app credentials,
+    // so callers normally send track_ids read via the connector instead.
     const albumIds = new Set<string>();
+    for (let i = 0; i < trackIds.length; i += 50) {
+        const res = await spotifyApi.getTracks(trackIds.slice(i, i + 50));
+        for (const tr of res.body.tracks || []) {
+            const alb = (tr as any)?.album;
+            if (alb?.id && alb.album_type === 'album') albumIds.add(alb.id);
+        }
+    }
     for (const pid of playlistIds) {
         let offset = 0;
         while (offset < 200) {
