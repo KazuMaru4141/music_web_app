@@ -25,8 +25,18 @@ class ScrobblerService : NotificationListenerService() {
     private var currentDuration: Long = 0
     private var confirmed = false
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            tick()
+            handler.postDelayed(this, 5_000)
+        }
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
         val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val component = ComponentName(this, ScrobblerService::class.java)
         try {
