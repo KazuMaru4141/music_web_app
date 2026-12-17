@@ -73,6 +73,8 @@ fun LauncherSettings(context: Context) {
         mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
     }
     var presetMsg by remember { mutableStateOf("") }
+    var skinAlpha by remember { mutableStateOf(prefs.getFloat("skin_alpha", 0.8f)) }
+    var skinCorner by remember { mutableStateOf(prefs.getFloat("skin_corner", 24f)) }
 
     fun buildPreset(): String {
         val sb = StringBuilder()
@@ -209,6 +211,28 @@ fun LauncherSettings(context: Context) {
                 }
             }
         }
+        Spacer(Modifier.height(16.dp))
+        Text("スキン", style = MaterialTheme.typography.titleMedium)
+        Text("背景の濃さ: ${(skinAlpha * 100).toInt()}%")
+        Slider(
+            value = skinAlpha,
+            onValueChange = {
+                skinAlpha = it
+                prefs.edit().putFloat("skin_alpha", it).apply()
+                refreshWidget()
+            },
+            valueRange = 0f..1f,
+        )
+        Text("角の丸み: ${skinCorner.toInt()}dp")
+        Slider(
+            value = skinCorner,
+            onValueChange = {
+                skinCorner = it
+                prefs.edit().putFloat("skin_corner", it).apply()
+                refreshWidget()
+            },
+            valueRange = 0f..48f,
+        )
         Spacer(Modifier.height(16.dp))
         Text("プリセット", style = MaterialTheme.typography.titleMedium)
         Row {
