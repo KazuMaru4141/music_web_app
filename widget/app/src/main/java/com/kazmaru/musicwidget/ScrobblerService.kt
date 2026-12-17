@@ -41,8 +41,8 @@ class ScrobblerService : NotificationListenerService() {
         override fun onMetadataChanged(metadata: MediaMetadata?) { tick() }
         override fun onPlaybackStateChanged(state: PlaybackState?) {
             tick()
+            handler.removeCallbacks(ticker)
             if (state?.state == PlaybackState.STATE_PLAYING) {
-                handler.removeCallbacks(ticker)
                 handler.postDelayed(ticker, 5_000)
             }
         }
@@ -50,6 +50,7 @@ class ScrobblerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        cleanup()
         val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val component = ComponentName(this, ScrobblerService::class.java)
         try {
@@ -89,6 +90,8 @@ class ScrobblerService : NotificationListenerService() {
     }
 
     private fun detach() {
+        handler.removeCallbacks(ticker)
+        lastTick = 0
         finishSession()
         controller?.unregisterCallback(callback)
         controller = null
@@ -106,6 +109,10 @@ class ScrobblerService : NotificationListenerService() {
         controller = c
         c.registerCallback(callback)
         tick()
+        if (c.playbackState?.state == PlaybackState.STATE_PLAYING) {
+            handler.removeCallbacks(ticker)
+            handler.postDelayed(ticker, 5_000)
+        }
     }
 
     private fun tick() {
@@ -134,6 +141,7 @@ class ScrobblerService : NotificationListenerService() {
                 // settle previous track time before switching
                 accumulatedMs += (now - lastTick).coerceIn(0, 10_000)
             }
+            checkConfirm()
             finishSession()
             sessionKey = key
             sessionStart = now
@@ -152,6 +160,10 @@ class ScrobblerService : NotificationListenerService() {
         lastTick = if (playing) now else 0
         lastPosition = position
 
+        checkConfirm()
+    }
+
+    private fun checkConfirm() {
         if (!confirmed && currentDuration in 30_000..1_200_000) {
             val threshold = minOf(currentDuration / 2, 240_000L)
             if (accumulatedMs >= threshold) {
