@@ -232,16 +232,12 @@ export async function saveLikedSong(
 
         // Save album tracks if provided (even on update)
         if (albumTracks && albumTracks.length > 0 && storedAlbumId) {
-            if (storedAlbumId !== albumId) {
-                const { data: canonSongs } = await supabase
-                    .from('songs').select('title').eq('album_id', storedAlbumId);
-                const canonTitleSet = new Set(
-                    (canonSongs || []).map((x: any) => normalizeAlbumTitle(x.title || '')).filter(Boolean)
-                );
-                await saveAlbumTracksByTitle(albumTracks, storedAlbumId, canonTitleSet);
-            } else {
-                await saveAlbumTracks(albumTracks, storedAlbumId);
-            }
+            const { data: canonSongs } = await supabase
+                .from('songs').select('title').eq('album_id', storedAlbumId);
+            const canonTitleSet = new Set(
+                (canonSongs || []).map((x: any) => normalizeAlbumTitle(x.title || '')).filter(Boolean)
+            );
+            await saveAlbumTracksByTitle(albumTracks, storedAlbumId, canonTitleSet);
         }
 
         // Update album score
@@ -294,9 +290,10 @@ export async function saveLikedSong(
             // The canonical album may already hold this song under the
             // other edition's track id: update that row, do not add a
             // second copy of the song.
-            const twin = (canonSongs || []).find(
-                s => normalizeAlbumTitle(s.title || '') === normalizeAlbumTitle(track.name || '')
-            );
+            const trackKey = normalizeAlbumTitle(track.name || '');
+            const twin = trackKey
+                ? (canonSongs || []).find(s => normalizeAlbumTitle(s.title || '') === trackKey)
+                : undefined;
             if (twin) {
                 // Auto-register default (★3 on first play) must not
                 // downgrade the canonical rating: the playing edition's
@@ -348,11 +345,15 @@ export async function saveLikedSong(
 
         // 3. Save all other album tracks if provided
         if (albumTracks && albumTracks.length > 0 && resolvedAlbumId) {
-            if (redirected && canonTitleSet) {
-                await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, canonTitleSet);
-            } else {
-                await saveAlbumTracks(albumTracks, resolvedAlbumId);
+            let titleSet = canonTitleSet;
+            if (!titleSet) {
+                const { data: existingSongs } = await supabase
+                    .from('songs').select('title').eq('album_id', resolvedAlbumId);
+                titleSet = new Set(
+                    (existingSongs || []).map((x: any) => normalizeAlbumTitle(x.title || '')).filter(Boolean)
+                );
             }
+            await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, titleSet);
         }
 
         // 4. Update album score
@@ -497,20 +498,12 @@ async function saveAlbumFromTrack(album: any, track: any) {
 
     // Upsert artist first (if exists)
     if (artist) {
-        const { data: existingArtist } = await supabase
-            .from('artists')
-            .select('id')
-            .eq('id', artist.id)
-            .single();
-
         const artistData: any = {
             id: artist.id,
             name: artist.name,
             url: artist.external_urls?.spotify || '',
+            created_at: now,
         };
-        if (!existingArtist) {
-            artistData.created_at = now;
-        }
 
         const { error: artistError } = await supabase
             .from('artists')
@@ -544,10 +537,9 @@ async function saveAlbumFromTrack(album: any, track: any) {
         }
     }
 
-    const { data, error } = await supabase
-        .from('albums')
-        .upsert(albumData, { onConflict: 'id' })
-        .select();
+    const { error } = existing
+        ? await supabase.from('albums').update(albumData).eq('id', album.id)
+        : await supabase.from('albums').insert(albumData);
 
     if (error) console.error('Album upsert error:', error);
 }
@@ -593,7 +585,7 @@ async function saveMinimalAlbum(albumId: string, albumName: string, track: any) 
                 title: albumName,
                 image_url: track.image || null,
                 url: `https://open.spotify.com/album/${albumId}`,
-                release_date: track.release_date || null,
+                release_date: normalizeReleaseDate(track.release_date),
                 genre: null,
                 // Keep the type when the caller knows it (the app's flat
                 // track objects carry album_type); a null type makes the
@@ -675,22 +667,24 @@ export async function saveAlbum(album: any) {
         }
     }
 
+    if (existing) {
+        const { error } = await supabase
+            .from('albums')
+            .update({ is_featured: newFeaturedStatus, saved_at: now })
+            .eq('id', album.id);
+        if (error) throw error;
+        await recordHeartEvent(album.id, newFeaturedStatus);
+        return { status: newFeaturedStatus ? 'featured' : 'unfeatured', is_featured: newFeaturedStatus };
+    }
+
     // Upsert artist first (if exists)
     if (artist) {
-        const { data: existingArtist } = await supabase
-            .from('artists')
-            .select('id')
-            .eq('id', artist.id)
-            .single();
-
         const artistData: any = {
             id: artist.id,
             name: artist.name,
             url: artist.external_urls?.spotify || '',
+            created_at: now,
         };
-        if (!existingArtist) {
-            artistData.created_at = now;
-        }
 
         const { error: artistError } = await supabase
             .from('artists')
@@ -867,7 +861,8 @@ export async function getAlbumDisplayRatings(
                 ratings[t.id] = byIdRating;
                 continue;
             }
-            const byTitleRating = byTitle.get(normalizeAlbumTitle(t.name));
+            const titleKey = normalizeAlbumTitle(t.name);
+            const byTitleRating = titleKey ? byTitle.get(titleKey) : undefined;
             if (byTitleRating !== undefined) {
                 ratings[t.id] = byTitleRating;
             }
