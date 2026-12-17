@@ -175,6 +175,22 @@ fun LauncherSettings(context: Context) {
                 if (tabs.size > 1) saveTabs(tabs - tab)
             }) { Text("選択中タブを削除") }
         }
+        Row {
+            TextButton(onClick = {
+                val i = tabs.indexOf(tab)
+                if (i > 0) {
+                    val l = tabs.toMutableList(); val t = l[i-1]; l[i-1] = l[i]; l[i] = t
+                    saveTabs(l)
+                }
+            }) { Text("選択中タブを左へ") }
+            TextButton(onClick = {
+                val i = tabs.indexOf(tab)
+                if (i in 0 until tabs.size - 1) {
+                    val l = tabs.toMutableList(); val t = l[i+1]; l[i+1] = l[i]; l[i] = t
+                    saveTabs(l)
+                }
+            }) { Text("選択中タブを右へ") }
+        }
         Spacer(Modifier.height(12.dp))
         key(tab, version) {
             val list = current()
