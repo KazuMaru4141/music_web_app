@@ -21,7 +21,20 @@ import kotlinx.coroutines.launch
 val LAUNCHER_TABS = listOf("決済", "金融", "エンタメ", "ツール")
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        var onExport: ((android.net.Uri) -> Unit)? = null
+        var onImport: ((android.net.Uri) -> Unit)? = null
+        lateinit var createDoc: androidx.activity.result.ActivityResultLauncher<String>
+        lateinit var openDoc: androidx.activity.result.ActivityResultLauncher<Array<String>>
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        createDoc = registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+        ) { uri -> uri?.let { onExport?.invoke(it) } }
+        openDoc = registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri -> uri?.let { onImport?.invoke(it) } }
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
@@ -211,19 +224,28 @@ fun LauncherSettings(context: Context) {
         )
         Row {
             Button(onClick = {
-                presetMsg = try {
-                    val f = java.io.File(presetPath)
-                    f.parentFile?.mkdirs()
-                    f.writeText(buildPreset())
-                    "書き出したよ: $presetPath"
-                } catch (e: Exception) { "書き出し失敗: ${e.message}" }
+                MainActivity.onExport = { uri ->
+                    presetMsg = try {
+                        context.contentResolver.openOutputStream(uri)?.use {
+                            it.write(buildPreset().toByteArray())
+                        }
+                        "書き出したよ"
+                    } catch (e: Exception) { "書き出し失敗: ${e.message}" }
+                }
+                MainActivity.createDoc.launch(
+                    presetPath.substringAfterLast('/').ifBlank { "launcher_preset.txt" })
             }) { Text("ファイルへ書き出し") }
             Spacer(Modifier.width(8.dp))
             Button(onClick = {
-                presetMsg = try {
-                    applyPreset(java.io.File(presetPath).readText())
-                    "読み込んだよ: $presetPath"
-                } catch (e: Exception) { "読み込み失敗: ${e.message}" }
+                MainActivity.onImport = { uri ->
+                    presetMsg = try {
+                        val text = context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader()?.readText() ?: ""
+                        applyPreset(text)
+                        "読み込んだよ"
+                    } catch (e: Exception) { "読み込み失敗: ${e.message}" }
+                }
+                MainActivity.openDoc.launch(arrayOf("text/plain", "*/*"))
             }) { Text("ファイルから読み込み") }
         }
         if (presetMsg.isNotEmpty()) Text(presetMsg)
