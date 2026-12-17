@@ -13,10 +13,16 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 function normalizeReleaseDate(value: string | null | undefined): string | null {
     if (!value) return null;
     const v = value.trim();
-    if (/^\d{4}$/.test(v)) return `${v}-01-01`;
-    if (/^\d{4}-\d{2}$/.test(v)) return `${v}-01`;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-    return null;
+    let full: string | null = null;
+    if (/^\d{4}$/.test(v)) full = `${v}-01-01`;
+    else if (/^\d{4}-\d{2}$/.test(v)) full = `${v}-01`;
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(v)) full = v;
+    if (!full) return null;
+    const [y, m, d] = full.split('-').map(Number);
+    if (y < 1900 || y > 2100) return null;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return full;
 }
 
 const ALBUM_TAIL_KEYWORDS = [
@@ -226,7 +232,16 @@ export async function saveLikedSong(
 
         // Save album tracks if provided (even on update)
         if (albumTracks && albumTracks.length > 0 && storedAlbumId) {
-            await saveAlbumTracks(albumTracks, storedAlbumId);
+            if (storedAlbumId !== albumId) {
+                const { data: canonSongs } = await supabase
+                    .from('songs').select('title').eq('album_id', storedAlbumId);
+                const canonTitleSet = new Set(
+                    (canonSongs || []).map((x: any) => normalizeAlbumTitle(x.title || '')).filter(Boolean)
+                );
+                await saveAlbumTracksByTitle(albumTracks, storedAlbumId, canonTitleSet);
+            } else {
+                await saveAlbumTracks(albumTracks, storedAlbumId);
+            }
         }
 
         // Update album score
@@ -499,7 +514,7 @@ async function saveAlbumFromTrack(album: any, track: any) {
 
         const { error: artistError } = await supabase
             .from('artists')
-            .upsert(artistData, { onConflict: 'id' });
+            .upsert(artistData, { onConflict: 'id', ignoreDuplicates: true });
 
         if (artistError) console.error('Artist upsert error:', artistError);
     }
@@ -522,6 +537,11 @@ async function saveAlbumFromTrack(album: any, track: any) {
 
     if (!existing) {
         albumData.created_at = now;
+    } else {
+        // Preserve existing values when caller data is incomplete
+        for (const k of Object.keys(albumData)) {
+            if (albumData[k] === null || albumData[k] === '') delete albumData[k];
+        }
     }
 
     const { data, error } = await supabase
@@ -559,7 +579,7 @@ async function saveMinimalAlbum(albumId: string, albumName: string, track: any) 
                     name: artistName,
                     url: artist?.external_urls?.spotify || '',
                     created_at: now,
-                }, { onConflict: 'id' });
+                }, { onConflict: 'id', ignoreDuplicates: true });
 
             if (artistError) console.error('Artist upsert error:', artistError);
         }
@@ -674,7 +694,7 @@ export async function saveAlbum(album: any) {
 
         const { error: artistError } = await supabase
             .from('artists')
-            .upsert(artistData, { onConflict: 'id' });
+            .upsert(artistData, { onConflict: 'id', ignoreDuplicates: true });
 
         if (artistError) console.error('Artist upsert error:', artistError);
     }
@@ -697,6 +717,11 @@ export async function saveAlbum(album: any) {
 
     if (!existing) {
         albumData.created_at = now;
+    } else {
+        // Preserve existing values when caller data is incomplete
+        for (const k of Object.keys(albumData)) {
+            if (albumData[k] === null || albumData[k] === '') delete albumData[k];
+        }
     }
 
     const { data, error } = await supabase
@@ -729,7 +754,7 @@ export async function getTrackRating(track: any, albumTracks?: any[]): Promise<n
     }
 
     // Rating 0 means unrated -> treat as default 3 and update DB
-    if (data.rating === 0) {
+    if (!data.rating) {
         const res: any = await saveLikedSong(track, 3, albumTracks, { autoDefault: true });
         return res?.rating ?? 3;
     }
