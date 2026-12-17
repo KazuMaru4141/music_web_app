@@ -72,7 +72,7 @@ fun LauncherSettings(context: Context) {
             tabs = list
             prefs.edit().putString("tabs", list.joinToString(",")).apply()
             if (tab !in list) tab = list.firstOrNull() ?: ""
-            scope.launch { LauncherWidget().updateAll(context) }
+            refreshWidget()
         }
         version++
     }
@@ -81,16 +81,24 @@ fun LauncherSettings(context: Context) {
         tabs = list
         prefs.edit().putString("tabs", list.joinToString(",")).apply()
         if (tab !in list) tab = list.firstOrNull() ?: ""
-        scope.launch { LauncherWidget().updateAll(context) }
+        refreshWidget()
     }
 
     fun current(): MutableList<String> =
         (prefs.getString(tab, null)?.split(",")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
 
+    fun refreshWidget() {
+        scope.launch {
+            val manager = androidx.glance.appwidget.GlanceAppWidgetManager(context)
+            val ids = manager.getGlanceIds(LauncherWidget::class.java)
+            ids.forEach { LauncherWidget().update(context, it) }
+        }
+    }
+
     fun save(list: List<String>) {
         prefs.edit().putString(tab, list.joinToString(",")).apply()
         version++
-        scope.launch { LauncherWidget().updateAll(context) }
+        refreshWidget()
     }
 
     val installed = remember {
