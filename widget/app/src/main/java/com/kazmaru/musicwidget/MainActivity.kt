@@ -68,7 +68,12 @@ fun LauncherSettings(context: Context) {
                 else prefs.edit().putString(k, v).apply()
             }
         }
-        newTabs?.let { saveTabs(it) }
+        newTabs?.let { list ->
+            tabs = list
+            prefs.edit().putString("tabs", list.joinToString(",")).apply()
+            if (tab !in list) tab = list.firstOrNull() ?: ""
+            scope.launch { LauncherWidget().updateAll(context) }
+        }
         version++
     }
 
