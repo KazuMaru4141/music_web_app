@@ -37,6 +37,14 @@ class MainActivity : ComponentActivity() {
 fun LauncherSettings(context: Context) {
     val prefs = remember { context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
+
+    fun refreshWidget() {
+        scope.launch {
+            val manager = androidx.glance.appwidget.GlanceAppWidgetManager(context)
+            val ids = manager.getGlanceIds(LauncherWidget::class.java)
+            ids.forEach { LauncherWidget().update(context, it) }
+        }
+    }
     var tabs by remember {
         mutableStateOf(
             prefs.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() } ?: LAUNCHER_TABS
@@ -86,14 +94,6 @@ fun LauncherSettings(context: Context) {
 
     fun current(): MutableList<String> =
         (prefs.getString(tab, null)?.split(",")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
-
-    fun refreshWidget() {
-        scope.launch {
-            val manager = androidx.glance.appwidget.GlanceAppWidgetManager(context)
-            val ids = manager.getGlanceIds(LauncherWidget::class.java)
-            ids.forEach { LauncherWidget().update(context, it) }
-        }
-    }
 
     fun save(list: List<String>) {
         prefs.edit().putString(tab, list.joinToString(",")).apply()
