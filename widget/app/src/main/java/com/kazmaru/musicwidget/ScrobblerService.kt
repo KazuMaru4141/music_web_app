@@ -6,8 +6,9 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
-import android.service.notification.StatusBarNotification
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,34 +25,75 @@ class ScrobblerService : NotificationListenerService() {
     private var currentAlbum = ""
     private var currentDuration: Long = 0
     private var confirmed = false
+    private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
             tick()
-            handler.postDelayed(this, 5_000)
+            if (controller?.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                handler.postDelayed(this, 5_000)
+            }
+        }
+    }
+
+    private val callback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) { tick() }
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            tick()
+            if (state?.state == PlaybackState.STATE_PLAYING) {
+                handler.removeCallbacks(ticker)
+                handler.postDelayed(ticker, 5_000)
+            }
         }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        handler.removeCallbacks(ticker)
-        handler.post(ticker)
         val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val component = ComponentName(this, ScrobblerService::class.java)
         try {
-            val controllers = manager.getActiveSessions(component)
-            controllers.firstOrNull { it.packageName == "com.spotify.music" }
+            manager.getActiveSessions(component)
+                .firstOrNull { it.packageName == "com.spotify.music" }
                 ?.let { attach(it) }
-            manager.addOnActiveSessionsChangedListener({ list ->
-                list?.firstOrNull { it.packageName == "com.spotify.music" }
-                    ?.let { attach(it) }
-            }, component)
-        } catch (e: Exception) { }
+            val listener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
+                val spotify = list?.firstOrNull { it.packageName == "com.spotify.music" }
+                if (spotify != null) attach(spotify) else detach()
+            }
+            sessionsListener = listener
+            manager.addOnActiveSessionsChangedListener(listener, component)
+        } catch (e: Exception) {
+            Log.w("Scrobbler", "Failed to attach", e)
+        }
         markAlive()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) { markAlive() }
+    override fun onListenerDisconnected() {
+        cleanup()
+        super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        cleanup()
+        super.onDestroy()
+    }
+
+    private fun cleanup() {
+        handler.removeCallbacks(ticker)
+        sessionsListener?.let {
+            val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            manager.removeOnActiveSessionsChangedListener(it)
+        }
+        sessionsListener = null
+        detach()
+    }
+
+    private fun detach() {
+        finishSession()
+        controller?.unregisterCallback(callback)
+        controller = null
+        sessionKey = null
+    }
 
     private fun markAlive() {
         getSharedPreferences("scrobbler", Context.MODE_PRIVATE).edit()
@@ -60,11 +102,9 @@ class ScrobblerService : NotificationListenerService() {
 
     private fun attach(c: MediaController) {
         if (controller?.sessionToken == c.sessionToken) return
+        controller?.unregisterCallback(callback)
         controller = c
-        c.registerCallback(object : MediaController.Callback() {
-            override fun onMetadataChanged(metadata: MediaMetadata?) { tick() }
-            override fun onPlaybackStateChanged(state: PlaybackState?) { tick() }
-        })
+        c.registerCallback(callback)
         tick()
     }
 
@@ -73,19 +113,27 @@ class ScrobblerService : NotificationListenerService() {
         val md = c.metadata ?: return
         val state = c.playbackState
         val title = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
+        if (title.isEmpty()) return
         val artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
         val album = md.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         val duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
-        val position = state?.position ?: 0
         val playing = state?.state == PlaybackState.STATE_PLAYING
+        // Estimate current position (state.position can be stale)
+        val position = if (state != null && playing) {
+            state.position + (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime)
+        } else state?.position ?: 0
         val now = System.currentTimeMillis()
         val key = "$artist|$title"
 
-        // Repeat detection: same track, position rewound near 0
-        val rewound = key == sessionKey && lastPosition > 60_000 && position < 5_000
+        val rewound = key == sessionKey && position < 5_000 &&
+            (lastPosition > 60_000 || accumulatedMs > 30_000)
 
         if (key != sessionKey || rewound) {
+            if (playing && lastTick > 0 && key != sessionKey) {
+                // settle previous track time before switching
+                accumulatedMs += (now - lastTick).coerceIn(0, 10_000)
+            }
             finishSession()
             sessionKey = key
             sessionStart = now
@@ -93,20 +141,23 @@ class ScrobblerService : NotificationListenerService() {
             confirmed = false
             currentTitle = title; currentArtist = artist
             currentAlbum = album; currentDuration = duration
+            lastTick = if (playing) now else 0
+            lastPosition = position
+            markAlive()
+            return
         }
         if (playing && lastTick > 0) {
             accumulatedMs += (now - lastTick).coerceIn(0, 10_000)
         }
         lastTick = if (playing) now else 0
         lastPosition = position
-        markAlive()
 
-        // Confirm: duration 30s..20min, played >= half or 4min
         if (!confirmed && currentDuration in 30_000..1_200_000) {
             val threshold = minOf(currentDuration / 2, 240_000L)
             if (accumulatedMs >= threshold) {
                 confirmed = true
                 writeLog("completed")
+                markAlive()
             }
         }
     }
@@ -128,7 +179,6 @@ class ScrobblerService : NotificationListenerService() {
             put("played_ms", accumulatedMs)
             put("status", status)
         })
-        // keep last 500
         val trimmed = JSONArray()
         for (i in maxOf(0, arr.length() - 500) until arr.length()) trimmed.put(arr.get(i))
         prefs.edit().putString("log", trimmed.toString()).apply()
