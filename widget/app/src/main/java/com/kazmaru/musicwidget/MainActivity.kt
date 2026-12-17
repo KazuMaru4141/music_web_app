@@ -59,7 +59,7 @@ fun LauncherSettings(context: Context) {
             ids.forEach { LauncherWidget().update(context, it) }
         }
     }
-    var tabs by remember {
+    var tabs: List<String> by remember {
         mutableStateOf(
             prefs.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() } ?: LAUNCHER_TABS
         )
