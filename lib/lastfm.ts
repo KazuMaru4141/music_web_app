@@ -17,7 +17,7 @@ const supabaseAdmin = createClient(
 // Key normalization - MUST stay identical to the Python writers
 // (export_lastfm_plays.py / collect_recently_played.py):
 // NFKD, strip accents, lowercase, drop bracketed segments,
-// drop "- <tail>" when the tail is a version marker, keep [a-z0-9].
+// drop "- <tail>" when the tail is a version marker, keep letters/digits (Unicode).
 // ----------------------------------------------------------------
 const TAIL_KEYWORDS = [
     'remaster', 'remastered', 'live', 'version', 'edit', 'mix',
@@ -91,25 +91,29 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
             p_month_start: monthStartISO,
         });
 
+        if (error) console.error('play_counts rpc error:', error);
         if (!error && data) {
-            stats.total = data.total ?? 0;
-            stats.artist = data.artist ?? 0;
-            stats.album = data.album ?? 0;
-            stats.track = data.track ?? 0;
-            stats.today = data.today ?? 0;
-            stats.month = data.month ?? 0;
-            return stats;
+            const row = Array.isArray(data) ? data[0] : data;
+            if (row) {
+                stats.total = row.total ?? 0;
+                stats.artist = row.artist ?? 0;
+                stats.album = row.album ?? 0;
+                stats.track = row.track ?? 0;
+                stats.today = row.today ?? 0;
+                stats.month = row.month ?? 0;
+                return stats;
+            }
         }
 
         // Fallback: the original six parallel count queries (also used
         // when the play_counts function has not been installed yet).
         const [total, artistCount, albumCount, trackCount, today, month] = await Promise.all([
             countPlays((q) => q),
-            artist ? countPlays((q) => q.eq('artist_key', artistKey)) : Promise.resolve(0),
-            artist && album
-                ? countPlays((q) => q.eq('artist_key', artistKey).eq('album_key', normalizeKey(album)))
+            artistKey ? countPlays((q) => q.eq('artist_key', artistKey)) : Promise.resolve(0),
+            artistKey && albumKey
+                ? countPlays((q) => q.eq('artist_key', artistKey).eq('album_key', albumKey))
                 : Promise.resolve(0),
-            artist && track
+            artistKey && trackKey
                 ? countPlays((q) => q.eq('artist_key', artistKey).eq('track_key', trackKey))
                 : Promise.resolve(0),
             countPlays((q) => q.gte('played_at', todayStartISO)),
@@ -134,7 +138,8 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
 // captured while Pro was active). Same filtering as before.
 // ============================================================
 
-const genreCache = new Map<string, string | null>();
+const genreCache = new Map<string, { genre: string | null; at: number }>();
+const GENRE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const JUNK_TAGS = new Set([
     'seen live', 'favorites', 'favourite', 'favorite', 'favourites',
@@ -152,33 +157,45 @@ const JUNK_TAGS = new Set([
  * Results are cached in memory per artist.
  */
 export async function getArtistGenre(artistName: string): Promise<string | null> {
-    const cacheKey = artistName.toLowerCase();
-    if (genreCache.has(cacheKey)) return genreCache.get(cacheKey)!;
+    if (!artistName) return null;
+    const artistKey = normalizeKey(artistName);
+    if (!artistKey) return null;
+    const cached = genreCache.get(artistKey);
+    if (cached && Date.now() - cached.at < GENRE_CACHE_TTL_MS) return cached.genre;
 
     let genre: string | null = null;
+    let shouldCache = false;
     try {
         const { data, error } = await supabaseAdmin
             .from('artist_tags')
             .select('tags')
-            .eq('artist_key', normalizeKey(artistName))
-            .single();
+            .eq('artist_key', artistKey)
+            .maybeSingle();
 
-        if (!error && data) {
-            const tags: { name: string; count: number }[] = data.tags || [];
-            for (const tag of tags) {
-                const name = (tag.name || '').trim().toLowerCase();
-                if (!name) continue;
-                if (name === cacheKey) continue; // the artist name itself
-                if (JUNK_TAGS.has(name)) continue;
-                if (name.includes('seen live')) continue;
-                genre = tag.name;
-                break;
+        if (error) {
+            console.error('Genre query error:', error);
+        } else {
+            shouldCache = true;
+            if (data) {
+                const tags: { name: string; count: number }[] = data.tags || [];
+                for (const tag of tags) {
+                    const name = (tag.name || '').trim().toLowerCase();
+                    if (!name) continue;
+                    if (normalizeKey(tag.name || '') === artistKey) continue;
+                    if (JUNK_TAGS.has(name)) continue;
+                    if (name.includes('seen live')) continue;
+                    genre = (tag.name || '').trim();
+                    break;
+                }
             }
         }
     } catch (e) {
         console.error('Genre Error:', e);
     }
 
-    genreCache.set(cacheKey, genre);
+    if (shouldCache) {
+        if (genreCache.size >= 1000) genreCache.delete(genreCache.keys().next().value!);
+        genreCache.set(artistKey, { genre, at: Date.now() });
+    }
     return genre;
 }
