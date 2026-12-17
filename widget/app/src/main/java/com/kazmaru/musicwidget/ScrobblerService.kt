@@ -147,7 +147,10 @@ class ScrobblerService : NotificationListenerService() {
             sessionKey = key
             sessionStart = now
             accumulatedMs = 0
-            confirmed = false
+            // Dedupe: same track already confirmed recently (e.g. app reopened)
+            val prefs0 = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+            confirmed = prefs0.getString("last_confirmed_key", null) == key &&
+                now - prefs0.getLong("last_confirmed_at", 0) < maxOf(duration, 60_000L)
             maxPosition = position
             currentTitle = title; currentArtist = artist
             currentAlbum = album; currentDuration = duration
@@ -176,6 +179,10 @@ class ScrobblerService : NotificationListenerService() {
             val threshold = minOf(currentDuration * percent / 100, capMs)
             if (accumulatedMs >= threshold || maxPosition >= threshold) {
                 confirmed = true
+                prefs.edit()
+                    .putString("last_confirmed_key", sessionKey)
+                    .putLong("last_confirmed_at", System.currentTimeMillis())
+                    .apply()
                 writeLog("completed")
                 markAlive()
             }
