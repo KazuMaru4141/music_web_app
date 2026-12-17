@@ -126,9 +126,22 @@ private fun monoIcon(context: Context, pkg: String): Bitmap? {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         drawable.setBounds(0, 0, size, size)
-        val paint = Paint().apply {
-            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        val tint = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
+            .getString("icon_tint", "gray") ?: "gray"
+        val matrix = ColorMatrix().apply { setSaturation(0f) }
+        when (tint) {
+            "warm" -> matrix.postConcat(ColorMatrix(floatArrayOf(
+                1.1f,0f,0f,0f,10f, 0f,1f,0f,0f,0f, 0f,0f,0.85f,0f,-10f, 0f,0f,0f,1f,0f)))
+            "cool" -> matrix.postConcat(ColorMatrix(floatArrayOf(
+                0.85f,0f,0f,0f,-10f, 0f,1f,0f,0f,0f, 0f,0f,1.15f,0f,15f, 0f,0f,0f,1f,0f)))
+            "sepia" -> matrix.postConcat(ColorMatrix(floatArrayOf(
+                1.07f,0f,0f,0f,0f, 0f,0.95f,0f,0f,0f, 0f,0f,0.75f,0f,0f, 0f,0f,0f,1f,0f)))
+            "bright" -> matrix.postConcat(ColorMatrix(floatArrayOf(
+                1.2f,0f,0f,0f,20f, 0f,1.2f,0f,0f,20f, 0f,0f,1.2f,0f,20f, 0f,0f,0f,1f,0f)))
+            "dark" -> matrix.postConcat(ColorMatrix(floatArrayOf(
+                0.75f,0f,0f,0f,0f, 0f,0.75f,0f,0f,0f, 0f,0f,0.75f,0f,0f, 0f,0f,0f,1f,0f)))
         }
+        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) }
         val layer = canvas.saveLayer(null, paint)
         drawable.draw(canvas)
         canvas.restoreToCount(layer)
