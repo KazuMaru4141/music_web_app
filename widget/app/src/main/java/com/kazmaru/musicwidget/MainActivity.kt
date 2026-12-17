@@ -18,24 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 
 val LAUNCHER_TABS = listOf("決済", "金融", "エンタメ", "ツール")
 
 class MainActivity : ComponentActivity() {
-    companion object {
-        var onExport: ((android.net.Uri) -> Unit)? = null
-        var onImport: ((android.net.Uri) -> Unit)? = null
-        lateinit var createDoc: androidx.activity.result.ActivityResultLauncher<String>
-        lateinit var openDoc: androidx.activity.result.ActivityResultLauncher<Array<String>>
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        createDoc = registerForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
-        ) { uri -> uri?.let { onExport?.invoke(it) } }
-        openDoc = registerForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-        ) { uri -> uri?.let { onImport?.invoke(it) } }
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
@@ -70,12 +61,6 @@ fun LauncherSettings(context: Context) {
     var version by remember { mutableStateOf(0) }
     var presetText by remember { mutableStateOf("") }
     var presetPath by remember {
-        mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
-    }
-    var presetMsg by remember { mutableStateOf("") }
-    var skinAlpha by remember { mutableStateOf(prefs.getFloat("skin_alpha", 0.8f)) }
-    var skinCorner by remember { mutableStateOf(prefs.getFloat("skin_corner", 24f)) }
-    var iconTint by remember { mutableStateOf(prefs.getString("icon_tint", "gray") ?: "gray") }
     var gridColumns by remember { mutableStateOf(prefs.getInt("grid_columns", 5)) }
     var iconSize by remember { mutableStateOf(prefs.getString("icon_size", "medium") ?: "medium") }
     var urlInput by remember { mutableStateOf("") }
@@ -105,6 +90,32 @@ fun LauncherSettings(context: Context) {
         version++
     }
 
+    val createDoc = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) presetMsg = try {
+            context.contentResolver.openOutputStream(uri)?.use {
+                it.write(buildPreset().toByteArray())
+            }
+            "書き出したよ"
+        } catch (e: Exception) { "書き出し失敗: ${e.message}" }
+    }
+    val openDoc = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) presetMsg = try {
+            val text = context.contentResolver.openInputStream(uri)
+                ?.bufferedReader()?.readText() ?: ""
+            applyPreset(text)
+            "読み込んだよ"
+        } catch (e: Exception) { "読み込み失敗: ${e.message}" }
+    }
+        mutableStateOf(prefs.getString("preset_path", "/storage/emulated/0/Download/launcher_preset.txt") ?: "")
+    }
+    var presetMsg by remember { mutableStateOf("") }
+    var skinAlpha by remember { mutableStateOf(prefs.getFloat("skin_alpha", 0.8f)) }
+    var skinCorner by remember { mutableStateOf(prefs.getFloat("skin_corner", 24f)) }
+    var iconTint by remember { mutableStateOf(prefs.getString("icon_tint", "gray") ?: "gray") }
     fun saveTabs(list: List<String>) {
         tabs = list
         prefs.edit().putString("tabs", list.joinToString(",")).apply()
@@ -222,9 +233,9 @@ fun LauncherSettings(context: Context) {
         Text("背景の濃さ: ${(skinAlpha * 100).toInt()}%")
         Slider(
             value = skinAlpha,
-            onValueChange = {
-                skinAlpha = it
-                prefs.edit().putFloat("skin_alpha", it).apply()
+            onValueChange = { skinAlpha = it },
+            onValueChangeFinished = {
+                prefs.edit().putFloat("skin_alpha", skinAlpha).apply()
                 refreshWidget()
             },
             valueRange = 0f..1f,
@@ -232,9 +243,9 @@ fun LauncherSettings(context: Context) {
         Text("角の丸み: ${skinCorner.toInt()}dp")
         Slider(
             value = skinCorner,
-            onValueChange = {
-                skinCorner = it
-                prefs.edit().putFloat("skin_corner", it).apply()
+            onValueChange = { skinCorner = it },
+            onValueChangeFinished = {
+                prefs.edit().putFloat("skin_corner", skinCorner).apply()
                 refreshWidget()
             },
             valueRange = 0f..48f,
@@ -360,28 +371,11 @@ fun LauncherSettings(context: Context) {
         )
         Row {
             Button(onClick = {
-                MainActivity.onExport = { uri ->
-                    presetMsg = try {
-                        context.contentResolver.openOutputStream(uri)?.use {
-                            it.write(buildPreset().toByteArray())
-                        }
-                        "書き出したよ"
-                    } catch (e: Exception) { "書き出し失敗: ${e.message}" }
-                }
-                MainActivity.createDoc.launch(
-                    presetPath.substringAfterLast('/').ifBlank { "launcher_preset.txt" })
+                createDoc.launch(presetPath.substringAfterLast('/').ifBlank { "launcher_preset.txt" })
             }) { Text("ファイルへ書き出し") }
             Spacer(Modifier.width(8.dp))
             Button(onClick = {
-                MainActivity.onImport = { uri ->
-                    presetMsg = try {
-                        val text = context.contentResolver.openInputStream(uri)
-                            ?.bufferedReader()?.readText() ?: ""
-                        applyPreset(text)
-                        "読み込んだよ"
-                    } catch (e: Exception) { "読み込み失敗: ${e.message}" }
-                }
-                MainActivity.openDoc.launch(arrayOf("text/plain", "*/*"))
+                openDoc.launch(arrayOf("text/plain", "*/*"))
             }) { Text("ファイルから読み込み") }
         }
         if (presetMsg.isNotEmpty()) Text(presetMsg)
@@ -422,15 +416,28 @@ fun LauncherSettings(context: Context) {
 @Composable
 fun ScrobblerLog(context: Context) {
     var refresh by remember { mutableStateOf(0) }
+    var expanded by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE) }
+    val dateFmt = remember { java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.JAPAN) }
+    val timeFmt = remember { java.text.SimpleDateFormat("MM/dd HH:mm:ss", java.util.Locale.JAPAN) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     Column {
         Text("スクロブラー試作（ログのみ）", style = MaterialTheme.typography.titleMedium)
+        val enabled = key(refresh) {
+            android.provider.Settings.Secure.getString(
+                context.contentResolver, "enabled_notification_listeners")
+                ?.contains(context.packageName) == true
+        }
         val lastAlive = key(refresh) { prefs.getLong("last_alive", 0) }
-        Text(
-            if (lastAlive == 0L) "サービス未稼働（通知アクセスを許可してね）"
-            else "最終検知: " + java.text.SimpleDateFormat("MM/dd HH:mm:ss", java.util.Locale.JAPAN)
-                .format(java.util.Date(lastAlive))
-        )
+        Text(if (enabled) "通知アクセス: ON" else "通知アクセス: OFF（許可してね）")
+        if (lastAlive > 0) Text("最終検知: " + timeFmt.format(java.util.Date(lastAlive)))
         Row {
             Button(onClick = {
                 context.startActivity(
@@ -447,12 +454,16 @@ fun ScrobblerLog(context: Context) {
             } catch (e: Exception) { emptyList() }
         }
         Text("記録 ${log.size}件（新しい順）")
-        log.take(30).forEach { item ->
-            val time = java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.JAPAN)
-                .format(java.util.Date(item.optLong("start")))
+        log.take(if (expanded) 30 else 5).forEach { item ->
             val mark = if (item.optString("status") == "completed") "✓" else "–"
-            Text("$mark $time ${item.optString("artist")} - ${item.optString("title")}" +
+            Text("$mark ${dateFmt.format(java.util.Date(item.optLong("start")))} " +
+                "${item.optString("artist")} - ${item.optString("title")}" +
                 " (${item.optLong("played_ms") / 1000}秒)")
+        }
+        if (log.size > 5) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "閉じる" else "もっと見る（30件まで）")
+            }
         }
     }
 }
