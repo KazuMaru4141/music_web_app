@@ -76,6 +76,9 @@ fun LauncherSettings(context: Context) {
     var skinAlpha by remember { mutableStateOf(prefs.getFloat("skin_alpha", 0.8f)) }
     var skinCorner by remember { mutableStateOf(prefs.getFloat("skin_corner", 24f)) }
     var iconTint by remember { mutableStateOf(prefs.getString("icon_tint", "gray") ?: "gray") }
+    var gridColumns by remember { mutableStateOf(prefs.getInt("grid_columns", 5)) }
+    var iconSize by remember { mutableStateOf(prefs.getString("icon_size", "medium") ?: "medium") }
+    var urlInput by remember { mutableStateOf("") }
 
     fun buildPreset(): String {
         val sb = StringBuilder()
@@ -251,6 +254,68 @@ fun LauncherSettings(context: Context) {
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
+        }
+        Text("グリッド列数")
+        Row {
+            listOf(4, 5, 6).forEach { n ->
+                FilterChip(
+                    selected = gridColumns == n,
+                    onClick = {
+                        gridColumns = n
+                        prefs.edit().putInt("grid_columns", n).apply()
+                        refreshWidget()
+                    },
+                    label = { Text("${n}列") },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        Text("アイコンサイズ")
+        Row {
+            listOf("small" to "小", "medium" to "中", "large" to "大").forEach { (key, label) ->
+                FilterChip(
+                    selected = iconSize == key,
+                    onClick = {
+                        iconSize = key
+                        prefs.edit().putString("icon_size", key).apply()
+                        refreshWidget()
+                    },
+                    label = { Text(label) },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("ショートカット／URLを登録中タブへ追加", style = MaterialTheme.typography.titleMedium)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            SHORTCUTS.forEach { (key, label) ->
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        val l = current()
+                        if (key !in l) { l.add(key); save(l) }
+                    },
+                    label = { Text(label) },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = urlInput,
+                onValueChange = { urlInput = it },
+                label = { Text("URL（https://…）") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                val u = urlInput.trim()
+                if (u.isNotEmpty()) {
+                    val full = if (u.startsWith("http")) u else "https://$u"
+                    val l = current(); l.add("url:$full"); save(l); urlInput = ""
+                }
+            }) { Text("URL追加") }
         }
         Spacer(Modifier.height(16.dp))
         Text("プリセット", style = MaterialTheme.typography.titleMedium)
