@@ -25,6 +25,7 @@ class ScrobblerService : NotificationListenerService() {
     private var currentAlbum = ""
     private var currentDuration: Long = 0
     private var confirmed = false
+    private var maxPosition: Long = 0
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -147,6 +148,7 @@ class ScrobblerService : NotificationListenerService() {
             sessionStart = now
             accumulatedMs = 0
             confirmed = false
+            maxPosition = position
             currentTitle = title; currentArtist = artist
             currentAlbum = album; currentDuration = duration
             lastTick = if (playing) now else 0
@@ -159,6 +161,7 @@ class ScrobblerService : NotificationListenerService() {
         }
         lastTick = if (playing) now else 0
         lastPosition = position
+        if (position > maxPosition) maxPosition = position
 
         checkConfirm()
     }
@@ -171,7 +174,7 @@ class ScrobblerService : NotificationListenerService() {
             val percent = prefs.getInt("confirm_percent", 50)
             val capMs = prefs.getInt("confirm_cap_min", 4) * 60_000L
             val threshold = minOf(currentDuration * percent / 100, capMs)
-            if (accumulatedMs >= threshold) {
+            if (accumulatedMs >= threshold || maxPosition >= threshold) {
                 confirmed = true
                 writeLog("completed")
                 markAlive()
