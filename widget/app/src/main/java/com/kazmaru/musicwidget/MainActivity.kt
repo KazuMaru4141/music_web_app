@@ -453,6 +453,24 @@ fun ScrobblerLog(context: Context) {
                 (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
             } catch (e: Exception) { emptyList() }
         }
+        var confirmPercent by remember { mutableStateOf(prefs.getInt("confirm_percent", 50).toFloat()) }
+        var confirmCap by remember { mutableStateOf(prefs.getInt("confirm_cap_min", 4).toFloat()) }
+        var minSec by remember { mutableStateOf(prefs.getInt("min_duration_sec", 30).toFloat()) }
+        var maxMin by remember { mutableStateOf(prefs.getInt("max_duration_min", 20).toFloat()) }
+        Text("確定条件: 曲の${confirmPercent.toInt()}% or ${confirmCap.toInt()}分")
+        Slider(value = confirmPercent, onValueChange = { confirmPercent = it },
+            onValueChangeFinished = { prefs.edit().putInt("confirm_percent", confirmPercent.toInt()).apply() },
+            valueRange = 10f..100f)
+        Slider(value = confirmCap, onValueChange = { confirmCap = it },
+            onValueChangeFinished = { prefs.edit().putInt("confirm_cap_min", confirmCap.toInt()).apply() },
+            valueRange = 1f..10f)
+        Text("対象の長さ: ${minSec.toInt()}秒〜${maxMin.toInt()}分")
+        Slider(value = minSec, onValueChange = { minSec = it },
+            onValueChangeFinished = { prefs.edit().putInt("min_duration_sec", minSec.toInt()).apply() },
+            valueRange = 0f..120f)
+        Slider(value = maxMin, onValueChange = { maxMin = it },
+            onValueChangeFinished = { prefs.edit().putInt("max_duration_min", maxMin.toInt()).apply() },
+            valueRange = 5f..60f)
         Text("記録 ${log.size}件（新しい順）")
         log.take(if (expanded) 30 else 5).forEach { item ->
             val mark = if (item.optString("status") == "completed") "✓" else "–"
