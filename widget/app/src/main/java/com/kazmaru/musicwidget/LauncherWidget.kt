@@ -60,7 +60,7 @@ private val TAB_KEY = stringPreferencesKey("launcher_tab")
 
 data class AppEntry(val label: String, val pkg: String)
 
-val DEFAULT_DEFAULT_CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
+val DEFAULT_CATEGORIES: Map<String, List<AppEntry>> = linkedMapOf(
     "決済" to listOf(
         AppEntry("PayPay", "jp.ne.paypay.android.app"),
         AppEntry("楽天ペイ", "jp.co.rakuten.pay"),
