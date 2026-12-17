@@ -83,7 +83,7 @@ class ScrobblerService : NotificationListenerService() {
         val key = "$artist|$title"
 
         // Repeat detection: same track, position rewound near 0
-        val rewound = key == sessionKey && lastPosition > 30_000 && position < 5_000
+        val rewound = key == sessionKey && lastPosition > 60_000 && position < 5_000
 
         if (key != sessionKey || rewound) {
             finishSession()
