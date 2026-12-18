@@ -3,11 +3,12 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Cake, CalendarDays, Inbox, ListChecks } from 'lucide-react';
+import { ArrowLeft, Cake, CalendarDays, Fish, Inbox, ListChecks } from 'lucide-react';
 import AnniversaryTab from '@/components/AnniversaryTab';
 import InboxTab from '@/components/InboxTab';
 import UpcomingTab from '@/components/UpcomingTab';
 import ChecklistTab from '@/components/ChecklistTab';
+import SurumeTab from '@/components/SurumeTab';
 
 // Discovery hub (/discover): one place for digging.
 // Tabs: upcoming (release calendar) / inbox (watcher finds) /
@@ -20,6 +21,7 @@ const TABS = [
     { key: 'inbox', label: 'インボックス', icon: Inbox },
     { key: 'checklist', label: 'チェックリスト', icon: ListChecks },
     { key: 'anniversary', label: '周年', icon: Cake },
+    { key: 'surume', label: 'スルメ', icon: Fish },
 ] as const;
 
 type TabKey = (typeof TABS)[number]['key'];
@@ -64,6 +66,7 @@ function DiscoverInner() {
             {tab === 'inbox' && <InboxTab />}
             {tab === 'checklist' && <ChecklistTab embedded />}
             {tab === 'anniversary' && <AnniversaryTab />}
+            {tab === 'surume' && <SurumeTab />}
         </main>
     );
 }
