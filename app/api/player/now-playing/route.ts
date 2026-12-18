@@ -172,7 +172,7 @@ export async function GET(req: NextRequest) {
         // DBに保存済みのスコアがあればそれを正とする（版違いの部分一致で
         // 再計算がズレるのを防ぐ）。無い場合だけ従来どおり計算する。
         let albumScore: number;
-        if (display.score !== null && display.score !== undefined) {
+        if (display.score !== null && display.score !== undefined && Number(display.score) > 0) {
             albumScore = Number(display.score) || 0;
         } else {
             const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
