@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase';
 // ---------------------------------------------------------------------------
 
 const MIN_DURATION_MS = 60_000;
-const TOP_N = 3;
+const TOP_N = 2;
 
 async function fetchAlbumTrackIds(albumId: string): Promise<string[]> {
     const ids: string[] = [];
