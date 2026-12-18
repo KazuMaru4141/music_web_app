@@ -27,17 +27,18 @@ export default function SurumeTab() {
     const [albums, setAlbums] = useState<Album[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [period, setPeriod] = useState<'all' | 'year'>('all');
+    const [releaseYear, setReleaseYear] = useState<number | null>(null);
 
     useEffect(() => {
         setAlbums(null);
-        fetch(`/api/surume?period=${period}`)
+        fetch(`/api/surume?period=${period}${releaseYear ? `&year=${releaseYear}` : ''}`)
             .then(async (res) => {
                 if (!res.ok) throw new Error(String(res.status));
                 const data = await res.json();
                 setAlbums(data.albums ?? []);
             })
             .catch(() => setError('読み込みに失敗したよ'));
-    }, [period]);
+    }, [period, releaseYear]);
 
     if (error) return <p className="text-sm text-gray-300">{error}</p>;
     if (!albums)
@@ -54,6 +55,19 @@ export default function SurumeTab() {
                 <p className="flex-1 text-xs text-gray-400">
                     よく聴いてるのにスコア60未満の盤。全曲採点済みは自動で消えるよ。
                 </p>
+                {[1997, 2007, 2017].map((y) => (
+                    <button
+                        key={y}
+                        onClick={() => setReleaseYear(releaseYear === y ? null : y)}
+                        className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${
+                            releaseYear === y
+                                ? 'bg-[#f5efe6] text-[#26221e] border-[#f5efe6]'
+                                : 'border-white/20 bg-white/5 hover:bg-white/10'
+                        }`}
+                    >
+                        {y}
+                    </button>
+                ))}
                 {(['all', 'year'] as const).map((v) => (
                     <button
                         key={v}
