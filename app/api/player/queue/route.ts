@@ -43,6 +43,35 @@ export async function POST(req: NextRequest) {
                 .map((t) => t.id);
         }
 
+        // No active device (e.g. morning, nothing playing yet): queue
+        // endpoint 404s. Fall back to starting playback on any available
+        // device with these tracks.
+        if (!active) {
+            const anyDevice = devices.body.devices.find((d) => d.id);
+            if (!anyDevice) {
+                return NextResponse.json(
+                    { error: '再生デバイスが見つからないよ。Spotifyを開いてから試してね' },
+                    { status: 409 }
+                );
+            }
+            const res = await fetch(
+                `https://api.spotify.com/v1/me/player/play?device_id=${anyDevice.id}`,
+                {
+                    method: 'PUT',
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ uris: trackIds.map((id) => `spotify:track:${id}`) }),
+                }
+            );
+            if (!res.ok) {
+                const detail = await res.text().catch(() => '');
+                throw new Error(`Spotify play ${res.status}: ${detail.slice(0, 200)}`);
+            }
+            return NextResponse.json({ success: true, queued: trackIds.length, started: true });
+        }
+
         let queued = 0;
         for (const id of trackIds) {
             // Direct REST call: spotify-web-api-node's addToQueue drops the
