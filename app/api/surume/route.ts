@@ -11,6 +11,8 @@ const supabaseAdmin = createClient(
 export async function GET(req: NextRequest) {
     try {
         const period = req.nextUrl.searchParams.get('period');
+        const yearParam = req.nextUrl.searchParams.get('year');
+        const year = yearParam && /^\d{4}$/.test(yearParam) ? Number(yearParam) : null;
         const since =
             period === 'year'
                 ? new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString()
@@ -19,6 +21,7 @@ export async function GET(req: NextRequest) {
             p_limit: 50,
             p_min_plays: period === 'year' ? 10 : 30,
             p_since: since,
+            p_year: year,
         });
         if (error) throw error;
         return NextResponse.json({ albums: data ?? [] });
