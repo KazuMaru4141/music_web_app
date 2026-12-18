@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
                 ? String(nowJst.y)
                 : `${nowJst.y}-${String(nowJst.m + 1).padStart(2, '0')}`);
 
-        if (!/^\d{4}(-\d{2})?$/.test(value)) {
+        if (!(type === 'year' ? /^\d{4}$/ : /^\d{4}-(0[1-9]|1[0-2])$/).test(value)) {
             return NextResponse.json({ error: 'Invalid value' }, { status: 400 });
         }
         const { start, end, prevStart, prevEnd } = periodRange(type, value);
