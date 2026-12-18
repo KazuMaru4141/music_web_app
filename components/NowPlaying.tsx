@@ -469,8 +469,9 @@ export default function NowPlaying() {
             ? parseFloat((totalPoints / updatedAlbumTracks.length).toFixed(1))
             : 0;
 
-        setTrack((prev: any) => prev ? {
+        setTrack((prev: any) => prev && prev.id === currentTrack.id ? {
             ...prev,
+            rating: star,
             album_tracks: updatedAlbumTracks,
             album_score: newAlbumScore
         } : prev);
@@ -499,9 +500,10 @@ export default function NowPlaying() {
             console.error("Failed to rate", e);
             // Roll back the optimistic update so the display never shows
             // a rating that was not saved (only if still on the same track)
-            setRating(prevRating);
+            if (trackRef.current?.id === currentTrack.id) setRating(prevRating);
             setTrack((prev: any) => prev && prev.id === currentTrack.id ? {
                 ...prev,
+                rating: prevRating,
                 album_tracks: prevAlbumTracks,
                 album_score: prevAlbumScore
             } : prev);
