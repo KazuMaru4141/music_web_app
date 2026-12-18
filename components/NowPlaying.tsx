@@ -245,11 +245,11 @@ export default function NowPlaying() {
     // in a background tab, a stalled connection) must never wedge the
     // polling loop - without this, one stuck request latches the
     // in-flight guard and the display stops following the audio for good.
-    const fetchWithTimeout = async (url: string, ms = 10000): Promise<Response> => {
+    const fetchWithTimeout = async (url: string, ms = 10000, init?: RequestInit): Promise<Response> => {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), ms);
         try {
-            return await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+            return await fetch(url, { ...init, signal: ctrl.signal, cache: 'no-store' });
         } finally {
             clearTimeout(timer);
         }
@@ -306,6 +306,11 @@ export default function NowPlaying() {
                 setError('Please login');
                 return null;
             }
+            if (!res.ok) {
+                // Transient API error: keep the current display instead of
+                // treating the error body as "nothing playing"
+                return null;
+            }
             const data = await res.json();
             // A newer fetch has started since this one: discard this stale result
             if (seq !== fetchSeqRef.current) {
@@ -350,6 +355,9 @@ export default function NowPlaying() {
             const res = await fetchWithTimeout('/api/player/now-playing?minimal=true');
             if (res.status === 401) {
                 setError('Please login');
+                return undefined;
+            }
+            if (!res.ok) {
                 return undefined;
             }
             const data = await res.json();
@@ -471,12 +479,16 @@ export default function NowPlaying() {
         const ratingLabel = star === 6 ? '★6 伝説' : `${star} ★`;
         showToast(isAutoNext ? `Rated ${ratingLabel} — Skipping...` : `Rated ${ratingLabel}`);
 
+        const prevRating = currentTrack.rating || 0;
+        const prevAlbumTracks = currentTrack.album_tracks;
+        const prevAlbumScore = currentTrack.album_score;
         try {
-            await fetch('/api/player/like', {
+            const res = await fetchWithTimeout('/api/player/like', 10000, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ track: currentTrack, rating: star })
             });
+            if (!res.ok) throw new Error(`like failed: ${res.status}`);
 
             // Auto-next after rating
             if (isAutoNext) {
@@ -485,6 +497,15 @@ export default function NowPlaying() {
             }
         } catch (e) {
             console.error("Failed to rate", e);
+            // Roll back the optimistic update so the display never shows
+            // a rating that was not saved (only if still on the same track)
+            setRating(prevRating);
+            setTrack((prev: any) => prev && prev.id === currentTrack.id ? {
+                ...prev,
+                album_tracks: prevAlbumTracks,
+                album_score: prevAlbumScore
+            } : prev);
+            showToast('評価の保存に失敗したよ');
         } finally {
             // Release lock after a short delay to prevent rapid re-triggering
             setTimeout(() => {
@@ -503,7 +524,7 @@ export default function NowPlaying() {
         }
 
         try {
-            const res = await fetch('/api/player/control', {
+            const res = await fetchWithTimeout('/api/player/control', 10000, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action })
@@ -536,7 +557,7 @@ export default function NowPlaying() {
         const currentTrack = trackRef.current;
         if (!currentTrack) return;
         try {
-            const res = await fetch('/api/player/save-album', {
+            const res = await fetchWithTimeout('/api/player/save-album', 10000, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ track: currentTrack })
@@ -557,7 +578,7 @@ export default function NowPlaying() {
 
     const handleAddToQueue = async (uri: string) => {
         try {
-            const res = await fetch('/api/player/queue', {
+            const res = await fetchWithTimeout('/api/player/queue', 10000, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ uri })
