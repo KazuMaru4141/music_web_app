@@ -59,6 +59,7 @@ class TabletLauncherWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val sp = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
             val tabs = sp.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
+                ?.takeIf { it.isNotEmpty() }
                 ?: DEFAULT_CATEGORIES.keys.toList()
             val tab = prefs[TABLET_TAB_KEY]?.takeIf { it in tabs } ?: tabs.first()
             TabletBody(context, tab, tabs)
