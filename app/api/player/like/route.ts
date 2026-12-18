@@ -9,8 +9,8 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { track, rating } = body;
 
-        if (!track || !rating) {
-            return NextResponse.json({ error: 'Missing track or rating' }, { status: 400 });
+        if (!track || !Number.isInteger(rating) || rating < 1 || rating > 6) {
+            return NextResponse.json({ error: 'Missing track or invalid rating' }, { status: 400 });
         }
 
         // Authenticate Spotify (needed to add to playlist)
@@ -26,8 +26,13 @@ export async function POST(req: NextRequest) {
         const albumId = track.album_id || track.album?.id;
         if (albumId && accessToken) {
             try {
-                const albumRes = await spotifyApi.getAlbumTracks(albumId);
-                albumTracks = albumRes.body.items;
+                const first = await spotifyApi.getAlbumTracks(albumId, { limit: 50 });
+                albumTracks = [...first.body.items];
+                while (albumTracks.length < first.body.total) {
+                    const next = await spotifyApi.getAlbumTracks(albumId, { limit: 50, offset: albumTracks.length });
+                    if (next.body.items.length === 0) break;
+                    albumTracks.push(...next.body.items);
+                }
             } catch (e) {
                 console.error('Failed to fetch album tracks:', e);
             }
@@ -41,7 +46,7 @@ export async function POST(req: NextRequest) {
         // My saveLikedSong returns { status: 'added' | 'updated' }
 
         let spotifyResult = 'skipped';
-        if (sheetResult.status === 'added' && accessToken) {
+        if (sheetResult.status === 'added' && accessToken && PLAYLIST_ID) {
             try {
                 await spotifyApi.addTracksToPlaylist(PLAYLIST_ID, [track.uri]);
                 spotifyResult = 'added';
