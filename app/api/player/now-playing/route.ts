@@ -81,8 +81,17 @@ export async function GET(req: NextRequest) {
         const lastFmPromise = timed('play_counts', getUserPlayCounts(item.artists[0].name, item.album.name, item.name)
             .catch(e => { console.error('LastFM Error', e); return null; }));
 
-        const albumTracksPromise = timed('spotify_album_tracks', spotifyApi.getAlbumTracks(item.album.id)
-            .catch(e => { console.error('Spotify Album Tracks Error', e); return null; }));
+        const albumTracksPromise = timed('spotify_album_tracks', (async () => {
+            // getAlbumTracks defaults to limit=20; page through all tracks
+            const first = await spotifyApi.getAlbumTracks(item.album.id, { limit: 50 });
+            const items = [...first.body.items];
+            while (items.length < first.body.total) {
+                const next = await spotifyApi.getAlbumTracks(item.album.id, { limit: 50, offset: items.length });
+                if (next.body.items.length === 0) break;
+                items.push(...next.body.items);
+            }
+            return { body: { ...first.body, items } };
+        })().catch(e => { console.error('Spotify Album Tracks Error', e); return null; }));
 
         const isAlbumSavedPromise = timed('saved_check', checkIfAlbumSaved(item.album.id, {
             artistId: item.artists[0].id,
@@ -164,14 +173,14 @@ export async function GET(req: NextRequest) {
         // 再計算がズレるのを防ぐ）。無い場合だけ従来どおり計算する。
         let albumScore: number;
         if (display.score !== null && display.score !== undefined) {
-            albumScore = display.score;
+            albumScore = Number(display.score) || 0;
         } else {
             const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
             let totalPoints = 0;
             albumTracksWithRatings.forEach(t => {
                 totalPoints += trackPoints[t.rating] || 0;
             });
-            albumScore = albumTracks.length > 0 ? (totalPoints / albumTracks.length) : 0;
+            albumScore = albumTracks.length > 0 ? (totalPoints / Math.max(item.album.total_tracks || 0, albumTracks.length)) : 0;
         }
 
         const trackData = {
