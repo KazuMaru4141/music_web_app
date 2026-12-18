@@ -19,21 +19,25 @@ type Album = {
     url: string;
     plays: number;
     last_played: string | null;
+    rated_count: number;
+    total_tracks: number | null;
 };
 
 export default function SurumeTab() {
     const [albums, setAlbums] = useState<Album[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [period, setPeriod] = useState<'all' | 'year'>('all');
 
     useEffect(() => {
-        fetch('/api/surume')
+        setAlbums(null);
+        fetch(`/api/surume?period=${period}`)
             .then(async (res) => {
                 if (!res.ok) throw new Error(String(res.status));
                 const data = await res.json();
                 setAlbums(data.albums ?? []);
             })
             .catch(() => setError('読み込みに失敗したよ'));
-    }, []);
+    }, [period]);
 
     if (error) return <p className="text-sm text-gray-300">{error}</p>;
     if (!albums)
@@ -46,9 +50,24 @@ export default function SurumeTab() {
 
     return (
         <div className="flex flex-col gap-2">
-            <p className="text-xs text-gray-400">
-                よく聴いてるのにスコア60未満の盤。アプリを使う前の愛聴盤が埋もれてるかも。
-            </p>
+            <div className="flex items-center gap-2">
+                <p className="flex-1 text-xs text-gray-400">
+                    よく聴いてるのにスコア60未満の盤。全曲採点済みは自動で消えるよ。
+                </p>
+                {(['all', 'year'] as const).map((v) => (
+                    <button
+                        key={v}
+                        onClick={() => setPeriod(v)}
+                        className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${
+                            period === v
+                                ? 'bg-[#f5efe6] text-[#26221e] border-[#f5efe6]'
+                                : 'border-white/20 bg-white/5 hover:bg-white/10'
+                        }`}
+                    >
+                        {v === 'all' ? '全期間' : '直近1年'}
+                    </button>
+                ))}
+            </div>
             {albums.map((a) => (
                 <div key={a.id} className="flex items-center gap-3 p-3 rounded-2xl border bg-white/[0.03] border-white/10">
                     {a.image_url ? (
@@ -76,6 +95,11 @@ export default function SurumeTab() {
                             <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
                                 {a.plays}回再生
                             </span>
+                            {a.total_tracks != null && (
+                                <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                                    採点 {a.rated_count}/{a.total_tracks}曲
+                                </span>
+                            )}
                             {a.last_played && (
                                 <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
                                     最終 {a.last_played.slice(0, 10)}
