@@ -134,7 +134,7 @@ async function resolveAlbumId(
         const { data: byTitle } = await supabase
             .from('albums')
             .select('id, title, total_tracks, release_date, is_featured, score')
-            .ilike('title', title);
+            .ilike('title', title.replace(/[%_\\]/g, '\\$&'));
         matches = (byTitle || []).filter(
             a => a.id !== albumId && normalizeAlbumTitle(a.title || '') === key
         );
@@ -202,6 +202,7 @@ export async function saveLikedSong(
     albumTracks?: any[],
     opts?: { autoDefault?: boolean }
 ) {
+    rating = Math.max(0, Math.min(6, Math.round(rating) || 0));
     const now = new Date().toISOString();
     const albumData = typeof track.album === 'object' ? track.album : null;
     const albumId = track.album_id || albumData?.id || '';
@@ -416,31 +417,39 @@ async function saveAlbumTracksByTitle(
  * Calculate and update album score based on track ratings
  */
 async function updateAlbumScore(albumId: string) {
-    // Get album's total tracks count
-    const { data: album } = await supabase
+    const { data: album, error: albumError } = await supabase
         .from('albums')
         .select('total_tracks')
         .eq('id', albumId)
         .single();
+    if (albumError || !album) {
+        if (albumError) console.error('Album score: album fetch error:', albumError);
+        return;
+    }
 
-    if (!album || !album.total_tracks) return;
-
-    // Get all rated tracks for this album
-    const { data: tracks } = await supabase
+    const { data: tracks, error: tracksError } = await supabase
         .from('songs')
         .select('rating')
         .eq('album_id', albumId);
+    if (tracksError || !tracks) {
+        // Never overwrite a good score with 0 on a transient fetch failure
+        console.error('Album score: songs fetch error:', tracksError);
+        return;
+    }
 
-    // Calculate score using the same logic as UI
-    // Divide by total album tracks, not just rated tracks
     const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
     let totalPoints = 0;
-    (tracks || []).forEach(t => {
+    tracks.forEach(t => {
         totalPoints += trackPoints[t.rating] || 0;
     });
-    const score = parseFloat((totalPoints / album.total_tracks).toFixed(1));
+    // Denominator: total_tracks, but never less than the registered song
+    // count (deluxe-edition songs merged into a standard album must not
+    // inflate the score). Fall back to the song count when total_tracks
+    // is unknown (minimal registration) so a score is still computed.
+    const denominator = Math.max(album.total_tracks || 0, tracks.length);
+    if (denominator <= 0) return;
+    const score = Math.round((totalPoints * 100) / denominator) / 100;
 
-    // Update album score
     const { error } = await supabase
         .from('albums')
         .update({ score, saved_at: new Date().toISOString() })
@@ -508,6 +517,9 @@ async function saveAlbumFromTrack(album: any, track: any) {
             if (albumData[k] === null || albumData[k] === '') delete albumData[k];
         }
         delete albumData.id;
+        // Never touch the heart flag on the rating path: a concurrent
+        // saveAlbum toggle must not be reverted by a stale read here
+        delete albumData.is_featured;
     }
 
     const { error } = existing
