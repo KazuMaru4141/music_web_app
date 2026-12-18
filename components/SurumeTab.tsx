@@ -55,19 +55,18 @@ export default function SurumeTab() {
                 <p className="flex-1 text-xs text-gray-400">
                     よく聴いてるのにスコア60未満の盤。全曲採点済みは自動で消えるよ。
                 </p>
-                {[1997, 2007, 2017].map((y) => (
-                    <button
-                        key={y}
-                        onClick={() => setReleaseYear(releaseYear === y ? null : y)}
-                        className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${
-                            releaseYear === y
-                                ? 'bg-[#f5efe6] text-[#26221e] border-[#f5efe6]'
-                                : 'border-white/20 bg-white/5 hover:bg-white/10'
-                        }`}
-                    >
-                        {y}
-                    </button>
-                ))}
+                <select
+                    value={releaseYear ?? ''}
+                    onChange={(e) => setReleaseYear(e.target.value ? Number(e.target.value) : null)}
+                    className="px-2 py-1 rounded-full border border-white/20 bg-white/5 text-[11px] font-bold"
+                >
+                    <option value="">発売年</option>
+                    {Array.from({ length: 2027 - 1960 + 1 }, (_, i) => 2027 - i).map((y) => (
+                        <option key={y} value={y} className="text-black">
+                            {y}
+                        </option>
+                    ))}
+                </select>
                 {(['all', 'year'] as const).map((v) => (
                     <button
                         key={v}
