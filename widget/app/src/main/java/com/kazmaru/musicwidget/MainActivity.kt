@@ -48,6 +48,8 @@ fun LauncherSettings(context: Context) {
             val manager = androidx.glance.appwidget.GlanceAppWidgetManager(context)
             val ids = manager.getGlanceIds(LauncherWidget::class.java)
             ids.forEach { LauncherWidget().update(context, it) }
+            val tabletIds = manager.getGlanceIds(TabletLauncherWidget::class.java)
+            tabletIds.forEach { TabletLauncherWidget().update(context, it) }
         }
     }
     var tabs: List<String> by remember {
@@ -65,6 +67,8 @@ fun LauncherSettings(context: Context) {
     }
     var presetMsg by remember { mutableStateOf("") }
     var gridColumns by remember { mutableStateOf(prefs.getInt("grid_columns", 5)) }
+    var tabletColumns by remember { mutableStateOf(prefs.getInt("tablet_columns", 8)) }
+    var tabletSide by remember { mutableStateOf(prefs.getString("tablet_side", "right") ?: "right") }
     var iconSize by remember { mutableStateOf(prefs.getString("icon_size", "medium") ?: "medium") }
     var urlInput by remember { mutableStateOf("") }
 
@@ -279,6 +283,36 @@ fun LauncherSettings(context: Context) {
                         refreshWidget()
                     },
                     label = { Text("${n}列") },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        Text("タブレット列数")
+        Row {
+            listOf(6, 8, 10).forEach { n ->
+                FilterChip(
+                    selected = tabletColumns == n,
+                    onClick = {
+                        tabletColumns = n
+                        prefs.edit().putInt("tablet_columns", n).apply()
+                        refreshWidget()
+                    },
+                    label = { Text("${n}列") },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        Text("タブレット持ち手側")
+        Row {
+            listOf("left" to "左手", "right" to "右手").forEach { (key, label) ->
+                FilterChip(
+                    selected = tabletSide == key,
+                    onClick = {
+                        tabletSide = key
+                        prefs.edit().putString("tablet_side", key).apply()
+                        refreshWidget()
+                    },
+                    label = { Text(label) },
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
