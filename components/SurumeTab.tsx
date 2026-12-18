@@ -28,19 +28,38 @@ export default function SurumeTab() {
     const [error, setError] = useState<string | null>(null);
     const [period, setPeriod] = useState<'all' | 'year'>('all');
     const [releaseYear, setReleaseYear] = useState<number | null>(null);
+    const [retry, setRetry] = useState(0);
 
     useEffect(() => {
+        let cancelled = false;
         setAlbums(null);
+        setError(null);
         fetch(`/api/surume?period=${period}${releaseYear ? `&year=${releaseYear}` : ''}`)
             .then(async (res) => {
                 if (!res.ok) throw new Error(String(res.status));
                 const data = await res.json();
-                setAlbums(data.albums ?? []);
+                if (!cancelled) setAlbums(data.albums ?? []);
             })
-            .catch(() => setError('読み込みに失敗したよ'));
-    }, [period, releaseYear]);
+            .catch(() => {
+                if (!cancelled) setError('読み込みに失敗したよ');
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [period, releaseYear, retry]);
 
-    if (error) return <p className="text-sm text-gray-300">{error}</p>;
+    if (error)
+        return (
+            <div className="flex items-center gap-3">
+                <p className="text-sm text-gray-300">{error}</p>
+                <button
+                    onClick={() => setRetry((n) => n + 1)}
+                    className="px-2.5 py-1 rounded-full border border-white/20 bg-white/5 text-[11px] font-bold hover:bg-white/10"
+                >
+                    再試行
+                </button>
+            </div>
+        );
     if (!albums)
         return (
             <div className="flex items-center gap-2 text-sm text-gray-300">
