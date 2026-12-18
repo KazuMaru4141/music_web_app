@@ -37,6 +37,9 @@ const supabaseAdmin = createClient(
 export async function POST() {
     try {
         const accessToken = await getValidAccessToken();
+        if (!accessToken) {
+            return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+        }
         const res = await fetch(
             'https://api.spotify.com/v1/me/player/recently-played?limit=50',
             { headers: { Authorization: `Bearer ${accessToken}` } }
