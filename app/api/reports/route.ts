@@ -30,7 +30,6 @@ function periodRange(type: string, value: string) {
         start = new Date(Date.UTC(y, m - 1, 1) - JST);
         end = new Date(Date.UTC(y, m, 1) - JST);
     }
-    const prevStart = new Date(start.getTime() - (end.getTime() - start.getTime()));
     // For months, "previous period" should be the previous calendar month,
     // not start-minus-length; recompute properly:
     if (type !== 'year') {
@@ -85,7 +84,13 @@ export async function GET(req: NextRequest) {
                 ? String(nowJst.y)
                 : `${nowJst.y}-${String(nowJst.m + 1).padStart(2, '0')}`);
 
+        if (!/^\d{4}(-\d{2})?$/.test(value)) {
+            return NextResponse.json({ error: 'Invalid value' }, { status: 400 });
+        }
         const { start, end, prevStart, prevEnd } = periodRange(type, value);
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+            return NextResponse.json({ error: 'Invalid value' }, { status: 400 });
+        }
         const [rows, prevTotal, ratioRes] = await Promise.all([
             fetchPeriodRows(start, end),
             countBetween(prevStart, prevEnd),
