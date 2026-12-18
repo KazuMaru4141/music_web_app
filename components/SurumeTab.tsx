@@ -1,0 +1,91 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
+import AlbumTankButton from '@/components/AlbumTankButton';
+
+// Surume radar: played a lot, scored < 60. Mostly pre-app favourites
+// whose star ratings never caught up with actual listening.
+
+type Album = {
+    id: string;
+    title: string;
+    artist: string;
+    artist_id: string | null;
+    score: number | string | null;
+    release_date: string | null;
+    image_url: string | null;
+    url: string;
+    plays: number;
+    last_played: string | null;
+};
+
+export default function SurumeTab() {
+    const [albums, setAlbums] = useState<Album[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        fetch('/api/surume')
+            .then(async (res) => {
+                if (!res.ok) throw new Error(String(res.status));
+                const data = await res.json();
+                setAlbums(data.albums ?? []);
+            })
+            .catch(() => setError('読み込みに失敗したよ'));
+    }, []);
+
+    if (error) return <p className="text-sm text-gray-300">{error}</p>;
+    if (!albums)
+        return (
+            <div className="flex items-center gap-2 text-sm text-gray-300">
+                <Loader2 size={16} className="animate-spin" /> 掘ってる…
+            </div>
+        );
+    if (albums.length === 0) return <p className="text-sm text-gray-300">候補はなかったよ</p>;
+
+    return (
+        <div className="flex flex-col gap-2">
+            <p className="text-xs text-gray-400">
+                よく聴いてるのにスコア60未満の盤。アプリを使う前の愛聴盤が埋もれてるかも。
+            </p>
+            {albums.map((a) => (
+                <div key={a.id} className="flex items-center gap-3 p-3 rounded-2xl border bg-white/[0.03] border-white/10">
+                    {a.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={a.image_url} alt={a.title} className="shrink-0 w-12 h-12 rounded-lg object-cover" />
+                    ) : (
+                        <div className="shrink-0 w-12 h-12 rounded-lg bg-white/10" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                        <a href={a.url} target="_blank" rel="noreferrer" className="font-bold truncate block hover:underline">
+                            {a.title}
+                        </a>
+                        <div className="text-sm text-gray-300 truncate">
+                            {a.artist_id ? (
+                                <Link href={`/artists/${a.artist_id}`} className="hover:underline">{a.artist}</Link>
+                            ) : (
+                                a.artist
+                            )}
+                            {a.release_date && <span className="text-gray-500"> ・ {a.release_date.slice(0, 4)}</span>}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                            <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                                ★ {a.score == null ? '未評価' : Number(a.score).toFixed(1)}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                                {a.plays}回再生
+                            </span>
+                            {a.last_played && (
+                                <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                                    最終 {a.last_played.slice(0, 10)}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <AlbumTankButton albumId={a.id} />
+                </div>
+            ))}
+        </div>
+    );
+}
