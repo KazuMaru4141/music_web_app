@@ -123,9 +123,9 @@ private val DOCK = listOf(
 // every icon. Memory cache for repeat switches, file cache in cacheDir
 // so it also survives process death. Key includes tint.
 private val iconCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
-private val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+internal val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-private fun monoIcon(context: Context, pkg: String): Bitmap? {
+internal fun monoIcon(context: Context, pkg: String): Bitmap? {
     val tintKey = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
         .getString("icon_tint", "gray") ?: "gray"
     val key = "$pkg|$tintKey"
@@ -322,7 +322,7 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
 }
 
 @Composable
-private fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
+internal fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) {
     val cellModifier = modifier.clickable(actionRunCallback<LaunchAppAction>(
         actionParametersOf(ActionParameters.Key<String>("pkg") to app.pkg)
     ))
