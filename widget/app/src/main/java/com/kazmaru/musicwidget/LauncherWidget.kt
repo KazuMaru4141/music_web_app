@@ -186,6 +186,7 @@ class LauncherWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val tabs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
                 .getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
+                ?.takeIf { it.isNotEmpty() }
                 ?: DEFAULT_CATEGORIES.keys.toList()
             val tab = prefs[TAB_KEY]?.takeIf { it in tabs } ?: tabs.first()
             LauncherBody(context, tab, tabs)
