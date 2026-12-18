@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, Plus, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
@@ -199,9 +199,6 @@ export default function NowPlaying() {
         const saved = localStorage.getItem('np-hand');
         if (saved === 'left' || saved === 'right') setHand(saved);
     }, []);
-    useEffect(() => {
-        localStorage.setItem('np-hand', hand);
-    }, [hand]);
 
     // Stats period toggle for the pill (today / month), persisted
     const [period, setPeriod] = useState<'today' | 'month'>('today');
@@ -209,9 +206,6 @@ export default function NowPlaying() {
         const saved = localStorage.getItem('np-period');
         if (saved === 'today' || saved === 'month') setPeriod(saved);
     }, []);
-    useEffect(() => {
-        localStorage.setItem('np-period', period);
-    }, [period]);
 
     // A-dark theme palette (extracted from the current album artwork)
     const [palette, setPalette] = useState(DEFAULT_PALETTE);
@@ -240,6 +234,7 @@ export default function NowPlaying() {
     const [ratingFlash, setRatingFlash] = useState(false);
 
     const showToast = (message: string) => setToast(message);
+    const closeToast = useCallback(() => setToast(null), []);
 
     // Fetch with a hard timeout: a request that hangs (suspended network
     // in a background tab, a stalled connection) must never wedge the
@@ -622,9 +617,6 @@ export default function NowPlaying() {
         const interval = setInterval(() => {
             // If the timer was throttled / the page was frozen, the gap
             // since the last poll start grows far beyond the 15s cadence.
-            const gap = lastPollAtRef.current ? Date.now() - lastPollAtRef.current : 0;
-            if (gap > 20000) {
-            }
             pollTrack();
         }, 15000); // Lightweight polling
 
@@ -764,7 +756,7 @@ export default function NowPlaying() {
                 ['--acc-b' as any]: palette.b,
             }}>
             {/* Toast Notification */}
-            {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+            {toast && <Toast message={toast} onClose={closeToast} />}
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
                 .acc-bar { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0 6px, transparent 6px 12px), linear-gradient(90deg, var(--acc-b), var(--acc-a)); }
@@ -903,7 +895,7 @@ export default function NowPlaying() {
                         <span className="hidden min-[560px]:inline">Rate & Next</span>
                     </button>
                     <button
-                        onClick={() => setHand(hand === 'right' ? 'left' : 'right')}
+                        onClick={() => { const v = hand === 'right' ? 'left' : 'right'; setHand(v); localStorage.setItem('np-hand', v); }}
                         className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
                         title="操作デッキの左右を切り替え"
                     >
@@ -1045,7 +1037,7 @@ export default function NowPlaying() {
                         <span className="font-bold text-white text-sm">{track.stats?.total || 0}</span>
                     </div>
                     <button
-                        onClick={() => setPeriod(period === 'today' ? 'month' : 'today')}
+                        onClick={() => { const v = period === 'today' ? 'month' : 'today'; setPeriod(v); localStorage.setItem('np-period', v); }}
                         className="flex items-center space-x-1.5 acc-soft px-2 py-1 rounded-full touch-manipulation active:scale-95 transition whitespace-nowrap shrink-0"
                         title="表示期間を切り替え（今日 / 今月）"
                     >
