@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
         if (statusCode === 403) {
             return NextResponse.json({
-                error: 'Spotify action is restricted. 1. Access http://localhost:3000/api/auth/login to re-authenticate with correct scopes. 2. Ensure your Spotify is NOT in Private Session and a device is active.'
+                error: 'Spotify action is restricted. 1. Access /api/auth/login to re-authenticate with correct scopes. 2. Ensure your Spotify is NOT in Private Session and a device is active.'
             }, { status: 403 });
         }
 
