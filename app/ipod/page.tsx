@@ -107,9 +107,9 @@ export default function IpodPage() {
   }, [move, select, back]);
 
   return (
-    <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ width: 340, maxWidth: '94vw', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
-        <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', height: 300, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
+    <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+      <div style={{ width: 'min(97vw, 440px)', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+        <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', flex: 1, minHeight: 320, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: 14, display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
@@ -176,13 +176,13 @@ export default function IpodPage() {
         </div>
 
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
-          style={{ width: 220, height: 220, margin: '26px auto 6px', borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
+          style={{ width: 'min(64vw, 290px)', height: 'min(64vw, 290px)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
           <button onClick={back} style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: 13 }}>MENU</button>
           <span style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏮</span>
           <span style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏭</span>
           <span style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98' }}>▶❚❚</span>
           <button onClick={() => void select()} aria-label="決定"
-            style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 82, height: 82, borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
+            style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
         </div>
       </div>
     </main>
