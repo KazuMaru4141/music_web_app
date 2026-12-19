@@ -76,6 +76,19 @@ export default function IpodPage() {
     }
   }, [screen, menuIdx, loadList, items, idx, stars]);
 
+
+  const selectedTrack = () => (now?.album_tracks || [])[idx];
+  const queueSelected = async () => {
+    const t = selectedTrack(); if (!t) return;
+    const res = await fetch('/api/player/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) }).catch(() => null);
+    setMsg(res && res.ok ? `キュー追加: ${t.name}` : 'キュー追加失敗');
+  };
+  const tankSelected = async () => {
+    const t = selectedTrack(); if (!t) return;
+    const res = await fetch('/api/album-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_ids: [t.id] }) }).catch(() => null);
+    setMsg(res && res.ok ? `Tank追加: ${t.name}` : 'Tank追加失敗');
+  };
+
   const back = useCallback(() => {
     if (screen === 'rate') setScreen('tracks');
     else if (screen === 'tracks') setScreen('now');
@@ -195,6 +208,7 @@ export default function IpodPage() {
               </div>
             );
           })}
+          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: '2vw', left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', opacity: .75 }}>⏮ キュー追加　⏭ Tank追加　真ん中 星評価</div>}
           {screen === 'rate' && (
             <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
@@ -208,8 +222,8 @@ export default function IpodPage() {
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
           style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
           <button onClick={back} style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: 13 }}>MENU</button>
-          <span style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏮</span>
-          <span style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏭</span>
+          <button onClick={() => { if (screen === 'tracks') void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
+          <button onClick={() => { if (screen === 'tracks') void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
           <span style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98' }}>▶❚❚</span>
           <button onClick={() => void select()} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
