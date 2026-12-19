@@ -185,8 +185,6 @@ export default function IpodPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '3.8vw', marginTop: '1.5vw', opacity: .8 }}>
                 <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
               </div>
-
-              </div>
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, idx - 3), idx + 6).map((t: any, k: number) => {
