@@ -109,12 +109,12 @@ export default function IpodPage() {
   return (
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
-        <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', flex: 1, minHeight: 320, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
+        <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', height: '54dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: 14, display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
-            <div key={m} style={{ padding: '9px 12px', fontSize: 17, background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+            <div key={m} style={{ padding: '15px 16px', fontSize: 21, background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
               <span>{m}</span><span>›</span>
             </div>
           ))}
@@ -128,7 +128,7 @@ export default function IpodPage() {
             );
           })}
           {screen === 'cover' && (
-            <div style={{ height: 258, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
+            <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
               <div style={{ display: 'flex', alignItems: 'center', perspective: 600 }}>
                 {[-2, -1, 0, 1, 2].map((o) => {
                   const it = items[idx + o];
@@ -136,8 +136,8 @@ export default function IpodPage() {
                   const center = o === 0;
                   return (
                     <div key={o} style={{ transform: `rotateY(${o * -38}deg) scale(${center ? 1 : .78})`, margin: '0 -8px', zIndex: 5 - Math.abs(o), textAlign: 'center' }}>
-                      {it.image ? <img src={it.image} alt="" style={{ width: center ? 120 : 84, height: center ? 120 : 84, objectFit: 'cover', borderRadius: 4, boxShadow: '0 18px 24px rgba(0,0,0,.6)' }} />
-                        : <div style={{ width: center ? 120 : 84, height: center ? 120 : 84, background: '#333', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>♪</div>}
+                      {it.image ? <img src={it.image} alt="" style={{ width: center ? 190 : 130, height: center ? 190 : 130, objectFit: 'cover', borderRadius: 4, boxShadow: '0 18px 24px rgba(0,0,0,.6)' }} />
+                        : <div style={{ width: center ? 190 : 130, height: center ? 190 : 130, background: '#333', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>♪</div>}
                     </div>
                   );
                 })}
@@ -148,9 +148,9 @@ export default function IpodPage() {
           )}
           {screen === 'now' && now && (
             <div style={{ padding: 14, display: 'flex', gap: 12 }}>
-              {now.image && <img src={now.image} alt="" style={{ width: 110, height: 110, borderRadius: 6, objectFit: 'cover' }} />}
+              {now.image && <img src={now.image} alt="" style={{ width: 168, height: 168, borderRadius: 6, objectFit: 'cover' }} />}
               <div>
-                <div style={{ fontWeight: 800, fontSize: 17 }}>{now.name}</div>
+                <div style={{ fontWeight: 800, fontSize: 23 }}>{now.name}</div>
                 <div style={{ fontSize: 13 }}>{now.artist}</div>
                 <div style={{ fontSize: 12, opacity: .75 }}>{now.album}</div>
                 <div style={{ marginTop: 8 }}>{'★'.repeat(now.rating || 0)}{'☆'.repeat(6 - (now.rating || 0))}</div>
@@ -166,9 +166,9 @@ export default function IpodPage() {
             );
           })}
           {screen === 'rate' && (
-            <div style={{ height: 258, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
-              <div style={{ fontSize: 44, color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
+              <div style={{ fontSize: 56, color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
               <div style={{ fontSize: 13, opacity: .75 }}>ホイールで★1〜6、真ん中で保存</div>
             </div>
           )}
@@ -176,7 +176,7 @@ export default function IpodPage() {
         </div>
 
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
-          style={{ width: '68vw', height: '68vw', maxWidth: 340, maxHeight: 340, margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
+          style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
           <button onClick={back} style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: 13 }}>MENU</button>
           <span style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏮</span>
           <span style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏭</span>
