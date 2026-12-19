@@ -200,8 +200,8 @@ export default function IpodPage() {
               </div>
             </div>
           )}
-          {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, idx - 3), idx + 5).map((t: any, k: number) => {
-            const i = Math.max(0, idx - 3) + k;
+          {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 5) - 5)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 5) - 5)) + 5).map((t: any, k: number) => {
+            const i = Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 5) - 5)) + k;
             return (
               <div key={t.id} style={{ padding: '2.8vw 3.5vw', fontSize: '4.4vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
                 <span>{t.id === now.id ? '▶ ' : ''}{i + 1}. {t.name}</span><span>{'★'.repeat(t.rating || 0)}</span>
