@@ -126,7 +126,7 @@ fun HomeTab(context: Context) {
             DashCard("歩数・体重", "連携予定", Modifier.weight(1f))
         }
         Spacer(Modifier.weight(1f))
-        LazyVerticalGrid(columns = GridCells.Fixed(6), modifier = Modifier.wrapContentHeight(),
+        LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.wrapContentHeight().fillMaxWidth(0.62f).align(Alignment.Start),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(apps) { app -> DashAppCell(context, app) }
         }
