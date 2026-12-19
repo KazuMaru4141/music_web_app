@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Item = { title: string; sub?: string; image?: string | null; id?: string };
 type Screen = 'menu' | 'list' | 'cover' | 'now' | 'tracks' | 'rate';
 
-const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', '設定'];
+const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', 'AlbumTank', '設定'];
 
 export default function IpodPage() {
   const [screen, setScreen] = useState<Screen>('menu');
@@ -41,6 +41,10 @@ export default function IpodPage() {
       } else if (name === 'これから') {
         const d = await (await fetch('/api/upcoming', { cache: 'no-store' })).json();
         setItems((d.releases || []).slice(0, 50).map((r: any) => ({ title: r.title, sub: `${r.release_date} ${r.artist_name}`, id: r.spotify_album_id })));
+        setScreen('list');
+      } else if (name === 'AlbumTank') {
+        const d = await (await fetch('/api/album-tank?limit=100', { cache: 'no-store' })).json();
+        setItems((d.tracks || []).map((t: any) => ({ title: t.name, sub: `${t.artist} ・ ${t.album}`, image: t.image, id: t.id })));
         setScreen('list');
       } else if (name === 'Now Playing') {
         const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
@@ -83,10 +87,14 @@ export default function IpodPage() {
     }
     const it = items[idx];
     if (it?.id) {
-      await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});
-      setMsg('再生開始');
+      if (title === 'AlbumTank') {
+        await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${it.id}` }) }).catch(() => {});
+      } else {
+        await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});
+      }
+      setMsg(`再生開始: ${it.title}`);
     }
-  }, [screen, menuIdx, loadList, items, idx, stars]);
+  }, [screen, menuIdx, loadList, items, idx, stars, title]);
 
 
   const selectedTrack = () => (now?.album_tracks || [])[idx];
@@ -169,8 +177,8 @@ export default function IpodPage() {
               <span>{m}</span><span>›</span>
             </div>
           ))}
-          {screen === 'list' && items.slice(Math.max(0, idx - 3), idx + 6).map((it, k) => {
-            const i = Math.max(0, idx - 3) + k;
+          {screen === 'list' && items.slice(Math.max(0, Math.min(idx - 2, items.length - 6)), Math.max(0, Math.min(idx - 2, items.length - 6)) + 6).map((it, k) => {
+            const i = Math.max(0, Math.min(idx - 2, items.length - 6)) + k;
             return (
               <div key={i} style={{ padding: '2.8vw 3.5vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c' }}>
                 <div style={{ fontSize: '4.6vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
