@@ -59,6 +59,7 @@ export default function BestRankBadge({
     artistName?: string;
 }) {
     const [rank, setRank] = useState<{ year: number; rank: number; total: number } | null>(null);
+    const [allTimeRank, setAllTimeRank] = useState<number | null>(null);
 
     const cohortYear = (() => {
         if (!releaseDate) return null;
@@ -123,12 +124,43 @@ export default function BestRankBadge({
         };
     }, [albumId, cohortYear, albumScore, albumTitle, artistName]);
 
-    if (!rank) return null;
+    useEffect(() => {
+        if (!albumId) { setAllTimeRank(null); return; }
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch('/api/best?year=all', { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                const albums: any[] = data.albums || [];
+                let idx = albums.findIndex((a) => a.id === albumId);
+                if (idx < 0 && albumTitle) {
+                    const t = normalizeKey(albumTitle);
+                    const ar = artistName ? normalizeKey(artistName) : null;
+                    idx = albums.findIndex((a) => normalizeKey(a.name || '') === t && (!ar || normalizeKey(a.artist || '') === ar));
+                }
+                if (!cancelled) setAllTimeRank(idx >= 0 && idx < 100 ? idx + 1 : null);
+            } catch { /* badge is optional */ }
+        })();
+        return () => { cancelled = true; };
+    }, [albumId, albumScore, albumTitle, artistName]);
+
+    if (!rank && !allTimeRank) return null;
 
     return (
-        <span className="px-2 py-0.5 acc-soft text-[10px] rounded-full border border-white/20 font-bold inline-flex items-center gap-1">
-            <Trophy size={10} />
-            {rank.year} Best #{rank.rank}
-        </span>
+        <>
+            {rank && (
+                <span className="px-2 py-0.5 acc-soft text-[10px] rounded-full border border-white/20 font-bold inline-flex items-center gap-1">
+                    <Trophy size={10} />
+                    {rank.year} Best #{rank.rank}
+                </span>
+            )}
+            {allTimeRank && (
+                <span className="px-2 py-0.5 text-[10px] rounded-full border border-amber-300/50 bg-amber-400/20 text-amber-100 font-bold inline-flex items-center gap-1">
+                    <Trophy size={10} />
+                    All-Time #{allTimeRank}
+                </span>
+            )}
+        </>
     );
 }
