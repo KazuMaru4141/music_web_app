@@ -197,7 +197,7 @@ export default function IpodPage() {
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
-            <div key={m} style={{ padding: '3.6vw 4vw', fontSize: '5.2vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : (dark ? '#e8ece8' : '#1c241c'), display: 'flex', justifyContent: 'space-between' }}>
+            <div key={m} style={{ padding: '2.4vw 4vw', fontSize: '4.8vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : (dark ? '#e8ece8' : '#1c241c'), display: 'flex', justifyContent: 'space-between' }}>
               <span>{m}</span><span>›</span>
             </div>
           ))}
@@ -247,6 +247,9 @@ export default function IpodPage() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '3.8vw', marginTop: '1.5vw', opacity: .8 }}>
                 <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
+              </div>
+              {now.stats && <div style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75 }}>再生 曲{now.stats.track}回 ・ アルバム{now.stats.album}回 ・ 今日{now.stats.today}曲</div>
+              <div style={{ display: 'none' }}>
               </div>
             </div>
           )}
