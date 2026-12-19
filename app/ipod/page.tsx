@@ -104,9 +104,11 @@ export default function IpodPage() {
     setMsg(res && res.ok ? `キュー追加: ${t.name}` : 'キュー追加失敗');
   };
   const tankSelected = async () => {
-    const t = selectedTrack(); if (!t) return;
-    const res = await fetch('/api/album-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_ids: [t.id] }) }).catch(() => null);
-    setMsg(res && res.ok ? `Tank追加: ${t.name}` : 'Tank追加失敗');
+    if (!now?.album_id) return;
+    const res = await fetch('/api/album-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_ids: [now.album_id] }) }).catch(() => null);
+    let added = 0;
+    try { const d = res ? await res.clone().json() : null; added = d?.total_added ?? 0; } catch {}
+    setMsg(res && res.ok ? `Tank追加: ${now.album} 人気上位・未採点${added}曲` : 'Tank追加失敗');
   };
 
 
