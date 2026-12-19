@@ -65,7 +65,7 @@ export default function IpodPage() {
     if (screen === 'rate') {
       try {
         const res = await fetch('/api/player/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: now, rating: stars }) });
-        setMsg(res.ok ? `★${stars} 保存したよ` : '保存失敗');
+        if (res.ok) { setNow((n: any) => n ? { ...n, rating: stars, album_tracks: (n.album_tracks || []).map((t: any) => t.id === n.id ? { ...t, rating: stars } : t) } : n); setMsg(`★${stars} 保存したよ`); } else setMsg('保存失敗');
       } catch { setMsg('保存失敗'); }
       setScreen('now'); return;
     }
