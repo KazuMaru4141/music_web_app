@@ -1,7 +1,13 @@
 package com.kazmaru.musicwidget
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.CalendarContract
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -111,6 +117,10 @@ fun HomeTab(context: Context) {
             ?: DEFAULT_CATEGORIES.keys.toList()
     }
     var category by remember { mutableStateOf(categories.first()) }
+    var schedule by remember { mutableStateOf("読み込み中…") }
+    LaunchedEffect(Unit) {
+        schedule = withContext(Dispatchers.IO) { loadTodaySchedule(context) }
+    }
     val apps = remember(category) {
         val saved = prefs.getString("apps_$category", null)
         if (saved.isNullOrBlank()) DEFAULT_CATEGORIES[category] ?: emptyList()
@@ -122,7 +132,7 @@ fun HomeTab(context: Context) {
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DashCard("天気", "接続先未定", Modifier.weight(1f))
-            DashCard("今日の予定", "カレンダー連携予定", Modifier.weight(1f))
+            DashCard("今日の予定", schedule, Modifier.weight(1f))
             DashCard("歩数・体重", "連携予定", Modifier.weight(1f))
         }
         Spacer(Modifier.weight(1f))
@@ -204,4 +214,34 @@ private fun fetchJson(url: String): String {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 8000; conn.readTimeout = 8000
     return conn.inputStream.bufferedReader().use { it.readText() }
+}
+
+
+private fun loadTodaySchedule(context: Context): String {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+        (context as? ComponentActivity)?.let {
+            ActivityCompat.requestPermissions(it, arrayOf(Manifest.permission.READ_CALENDAR), 1001)
+        }
+        return "カレンダー権限を許可してね"
+    }
+    val start = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0)
+    }.timeInMillis
+    val end = start + 24 * 60 * 60 * 1000
+    val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        .appendPath(start.toString()).appendPath(end.toString()).build()
+    val cursor = context.contentResolver.query(uri,
+        arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY),
+        null, null, CalendarContract.Instances.BEGIN + " ASC") ?: return "予定なし"
+    val lines = mutableListOf<String>()
+    cursor.use {
+        while (it.moveToNext() && lines.size < 4) {
+            val title = it.getString(0) ?: continue
+            val begin = it.getLong(1)
+            val allDay = it.getInt(2) == 1
+            val time = if (allDay) "終日" else SimpleDateFormat("HH:mm", Locale.JAPAN).format(Date(begin))
+            lines.add("$time $title")
+        }
+    }
+    return if (lines.isEmpty()) "予定なし" else lines.joinToString("\n")
 }
