@@ -125,8 +125,8 @@ fun HomeTab(context: Context) {
             DashCard("今日の予定", "カレンダー連携予定", Modifier.weight(1f))
             DashCard("歩数・体重", "連携予定", Modifier.weight(1f))
         }
-        Spacer(Modifier.height(16.dp))
-        LazyVerticalGrid(columns = GridCells.Fixed(6), modifier = Modifier.weight(1f),
+        Spacer(Modifier.weight(1f))
+        LazyVerticalGrid(columns = GridCells.Fixed(6), modifier = Modifier.wrapContentHeight(),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(apps) { app -> DashAppCell(context, app) }
         }
@@ -173,12 +173,22 @@ fun MusicTab() {
         text = withContext(Dispatchers.IO) {
             val sb = StringBuilder()
             runCatching {
-                val picks = JSONObject(fetchJson("$API_BASE/api/daily-picks"))
-                sb.append("今日の1枚\n").append(picks.toString(2)).append("\n\n")
+                val picks = JSONObject(fetchJson("$API_BASE/api/daily-picks")).optJSONArray("picks")
+                sb.append("今日の1枚\n")
+                if (picks != null) for (i in 0 until picks.length()) {
+                    val o = picks.getJSONObject(i)
+                    sb.append("・").append(o.optString("artist_name")).append("『").append(o.optString("title")).append("』\n")
+                }
+                sb.append("\n")
             }.onFailure { sb.append("今日の1枚: 取得失敗\n\n") }
             runCatching {
-                val up = JSONObject(fetchJson("$API_BASE/api/upcoming"))
-                sb.append("これからの発売予定\n").append(up.toString(2))
+                val rel = JSONObject(fetchJson("$API_BASE/api/upcoming")).optJSONArray("releases")
+                sb.append("これからの発売予定\n")
+                if (rel != null) for (i in 0 until minOf(rel.length(), 10)) {
+                    val o = rel.getJSONObject(i)
+                    sb.append("・").append(o.optString("release_date")).append(" ")
+                        .append(o.optString("artist_name")).append("『").append(o.optString("title")).append("』\n")
+                }
             }.onFailure { sb.append("発売予定: 取得失敗") }
             sb.toString()
         }
