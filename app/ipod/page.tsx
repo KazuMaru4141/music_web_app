@@ -200,7 +200,7 @@ export default function IpodPage() {
               </div>
             </div>
           )}
-          {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, idx - 3), idx + 6).map((t: any, k: number) => {
+          {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, idx - 3), idx + 5).map((t: any, k: number) => {
             const i = Math.max(0, idx - 3) + k;
             return (
               <div key={t.id} style={{ padding: '2.8vw 3.5vw', fontSize: '4.4vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
@@ -208,7 +208,7 @@ export default function IpodPage() {
               </div>
             );
           })}
-          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: '2vw', left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', opacity: .75 }}>⏮ キュー追加　⏭ Tank追加　真ん中 星評価</div>}
+          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮ キュー追加　⏭ Tank追加　真ん中 星評価</div>}
           {screen === 'rate' && (
             <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
