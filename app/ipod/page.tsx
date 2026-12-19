@@ -110,20 +110,20 @@ export default function IpodPage() {
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
         <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', height: '54dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
-          <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: 14, display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
-            <div key={m} style={{ padding: '15px 16px', fontSize: 21, background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+            <div key={m} style={{ padding: '3.6vw 4vw', fontSize: '5.2vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
               <span>{m}</span><span>›</span>
             </div>
           ))}
           {screen === 'list' && items.slice(Math.max(0, idx - 3), idx + 6).map((it, k) => {
             const i = Math.max(0, idx - 3) + k;
             return (
-              <div key={i} style={{ padding: '7px 12px', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c' }}>
-                <div style={{ fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
-                <div style={{ fontSize: 11, opacity: .75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</div>
+              <div key={i} style={{ padding: '2.8vw 3.5vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c' }}>
+                <div style={{ fontSize: '4.6vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
+                <div style={{ fontSize: '3.6vw', opacity: .75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</div>
               </div>
             );
           })}
@@ -136,31 +136,31 @@ export default function IpodPage() {
                   const center = o === 0;
                   return (
                     <div key={o} style={{ transform: `rotateY(${o * -38}deg) scale(${center ? 1 : .78})`, margin: '0 -8px', zIndex: 5 - Math.abs(o), textAlign: 'center' }}>
-                      {it.image ? <img src={it.image} alt="" style={{ width: center ? 190 : 130, height: center ? 190 : 130, objectFit: 'cover', borderRadius: 4, boxShadow: '0 18px 24px rgba(0,0,0,.6)' }} />
-                        : <div style={{ width: center ? 190 : 130, height: center ? 190 : 130, background: '#333', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>♪</div>}
+                      {it.image ? <img src={it.image} alt="" style={{ width: center ? '48vw' : '33vw', height: center ? '48vw' : '33vw', objectFit: 'cover', borderRadius: 4, boxShadow: '0 18px 24px rgba(0,0,0,.6)' }} />
+                        : <div style={{ width: center ? '48vw' : '33vw', height: center ? '48vw' : '33vw', background: '#333', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>♪</div>}
                     </div>
                   );
                 })}
               </div>
-              <div style={{ marginTop: 18, fontWeight: 700, padding: '0 12px', textAlign: 'center' }}>{items[idx]?.title}</div>
+              <div style={{ marginTop: 18, fontWeight: 700, fontSize: '5vw', padding: '0 3vw', textAlign: 'center' }}>{items[idx]?.title}</div>
               <div style={{ fontSize: 12, opacity: .8 }}>{items[idx]?.sub}</div>
             </div>
           )}
           {screen === 'now' && now && (
-            <div style={{ padding: 14, display: 'flex', gap: 12 }}>
-              {now.image && <img src={now.image} alt="" style={{ width: 168, height: 168, borderRadius: 6, objectFit: 'cover' }} />}
+            <div style={{ padding: '4vw', display: 'flex', gap: '4vw' }}>
+              {now.image && <img src={now.image} alt="" style={{ width: '42vw', height: '42vw', borderRadius: 6, objectFit: 'cover' }} />}
               <div>
-                <div style={{ fontWeight: 800, fontSize: 23 }}>{now.name}</div>
-                <div style={{ fontSize: 13 }}>{now.artist}</div>
-                <div style={{ fontSize: 12, opacity: .75 }}>{now.album}</div>
-                <div style={{ marginTop: 8 }}>{'★'.repeat(now.rating || 0)}{'☆'.repeat(6 - (now.rating || 0))}</div>
+                <div style={{ fontWeight: 800, fontSize: '6vw' }}>{now.name}</div>
+                <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
+                <div style={{ fontSize: '4vw', opacity: .75 }}>{now.album}</div>
+                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(now.rating || 0)}{'☆'.repeat(6 - (now.rating || 0))}</div>
               </div>
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, idx - 3), idx + 6).map((t: any, k: number) => {
             const i = Math.max(0, idx - 3) + k;
             return (
-              <div key={t.id} style={{ padding: '7px 12px', fontSize: 14, background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+              <div key={t.id} style={{ padding: '2.8vw 3.5vw', fontSize: '4.4vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
                 <span>{t.id === now.id ? '▶ ' : ''}{i + 1}. {t.name}</span><span>{'★'.repeat(t.rating || 0)}</span>
               </div>
             );
@@ -168,7 +168,7 @@ export default function IpodPage() {
           {screen === 'rate' && (
             <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
-              <div style={{ fontSize: 56, color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
+              <div style={{ fontSize: '14vw', color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
               <div style={{ fontSize: 13, opacity: .75 }}>ホイールで★1〜6、真ん中で保存</div>
             </div>
           )}
