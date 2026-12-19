@@ -123,6 +123,12 @@ export default function IpodPage() {
   };
 
   useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(''), 3000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') move(1);
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') move(-1);
