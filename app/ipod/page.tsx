@@ -109,6 +109,18 @@ export default function IpodPage() {
     setMsg(res && res.ok ? `Tank追加: ${t.name}` : 'Tank追加失敗');
   };
 
+
+  const control = async (action: string) => {
+    await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }).catch(() => null);
+    setTimeout(async () => {
+      try { const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json(); if (d?.id) { setNow(d); fetchedAt.current = Date.now(); setStars(d.rating || 3); } } catch {}
+    }, 600);
+  };
+  const pressTimer = useRef<any>(null);
+  const longPressed = useRef(false);
+  const startPress = (action: string) => { longPressed.current = false; pressTimer.current = setTimeout(() => { longPressed.current = true; void control(action); setMsg(action === 'next' ? '次の曲' : '前の曲'); }, 500); };
+  const endPress = () => { if (pressTimer.current) clearTimeout(pressTimer.current); };
+
   const back = useCallback(() => {
     if (screen === 'rate') setScreen('tracks');
     else if (screen === 'tracks') setScreen('now');
@@ -234,7 +246,7 @@ export default function IpodPage() {
               </div>
             );
           })}
-          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮ キュー追加　⏭ Tank追加　真ん中 星評価</div>}
+          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮キュー ⏭Tank 長押し曲送り 真ん中星評価</div>}
           {screen === 'rate' && (
             <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
@@ -248,9 +260,9 @@ export default function IpodPage() {
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
           style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
           <button onClick={back} style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: 13 }}>MENU</button>
-          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (screen === 'tracks' || screen === 'now') void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
-          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (screen === 'tracks' || screen === 'now') void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
-          <span style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98' }}>▶❚❚</span>
+          <button onPointerDown={(e) => { e.stopPropagation(); startPress('previous'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
+          <button onPointerDown={(e) => { e.stopPropagation(); startPress('next'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
+          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => void control(now?.is_playing ? 'pause' : 'play')} aria-label="再生/一時停止" style={{ position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
           <button onClick={() => void select()} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
         </div>
