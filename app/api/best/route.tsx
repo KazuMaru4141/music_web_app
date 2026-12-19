@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (!allTime) {
         query = query.gte('release_date', from).lte('release_date', to);
     } else {
-        query = query.limit(500);
+        query = query.limit(100);
     }
     const { data, error } = await query;
 
