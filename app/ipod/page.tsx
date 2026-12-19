@@ -1,0 +1,190 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+type Item = { title: string; sub?: string; image?: string | null; id?: string };
+type Screen = 'menu' | 'list' | 'cover' | 'now' | 'tracks' | 'rate';
+
+const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', '設定'];
+
+export default function IpodPage() {
+  const [screen, setScreen] = useState<Screen>('menu');
+  const [menuIdx, setMenuIdx] = useState(0);
+  const [items, setItems] = useState<Item[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [title, setTitle] = useState('DeepDive');
+  const [now, setNow] = useState<any>(null);
+  const [stars, setStars] = useState(3);
+  const [msg, setMsg] = useState('');
+  const wheelRef = useRef<HTMLDivElement>(null);
+  const lastAngle = useRef<number | null>(null);
+  const accum = useRef(0);
+
+  const loadList = useCallback(async (name: string) => {
+    setTitle(name); setIdx(0);
+    try {
+      if (name === 'ベスト') {
+        const d = await (await fetch('/api/best?year=2026', { cache: 'no-store' })).json();
+        setItems((d.albums || []).slice(0, 50).map((a: any) => ({ title: a.name, sub: `${a.artist} ・ ${a.score}`, image: a.image, id: a.id })));
+        setScreen('cover');
+      } else if (name === '今日の1枚') {
+        const d = await (await fetch('/api/daily-picks', { cache: 'no-store' })).json();
+        setItems((d.picks || []).map((p: any) => ({ title: p.title, sub: p.artist_name, image: p.image_url, id: p.spotify_album_id })));
+        setScreen('cover');
+      } else if (name === '金曜チェック') {
+        const d = await (await fetch('/api/checklist', { cache: 'no-store' })).json();
+        setItems((d.items || []).filter((i: any) => !i.heard && !i.skip).slice(0, 50).map((i: any) => ({ title: i.title, sub: i.artist, id: i.spotify_album_id })));
+        setScreen('list');
+      } else if (name === 'これから') {
+        const d = await (await fetch('/api/upcoming', { cache: 'no-store' })).json();
+        setItems((d.releases || []).slice(0, 50).map((r: any) => ({ title: r.title, sub: `${r.release_date} ${r.artist_name}`, id: r.spotify_album_id })));
+        setScreen('list');
+      } else if (name === 'Now Playing') {
+        const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
+        setNow(d); setStars(d.rating || 3); setScreen('now');
+      } else {
+        setItems([{ title: 'iPod風画面 試作', sub: 'ホイール回転で移動' }, { title: 'MENUで戻る', sub: '' }]);
+        setScreen('list');
+      }
+    } catch { setMsg('読み込み失敗'); }
+  }, []);
+
+  const move = useCallback((dir: number) => {
+    if (screen === 'menu') setMenuIdx((v) => Math.min(MENU.length - 1, Math.max(0, v + dir)));
+    else if (screen === 'rate') setStars((v) => Math.min(6, Math.max(1, v + dir)));
+    else if (screen === 'tracks') setIdx((v) => Math.min((now?.album_tracks?.length || 1) - 1, Math.max(0, v + dir)));
+    else setIdx((v) => Math.min(Math.max(items.length - 1, 0), Math.max(0, v + dir)));
+  }, [screen, items.length, now]);
+
+  const select = useCallback(async () => {
+    if (screen === 'menu') { void loadList(MENU[menuIdx]); return; }
+    if (screen === 'now') { setScreen('tracks'); setIdx(0); return; }
+    if (screen === 'tracks') { setScreen('rate'); return; }
+    if (screen === 'rate') {
+      try {
+        const res = await fetch('/api/player/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: now, rating: stars }) });
+        setMsg(res.ok ? `★${stars} 保存したよ` : '保存失敗');
+      } catch { setMsg('保存失敗'); }
+      setScreen('now'); return;
+    }
+    const it = items[idx];
+    if (it?.id) {
+      await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});
+      setMsg('再生開始');
+    }
+  }, [screen, menuIdx, loadList, items, idx, stars]);
+
+  const back = useCallback(() => {
+    if (screen === 'rate') setScreen('tracks');
+    else if (screen === 'tracks') setScreen('now');
+    else setScreen('menu');
+  }, [screen]);
+
+  const onWheelPointer = (e: React.PointerEvent) => {
+    const el = wheelRef.current; if (!el) return;
+    const r = el.getBoundingClientRect();
+    const ang = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+    if (e.type === 'pointerdown') { lastAngle.current = ang; accum.current = 0; return; }
+    if (e.type === 'pointerup' || e.type === 'pointerleave') { lastAngle.current = null; return; }
+    if (lastAngle.current === null) return;
+    let d = ang - lastAngle.current;
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    lastAngle.current = ang;
+    accum.current += d;
+    if (Math.abs(accum.current) > 0.35) { move(accum.current > 0 ? 1 : -1); accum.current = 0; }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') move(1);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') move(-1);
+      if (e.key === 'Enter') void select();
+      if (e.key === 'Escape' || e.key === 'Backspace') back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [move, select, back]);
+
+  return (
+    <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ width: 340, maxWidth: '94vw', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+        <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', height: 300, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
+          <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: 14, display: 'flex', justifyContent: 'space-between' }}>
+            <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
+          </div>
+          {screen === 'menu' && MENU.map((m, i) => (
+            <div key={m} style={{ padding: '9px 12px', fontSize: 17, background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+              <span>{m}</span><span>›</span>
+            </div>
+          ))}
+          {screen === 'list' && items.slice(Math.max(0, idx - 3), idx + 6).map((it, k) => {
+            const i = Math.max(0, idx - 3) + k;
+            return (
+              <div key={i} style={{ padding: '7px 12px', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c' }}>
+                <div style={{ fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
+                <div style={{ fontSize: 11, opacity: .75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</div>
+              </div>
+            );
+          })}
+          {screen === 'cover' && (
+            <div style={{ height: 258, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
+              <div style={{ display: 'flex', alignItems: 'center', perspective: 600 }}>
+                {[-2, -1, 0, 1, 2].map((o) => {
+                  const it = items[idx + o];
+                  if (!it) return <div key={o} style={{ width: 56 }} />;
+                  const center = o === 0;
+                  return (
+                    <div key={o} style={{ transform: `rotateY(${o * -38}deg) scale(${center ? 1 : .78})`, margin: '0 -8px', zIndex: 5 - Math.abs(o), textAlign: 'center' }}>
+                      {it.image ? <img src={it.image} alt="" style={{ width: center ? 120 : 84, height: center ? 120 : 84, objectFit: 'cover', borderRadius: 4, boxShadow: '0 18px 24px rgba(0,0,0,.6)' }} />
+                        : <div style={{ width: center ? 120 : 84, height: center ? 120 : 84, background: '#333', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>♪</div>}
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ marginTop: 18, fontWeight: 700, padding: '0 12px', textAlign: 'center' }}>{items[idx]?.title}</div>
+              <div style={{ fontSize: 12, opacity: .8 }}>{items[idx]?.sub}</div>
+            </div>
+          )}
+          {screen === 'now' && now && (
+            <div style={{ padding: 14, display: 'flex', gap: 12 }}>
+              {now.image && <img src={now.image} alt="" style={{ width: 110, height: 110, borderRadius: 6, objectFit: 'cover' }} />}
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 17 }}>{now.name}</div>
+                <div style={{ fontSize: 13 }}>{now.artist}</div>
+                <div style={{ fontSize: 12, opacity: .75 }}>{now.album}</div>
+                <div style={{ marginTop: 8 }}>{'★'.repeat(now.rating || 0)}{'☆'.repeat(6 - (now.rating || 0))}</div>
+              </div>
+            </div>
+          )}
+          {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, idx - 3), idx + 6).map((t: any, k: number) => {
+            const i = Math.max(0, idx - 3) + k;
+            return (
+              <div key={t.id} style={{ padding: '7px 12px', fontSize: 14, background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+                <span>{t.id === now.id ? '▶ ' : ''}{i + 1}. {t.name}</span><span>{'★'.repeat(t.rating || 0)}</span>
+              </div>
+            );
+          })}
+          {screen === 'rate' && (
+            <div style={{ height: 258, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
+              <div style={{ fontSize: 44, color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
+              <div style={{ fontSize: 13, opacity: .75 }}>ホイールで★1〜6、真ん中で保存</div>
+            </div>
+          )}
+          {msg && <div style={{ position: 'absolute', bottom: 6, left: 0, right: 0, textAlign: 'center', fontSize: 12 }}>{msg}</div>}
+        </div>
+
+        <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
+          style={{ width: 220, height: 220, margin: '26px auto 6px', borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
+          <button onClick={back} style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: 13 }}>MENU</button>
+          <span style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏮</span>
+          <span style={{ position: 'absolute', right: 18, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98' }}>⏭</span>
+          <span style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98' }}>▶❚❚</span>
+          <button onClick={() => void select()} aria-label="決定"
+            style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 82, height: 82, borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
+        </div>
+      </div>
+    </main>
+  );
+}
