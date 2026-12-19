@@ -16,6 +16,8 @@ export default function IpodPage() {
   const [now, setNow] = useState<any>(null);
   const [stars, setStars] = useState(3);
   const [msg, setMsg] = useState('');
+  const [dark, setDark] = useState(false);
+  useEffect(() => { setDark(localStorage.getItem('ipod-dark') === '1'); }, []);
   const [tick, setTick] = useState(0);
   const fetchedAt = useRef(0);
   const saveTimer = useRef<any>(null);
@@ -50,11 +52,11 @@ export default function IpodPage() {
         const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
         setNow(d); fetchedAt.current = Date.now(); setStars(d.rating || 3); setScreen('now');
       } else {
-        setItems([{ title: 'iPod風画面 試作', sub: 'ホイール回転で移動' }, { title: 'MENUで戻る', sub: '' }]);
+        setItems([{ title: `白黒切り替え: ${dark ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
         setScreen('list');
       }
     } catch { setMsg('読み込み失敗'); }
-  }, []);
+  }, [dark]);
 
   const move = useCallback((dir: number) => {
     if (screen === 'now') {
@@ -86,6 +88,11 @@ export default function IpodPage() {
       setScreen('now'); return;
     }
     const it = items[idx];
+    if (title === '設定' && idx === 0) {
+      const nd = !dark; setDark(nd); localStorage.setItem('ipod-dark', nd ? '1' : '0');
+      setItems([{ title: `白黒切り替え: ${nd ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
+      return;
+    }
     if (it?.id) {
       if (title === 'AlbumTank') {
         await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${it.id}` }) }).catch(() => {});
@@ -94,7 +101,7 @@ export default function IpodPage() {
       }
       setMsg(`再生開始: ${it.title}`);
     }
-  }, [screen, menuIdx, loadList, items, idx, stars, title]);
+  }, [screen, menuIdx, loadList, items, idx, stars, title, dark]);
 
 
   const selectedTrack = () => screen === 'now' ? now : (now?.album_tracks || [])[idx];
@@ -181,20 +188,20 @@ export default function IpodPage() {
 
   return (
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
-      <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
-        <div style={{ background: '#e8f0e4', borderRadius: 8, border: '2px solid #9aa39b', height: '54dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: '#1c241c', fontFamily: 'sans-serif' }}>
+      <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '54dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
-            <div key={m} style={{ padding: '3.6vw 4vw', fontSize: '5.2vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+            <div key={m} style={{ padding: '3.6vw 4vw', fontSize: '5.2vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : (dark ? '#e8ece8' : '#1c241c'), display: 'flex', justifyContent: 'space-between' }}>
               <span>{m}</span><span>›</span>
             </div>
           ))}
           {screen === 'list' && items.slice(Math.max(0, Math.min(idx - 2, items.length - 6)), Math.max(0, Math.min(idx - 2, items.length - 6)) + 6).map((it, k) => {
             const i = Math.max(0, Math.min(idx - 2, items.length - 6)) + k;
             return (
-              <div key={i} style={{ padding: '2.8vw 3.5vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c' }}>
+              <div key={i} style={{ padding: '2.8vw 3.5vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : (dark ? '#e8ece8' : '#1c241c') }}>
                 <div style={{ fontSize: '4.6vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
                 <div style={{ fontSize: '3.6vw', opacity: .75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</div>
               </div>
@@ -243,7 +250,7 @@ export default function IpodPage() {
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + 6).map((t: any, k: number) => {
             const i = Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + k;
             return (
-              <div key={t.id} style={{ padding: '2.8vw 3.5vw', fontSize: '4.4vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : '#1c241c', display: 'flex', justifyContent: 'space-between' }}>
+              <div key={t.id} style={{ padding: '2.8vw 3.5vw', fontSize: '4.4vw', background: i === idx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === idx ? '#fff' : (dark ? '#e8ece8' : '#1c241c'), display: 'flex', justifyContent: 'space-between' }}>
                 <span>{t.id === now.id ? '▶ ' : ''}{i + 1}. {t.name}</span><span>{'★'.repeat(t.rating || 0)}</span>
               </div>
             );
@@ -260,7 +267,7 @@ export default function IpodPage() {
         </div>
 
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
-          style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
+          style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: dark ? 'radial-gradient(circle,#3a3a40,#17171a)' : 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
           <button onClick={back} style={{ position: 'absolute', top: 2, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: '4.6vw', padding: '3vw 5vw' }}>MENU</button>
           <button onPointerDown={(e) => { e.stopPropagation(); startPress('previous'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
           <button onPointerDown={(e) => { e.stopPropagation(); startPress('next'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
