@@ -18,6 +18,7 @@ export default function IpodPage() {
   const [msg, setMsg] = useState('');
   const [dark, setDark] = useState(false);
   useEffect(() => { setDark(localStorage.getItem('ipod-dark') === '1'); }, []);
+  useEffect(() => { void loadListRef.current('Now Playing'); }, []);
   const [tick, setTick] = useState(0);
   const fetchedAt = useRef(0);
   const saveTimer = useRef<any>(null);
@@ -58,6 +59,8 @@ export default function IpodPage() {
     } catch { setMsg('読み込み失敗'); }
   }, [dark]);
 
+  const loadListRef = useRef(loadList);
+  loadListRef.current = loadList;
   const move = useCallback((dir: number) => {
     if (screen === 'now') {
       setStars((v) => {
