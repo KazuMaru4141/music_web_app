@@ -13,19 +13,24 @@ import { supabase } from '@/lib/supabase';
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const now = new Date();
+    const allTime = searchParams.get('year') === 'all';
     const parsed = parseInt(searchParams.get('year') || '', 10);
     const year = Number.isFinite(parsed) ? parsed : now.getFullYear();
 
     const from = `${year - 1}-12-01`;
     const to = `${year}-11-30`;
 
-    const { data, error } = await supabase
+    let query = supabase
         .from('albums')
         .select('*, artists(name)')
         .gte('score', 60)
-        .gte('release_date', from)
-        .lte('release_date', to)
         .order('score', { ascending: false });
+    if (!allTime) {
+        query = query.gte('release_date', from).lte('release_date', to);
+    } else {
+        query = query.limit(500);
+    }
+    const { data, error } = await query;
 
     if (error) {
         console.error('Best candidates fetch failed:', error);
@@ -55,5 +60,5 @@ export async function GET(req: NextRequest) {
             url: a.url ?? `https://open.spotify.com/album/${a.id}`,
         }));
 
-    return NextResponse.json({ year, from, to, total, albums });
+    return NextResponse.json({ year: allTime ? 'all' : year, from, to, total, albums });
 }
