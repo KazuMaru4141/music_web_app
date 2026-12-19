@@ -175,3 +175,28 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: error.message || 'Failed to add to AlbumTank' }, { status: 500, headers: CORS_HEADERS });
     }
 }
+
+// GET /api/album-tank?limit=50&offset=0 — list AlbumTank tracks (iPod screen)
+export async function GET(req: NextRequest) {
+    const token = await getValidAccessToken();
+    if (!token) return NextResponse.json({ error: 'no token' }, { status: 401 });
+    spotifyApi.setAccessToken(token);
+    const limit = Math.min(100, Math.max(1, Number(req.nextUrl.searchParams.get('limit')) || 50));
+    const offset = Math.max(0, Number(req.nextUrl.searchParams.get('offset')) || 0);
+    try {
+        const res = await spotifyApi.getPlaylistTracks(ALBUM_TANK_PLAYLIST_ID, { limit, offset });
+        const tracks = (res.body.items || [])
+            .filter((i: any) => i.track?.id)
+            .map((i: any) => ({
+                id: i.track.id,
+                name: i.track.name,
+                artist: (i.track.artists || []).map((a: any) => a.name).join(', '),
+                album: i.track.album?.name || '',
+                image: i.track.album?.images?.[0]?.url || null,
+                added_at: i.added_at,
+            }));
+        return NextResponse.json({ total: res.body.total, tracks });
+    } catch (e: any) {
+        return NextResponse.json({ error: e?.message || 'failed' }, { status: 500 });
+    }
+}
