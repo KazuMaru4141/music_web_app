@@ -97,7 +97,7 @@ export default function IpodPage() {
   }, [screen, menuIdx, loadList, items, idx, stars, title]);
 
 
-  const selectedTrack = () => (now?.album_tracks || [])[idx];
+  const selectedTrack = () => screen === 'now' ? now : (now?.album_tracks || [])[idx];
   const queueSelected = async () => {
     const t = selectedTrack(); if (!t) return;
     const res = await fetch('/api/player/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) }).catch(() => null);
@@ -248,8 +248,8 @@ export default function IpodPage() {
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
           style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
           <button onClick={back} style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: 13 }}>MENU</button>
-          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (screen === 'tracks') void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
-          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (screen === 'tracks') void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
+          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (screen === 'tracks' || screen === 'now') void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
+          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (screen === 'tracks' || screen === 'now') void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
           <span style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98' }}>▶❚❚</span>
           <button onClick={() => void select()} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
