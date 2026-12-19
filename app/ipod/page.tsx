@@ -16,6 +16,8 @@ export default function IpodPage() {
   const [now, setNow] = useState<any>(null);
   const [stars, setStars] = useState(3);
   const [msg, setMsg] = useState('');
+  const [tick, setTick] = useState(0);
+  const fetchedAt = useRef(0);
   const wheelRef = useRef<HTMLDivElement>(null);
   const lastAngle = useRef<number | null>(null);
   const accum = useRef(0);
@@ -41,7 +43,7 @@ export default function IpodPage() {
         setScreen('list');
       } else if (name === 'Now Playing') {
         const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
-        setNow(d); setStars(d.rating || 3); setScreen('now');
+        setNow(d); fetchedAt.current = Date.now(); setStars(d.rating || 3); setScreen('now');
       } else {
         setItems([{ title: 'iPod風画面 試作', sub: 'ホイール回転で移動' }, { title: 'MENUで戻る', sub: '' }]);
         setScreen('list');
@@ -106,6 +108,24 @@ export default function IpodPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [move, select, back]);
 
+
+  useEffect(() => {
+    if (screen !== 'now' && screen !== 'tracks') return;
+    const poll = async () => {
+      try {
+        const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
+        if (d && d.id) { setNow(d); fetchedAt.current = Date.now(); }
+      } catch {}
+    };
+    const iv = setInterval(poll, 5000);
+    const tv = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => { clearInterval(iv); clearInterval(tv); };
+  }, [screen]);
+
+  const progressMs = now ? Math.min(now.duration_ms || 0, (now.progress_ms || 0) + (now.is_playing ? Date.now() - fetchedAt.current : 0)) : 0;
+  const fmt = (ms: number) => { const sec = Math.floor(ms / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+  void tick;
+
   return (
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
@@ -154,6 +174,18 @@ export default function IpodPage() {
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
                 <div style={{ fontSize: '4vw', opacity: .75 }}>{now.album}</div>
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(now.rating || 0)}{'☆'.repeat(6 - (now.rating || 0))}</div>
+              </div>
+            </div>
+          )}
+          {screen === 'now' && now && (
+            <div style={{ padding: '2vw 5vw' }}>
+              <div style={{ height: '2.2vw', background: '#c8d2c2', borderRadius: '1vw', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${now.duration_ms ? (progressMs / now.duration_ms) * 100 : 0}%`, background: 'linear-gradient(#7fae6a,#4e7d3a)' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '3.8vw', marginTop: '1.5vw', opacity: .8 }}>
+                <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
+              </div>
+
               </div>
             </div>
           )}
