@@ -18,6 +18,7 @@ export default function IpodPage() {
   const [msg, setMsg] = useState('');
   const [tick, setTick] = useState(0);
   const fetchedAt = useRef(0);
+  const saveTimer = useRef<any>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
   const lastAngle = useRef<number | null>(null);
   const accum = useRef(0);
@@ -52,7 +53,18 @@ export default function IpodPage() {
   }, []);
 
   const move = useCallback((dir: number) => {
-    if (screen === 'menu') setMenuIdx((v) => Math.min(MENU.length - 1, Math.max(0, v + dir)));
+    if (screen === 'now') {
+      setStars((v) => {
+        const nv = Math.min(6, Math.max(1, v + dir));
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(async () => {
+          const res = await fetch('/api/player/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: now, rating: nv }) }).catch(() => null);
+          if (res && res.ok) { setNow((n: any) => n ? { ...n, rating: nv } : n); setMsg(`★${nv} 保存したよ`); }
+        }, 800);
+        return nv;
+      });
+    }
+    else if (screen === 'menu') setMenuIdx((v) => Math.min(MENU.length - 1, Math.max(0, v + dir)));
     else if (screen === 'rate') setStars((v) => Math.min(6, Math.max(1, v + dir)));
     else if (screen === 'tracks') setIdx((v) => Math.min((now?.album_tracks?.length || 1) - 1, Math.max(0, v + dir)));
     else setIdx((v) => Math.min(Math.max(items.length - 1, 0), Math.max(0, v + dir)));
@@ -127,7 +139,7 @@ export default function IpodPage() {
     const poll = async () => {
       try {
         const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
-        if (d && d.id) { setNow(d); fetchedAt.current = Date.now(); }
+        if (d && d.id) { setNow((prev: any) => { if (!prev || prev.id !== d.id) setStars(d.rating || 3); return d; }); fetchedAt.current = Date.now(); }
       } catch {}
     };
     const iv = setInterval(poll, 5000);
@@ -186,7 +198,7 @@ export default function IpodPage() {
                 <div style={{ fontWeight: 800, fontSize: '6vw' }}>{now.name}</div>
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
                 <div style={{ fontSize: '4vw', opacity: .75 }}>{now.album}</div>
-                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(now.rating || 0)}{'☆'.repeat(6 - (now.rating || 0))}</div>
+                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
             </div>
           )}
