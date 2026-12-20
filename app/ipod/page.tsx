@@ -320,7 +320,7 @@ export default function IpodPage() {
             <span style={{ position: 'absolute', top: '0.7vw', left: hold ? '7.5vw' : '0.7vw', width: '5.6vw', height: '4.6vw', borderRadius: '2.3vw', background: '#fdfdfd', transition: 'left 0.15s ease', boxShadow: '0 1px 3px rgba(0,0,0,.4)' }} />
           </button>
         </div>
-        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.45)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.15s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
+        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '49dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.6)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.15s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>{hold ? '🔒 ' : ''}▰▰▰</span>
           </div>
@@ -339,7 +339,7 @@ export default function IpodPage() {
             );
           })}
           {screen === 'cover' && (
-            <div style={{ height: 'calc(52dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
+            <div style={{ height: 'calc(49dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
               <div style={{ display: 'flex', alignItems: 'center', perspective: 600 }}>
                 {[-2, -1, 0, 1, 2].map((o) => {
                   const it = items[idx + o];
@@ -399,7 +399,7 @@ export default function IpodPage() {
           })}
           {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮キュー ⏭Tank 長押し曲送り 真ん中星評価</div>}
           {screen === 'rate' && (
-            <div style={{ height: 'calc(52dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ height: 'calc(49dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
               <div style={{ fontSize: '14vw', color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
               <div style={{ fontSize: 13, opacity: .75 }}>ホイールで★1〜6、真ん中で保存</div>
