@@ -18,6 +18,28 @@ export default function IpodPage() {
   const [msg, setMsg] = useState('');
   const [dark, setDark] = useState(false);
   const [showMonth, setShowMonth] = useState(false);
+  const [clickSound, setClickSound] = useState(true);
+  useEffect(() => { setClickSound(localStorage.getItem('ipod-click') !== '0'); }, []);
+  const audioCtxRef = useRef<any>(null);
+  const unlockAudio = () => {
+    if (!audioCtxRef.current) { const AC = window.AudioContext || (window as any).webkitAudioContext; if (AC) audioCtxRef.current = new AC(); }
+    if (audioCtxRef.current?.state === 'suspended') audioCtxRef.current.resume().catch(() => {});
+  };
+  const triggerTick = () => {
+    if (!clickSound) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(8);
+    const ctx = audioCtxRef.current;
+    if (!ctx || ctx.state !== 'running') return;
+    const nowT = ctx.currentTime;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1800, nowT);
+    osc.frequency.exponentialRampToValueAtTime(600, nowT + 0.012);
+    gain.gain.setValueAtTime(0.08, nowT);
+    gain.gain.exponentialRampToValueAtTime(0.001, nowT + 0.015);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(nowT); osc.stop(nowT + 0.016);
+  };
   const [muted, setMuted] = useState(false);
   const [badges, setBadges] = useState<string[]>([]);
   useEffect(() => {
@@ -84,7 +106,7 @@ export default function IpodPage() {
         const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
         setNow(d); fetchedAt.current = Date.now(); setStars(d.rating || 3); setScreen('now');
       } else {
-        setItems([{ title: `白黒切り替え: ${dark ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
+        setItems([{ title: `白黒切り替え: ${dark ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: `カチッ音・バイブ: ${clickSound ? 'ON' : 'OFF'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
         setScreen('list');
       }
     } catch { setMsg('読み込み失敗'); }
@@ -129,9 +151,14 @@ export default function IpodPage() {
       setScreen('cover');
       return;
     }
+    if (title === '設定' && idx === 1) {
+      const nc = !clickSound; setClickSound(nc); localStorage.setItem('ipod-click', nc ? '1' : '0');
+      setItems([{ title: `白黒切り替え: ${dark ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: `カチッ音・バイブ: ${nc ? 'ON' : 'OFF'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
+      return;
+    }
     if (title === '設定' && idx === 0) {
       const nd = !dark; setDark(nd); localStorage.setItem('ipod-dark', nd ? '1' : '0');
-      setItems([{ title: `白黒切り替え: ${nd ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
+      setItems([{ title: `白黒切り替え: ${nd ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: `カチッ音・バイブ: ${clickSound ? 'ON' : 'OFF'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
       return;
     }
     if (it?.id) {
@@ -194,7 +221,7 @@ export default function IpodPage() {
     const dy = e.clientY - (r.top + r.height / 2);
     const ang = Math.atan2(dy, dx);
     const dist = Math.hypot(dx, dy) / (r.width / 2);
-    if (e.type === 'pointerdown') {
+    if (e.type === 'pointerdown') { unlockAudio();
       lastAngle.current = ang; accum.current = 0;
       downInfo.current = { ang, dist, moved: false, time: Date.now() };
       if (dist > 0.55 && Math.abs(Math.abs(ang) - Math.PI) < 0.6) startPress('previous');
@@ -219,7 +246,7 @@ export default function IpodPage() {
     if (d < -Math.PI) d += Math.PI * 2;
     lastAngle.current = ang;
     accum.current += d;
-    if (Math.abs(accum.current) > 0.35) { if (downInfo.current) downInfo.current.moved = true; endPress(); move(accum.current > 0 ? 1 : -1); accum.current = 0; }
+    if (Math.abs(accum.current) > 0.35) { if (downInfo.current) downInfo.current.moved = true; endPress(); triggerTick(); move(accum.current > 0 ? 1 : -1); accum.current = 0; }
   };
 
   useEffect(() => {
