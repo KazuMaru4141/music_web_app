@@ -375,7 +375,7 @@ export default function IpodPage() {
                 <div style={{ fontSize: '4.6vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><a href={now.artist_id ? `/artists/${now.artist_id}?from=ipod` : '#'} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.6vw' }}>{now.artist}</a></div>
                 <div style={{ fontSize: '4vw', opacity: .75, whiteSpace: 'nowrap', overflow: 'hidden' }}><span style={{ display: 'inline-block', animation: (now.album || '').length > 24 ? 'ipod-marquee 8s ease-in-out infinite alternate' : undefined }}>{now.album}</span></div>
                 <div style={{ fontSize: '3.8vw', opacity: .65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
-                {badges.length > 0 && <div style={{ display: 'flex', gap: '1.5vw', marginTop: '1.5vw', flexWrap: 'wrap' }}>{badges.map((b) => <span key={b} style={{ fontSize: '3.4vw', fontWeight: 800, padding: '0.8vw 2vw', borderRadius: '999px', background: b.startsWith('All-Time') ? 'linear-gradient(#e8c766,#b98a1e)' : '#2f5fd0', color: '#fff' }}>{b}</span>)}</div>}
+                {badges.length > 0 && <div style={{ display: 'flex', gap: '1.2vw', marginTop: '1.5vw', flexWrap: 'nowrap' }}>{badges.map((b) => <span key={b} style={{ fontSize: '3vw', fontWeight: 800, padding: '0.7vw 1.6vw', whiteSpace: 'nowrap', borderRadius: '999px', background: b.startsWith('All-Time') ? 'linear-gradient(#e8c766,#b98a1e)' : '#2f5fd0', color: '#fff' }}>{b}</span>)}</div>}
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
             </div>
