@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Compass, Trophy, Award, Library } from 'lucide-react';
+import { Compass, Trophy, Award, Library, Disc3 } from 'lucide-react';
 import NowPlaying from '@/components/NowPlaying';
 
 const NAV_PILL_CLASS =
@@ -21,6 +21,10 @@ export default function Home() {
         <Link href="/awards" className={NAV_PILL_CLASS} title="ベストアーティスト賞">
           <Award size={16} />
           <span className="hidden md:inline">アワード</span>
+        </Link>
+        <Link href="/ipod" className={NAV_PILL_CLASS} title="iPod風画面">
+          <Disc3 size={16} />
+          <span className="hidden md:inline">iPod</span>
         </Link>
         <Link href="/library" className={NAV_PILL_CLASS} title="Library / レポート">
           <Library size={16} />
