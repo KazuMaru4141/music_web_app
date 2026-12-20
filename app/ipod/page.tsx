@@ -304,7 +304,7 @@ export default function IpodPage() {
               {now.image && <img src={now.image} alt="" style={{ width: '38vw', height: '38vw', flexShrink: 0, borderRadius: 6, objectFit: 'cover' }} />}
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontWeight: 800, fontSize: '5.6vw', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.name}</div>
-                <div style={{ fontSize: '4.6vw' }}><a href={now.artist_id ? `/artists/${now.artist_id}` : '#'} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.6vw' }}>{now.artist}</a></div>
+                <div style={{ fontSize: '4.6vw' }}><a href={now.artist_id ? `/artists/${now.artist_id}?from=ipod` : '#'} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.6vw' }}>{now.artist}</a></div>
                 <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
                 <div style={{ fontSize: '3.8vw', opacity: .65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
                 {badges.length > 0 && <div style={{ display: 'flex', gap: '1.5vw', marginTop: '1.5vw', flexWrap: 'wrap' }}>{badges.map((b) => <span key={b} style={{ fontSize: '3.4vw', fontWeight: 800, padding: '0.8vw 2vw', borderRadius: '999px', background: b.startsWith('All-Time') ? 'linear-gradient(#e8c766,#b98a1e)' : '#2f5fd0', color: '#fff' }}>{b}</span>)}</div>}
