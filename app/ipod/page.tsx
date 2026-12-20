@@ -21,6 +21,15 @@ export default function IpodPage() {
   const [clickSound, setClickSound] = useState(true);
   const [dim, setDim] = useState(false);
   const [hold, setHold] = useState(false);
+  const [battery, setBattery] = useState<{ level: number; charging: boolean } | null>(null);
+  useEffect(() => {
+    const nav: any = navigator;
+    if (!nav.getBattery) return;
+    let batt: any = null;
+    const update = () => { if (batt) setBattery({ level: batt.level, charging: batt.charging }); };
+    nav.getBattery().then((b: any) => { batt = b; update(); b.addEventListener('levelchange', update); b.addEventListener('chargingchange', update); }).catch(() => {});
+    return () => { if (batt) { batt.removeEventListener('levelchange', update); batt.removeEventListener('chargingchange', update); } };
+  }, []);
   const idleTimer = useRef<any>(null);
   const poke = () => { setDim(false); if (idleTimer.current) clearTimeout(idleTimer.current); idleTimer.current = setTimeout(() => setDim(true), 9000); };
   useEffect(() => { poke(); return () => { if (idleTimer.current) clearTimeout(idleTimer.current); }; }, []);
@@ -322,7 +331,7 @@ export default function IpodPage() {
         </div>
         <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.6)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.15s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
-            <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>{hold ? '🔒 ' : ''}▰▰▰</span>
+            <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>{hold ? '🔒 ' : ''}{battery ? `${battery.charging ? '⚡' : ''}${'▰'.repeat(Math.max(1, Math.round(battery.level * 3)))}${'▱'.repeat(3 - Math.max(1, Math.round(battery.level * 3)))} ${Math.round(battery.level * 100)}%` : '▰▰▰'}</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
             <div key={m} style={{ padding: '2.4vw 4vw', fontSize: '4.8vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : (dark ? '#e8ece8' : '#1c241c'), display: 'flex', justifyContent: 'space-between' }}>
