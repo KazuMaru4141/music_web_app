@@ -49,9 +49,8 @@ export default function IpodPage() {
     setTitle(name); setIdx(0);
     try {
       if (name === 'ベスト') {
-        const d = await (await fetch('/api/best?year=2026', { cache: 'no-store' })).json();
-        setItems((d.albums || []).slice(0, 50).map((a: any) => ({ title: a.name, sub: `${a.artist} ・ ${a.score}`, image: a.image, id: a.id })));
-        setScreen('cover');
+        setItems(Array.from({ length: 67 }, (_, i) => 2026 - i).map((y) => ({ title: `${y} Best`, sub: '', id: String(y) })));
+        setScreen('list');
       } else if (name === '今日の1枚') {
         const d = await (await fetch('/api/daily-picks', { cache: 'no-store' })).json();
         setItems((d.picks || []).map((p: any) => ({ title: p.title, sub: p.artist_name, image: p.image_url, id: p.spotify_album_id })));
@@ -118,6 +117,13 @@ export default function IpodPage() {
       setScreen('now'); return;
     }
     const it = items[idx];
+    if (title === 'ベスト' && it?.id) {
+      const d = await (await fetch(`/api/best?year=${it.id}`, { cache: 'no-store' })).json();
+      setTitle(`${it.id} Best`); setIdx(0);
+      setItems((d.albums || []).slice(0, 50).map((a: any) => ({ title: a.name, sub: `${a.artist} ・ ${a.score}`, image: a.image, id: a.id })));
+      setScreen('cover');
+      return;
+    }
     if (title === '設定' && idx === 0) {
       const nd = !dark; setDark(nd); localStorage.setItem('ipod-dark', nd ? '1' : '0');
       setItems([{ title: `白黒切り替え: ${nd ? '黒' : '白'}`, sub: '真ん中で切り替え' }, { title: 'MENUで戻る', sub: '' }]);
