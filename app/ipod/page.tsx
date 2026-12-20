@@ -126,11 +126,13 @@ export default function IpodPage() {
   const selectedTrack = () => screen === 'now' ? now : (now?.album_tracks || [])[idx];
   const queueSelected = async () => {
     const t = selectedTrack(); if (!t) return;
+    setMsg('キュー追加中…');
     const res = await fetch('/api/player/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) }).catch(() => null);
     setMsg(res && res.ok ? `キュー追加: ${t.name}` : 'キュー追加失敗');
   };
   const tankSelected = async () => {
     if (!now?.album_id) return;
+    setMsg('Tank追加中…');
     const res = await fetch('/api/album-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_ids: [now.album_id] }) }).catch(() => null);
     let added = 0;
     try { const d = res ? await res.clone().json() : null; added = d?.total_added ?? 0; } catch {}
@@ -227,6 +229,8 @@ export default function IpodPage() {
   void tick;
 
   return (
+    <>
+    <style>{`@keyframes ipod-spin { to { transform: rotate(360deg); } }`}</style>
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
         <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '56dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
@@ -305,7 +309,7 @@ export default function IpodPage() {
               <div style={{ fontSize: 13, opacity: .75 }}>ホイールで★1〜6、真ん中で保存</div>
             </div>
           )}
-          {msg && <div style={{ position: 'absolute', bottom: '11vw', left: '4vw', right: '4vw', textAlign: 'center', fontSize: '4vw', background: 'rgba(28,36,28,.88)', color: '#fff', borderRadius: '2vw', padding: '2vw', zIndex: 5 }}>{msg}</div>}
+          {msg && <div style={{ position: 'absolute', bottom: '11vw', left: '4vw', right: '4vw', textAlign: 'center', fontSize: '4vw', background: 'rgba(28,36,28,.88)', color: '#fff', borderRadius: '2vw', padding: '2vw', zIndex: 5 }}>{msg.endsWith('…') && <span style={{ display: 'inline-block', width: '4vw', height: '4vw', border: '0.7vw solid rgba(255,255,255,.35)', borderTopColor: '#fff', borderRadius: '50%', marginRight: '2vw', verticalAlign: '-0.8vw', animation: 'ipod-spin 0.8s linear infinite' }} />}{msg}</div>}
         </div>
 
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
@@ -319,5 +323,6 @@ export default function IpodPage() {
         </div>
       </div>
     </main>
+    </>
   );
 }
