@@ -193,7 +193,7 @@ export default function IpodPage() {
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
         <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '54dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
-          <div style={{ background: 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
@@ -259,7 +259,7 @@ export default function IpodPage() {
               </div>
             );
           })}
-          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮キュー ⏭Tank 長押し曲送り 真ん中星評価</div>}
+          {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮キュー ⏭Tank 長押し曲送り 真ん中星評価</div>}
           {screen === 'rate' && (
             <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
@@ -277,7 +277,7 @@ export default function IpodPage() {
           <button onPointerDown={(e) => { e.stopPropagation(); startPress('next'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
           <button onPointerDown={(e) => e.stopPropagation()} onClick={() => void control(now?.is_playing ? 'pause' : 'play')} aria-label="再生/一時停止" style={{ position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
           <button onClick={() => void select()} aria-label="決定"
-            style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
+            style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: dark ? 'linear-gradient(160deg,#4a4a52,#26262c)' : 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
         </div>
       </div>
     </main>
