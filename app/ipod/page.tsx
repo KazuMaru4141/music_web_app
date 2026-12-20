@@ -194,7 +194,7 @@ export default function IpodPage() {
   };
 
   useEffect(() => {
-    if (!msg) return;
+    if (!msg || msg.endsWith('…')) return;
     const t = setTimeout(() => setMsg(''), 3000);
     return () => clearTimeout(t);
   }, [msg]);
