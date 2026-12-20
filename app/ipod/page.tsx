@@ -304,9 +304,13 @@ export default function IpodPage() {
         if (d && d.id) { setNow((prev: any) => { if (!prev || prev.id !== d.id) setStars(d.rating || 3); return d; }); fetchedAt.current = Date.now(); }
       } catch {}
     };
+    void poll();
     const iv = setInterval(poll, 5000);
+    const onVis = () => { if (!document.hidden) void poll(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
     const tv = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => { clearInterval(iv); clearInterval(tv); };
+    return () => { clearInterval(iv); clearInterval(tv); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); };
   }, [screen]);
 
   const progressMs = now ? Math.min(now.duration_ms || 0, (now.progress_ms || 0) + (now.is_playing ? Date.now() - fetchedAt.current : 0)) : 0;
