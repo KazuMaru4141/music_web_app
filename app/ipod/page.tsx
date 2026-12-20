@@ -234,7 +234,12 @@ export default function IpodPage() {
     <>
     <style>{`@keyframes ipod-spin { to { transform: rotate(360deg); } }`}</style>
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
-      <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+      <div style={{ display: 'flex', gap: '2vw', marginBottom: '2vw', width: '97vw' }}>
+        {[['🏠', '/'], ['🔍 発掘', '/discover'], ['📋 金曜', '/discover?tab=checklist'], ['📅 これから', '/discover?tab=upcoming']].map(([label, href]) => (
+          <a key={href} href={href} style={{ flex: 1, textAlign: 'center', padding: '2.2vw 0', borderRadius: '999px', background: dark ? '#26262c' : '#e8eaee', color: dark ? '#e8ece8' : '#1c241c', textDecoration: 'none', fontSize: '4vw', fontWeight: 700 }}>{label}</a>
+        ))}
+      </div>
+      <div style={{ width: '97vw', height: 'calc(100dvh - 72px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
         <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '56dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
@@ -292,8 +297,8 @@ export default function IpodPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '3.8vw', marginTop: '1.5vw', opacity: .8 }}>
                 <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
               </div>
-              {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>🏆{now.album_score != null ? Number(now.album_score).toFixed(1) : '-'} ・ 🎵{now.stats.track}回 ・ 💿{now.stats.album}回 ・ {showMonth ? `📆今月${now.stats.month}曲` : `📅今日${now.stats.today}曲`}</div>}
-              <button onClick={async () => { if (!now?.album_id) return; const next = !muted; setMsg(next ? 'ブロック中…' : 'ブロック解除中…'); const res = await fetch('/api/mute-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_id: now.album_id, album_name: now.album, muted: next }) }).catch(() => null); if (res && res.ok) { setMuted(next); setMsg(next ? `ブロックした: ${now.album}` : `ブロック解除: ${now.album}`); } else setMsg('ブロック失敗'); }} style={{ marginTop: '2.5vw', fontSize: '4vw', padding: '1.8vw 4vw', borderRadius: '2vw', border: 'none', background: muted ? '#b03a3a' : (dark ? '#33383c' : '#d8ddd2'), color: muted ? '#fff' : 'inherit', cursor: 'pointer' }}>{muted ? '🚫 ブロック中（解除）' : '🚫 アルバムブロック'}</button>
+              {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>🏆{now.album_score != null ? Number(now.album_score).toFixed(1) : '-'} ・ 🎵{now.stats.track} ・ 💿{now.stats.album} ・ {showMonth ? `📆${now.stats.month}` : `📅${now.stats.today}`}</div>}
+              <button onClick={async () => { if (!now?.album_id) return; const next = !muted; setMsg(next ? 'ブロック中…' : 'ブロック解除中…'); const res = await fetch('/api/mute-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_id: now.album_id, album_name: now.album, muted: next }) }).catch(() => null); if (res && res.ok) { setMuted(next); setMsg(next ? `ブロックした: ${now.album}` : `ブロック解除: ${now.album}`); } else setMsg('ブロック失敗'); }} style={{ marginTop: '2.5vw', fontSize: '4vw', padding: '1.8vw 4vw', borderRadius: '2vw', border: 'none', background: muted ? '#b03a3a' : (dark ? '#33383c' : '#d8ddd2'), color: muted ? '#fff' : 'inherit', cursor: 'pointer' }}>{muted ? '🚫' : '🚫'}</button>
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + 6).map((t: any, k: number) => {
