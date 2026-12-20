@@ -19,6 +19,11 @@ export default function IpodPage() {
   const [dark, setDark] = useState(false);
   const [showMonth, setShowMonth] = useState(false);
   const [clickSound, setClickSound] = useState(true);
+  const [dim, setDim] = useState(false);
+  const [hold, setHold] = useState(false);
+  const idleTimer = useRef<any>(null);
+  const poke = () => { setDim(false); if (idleTimer.current) clearTimeout(idleTimer.current); idleTimer.current = setTimeout(() => setDim(true), 9000); };
+  useEffect(() => { poke(); return () => { if (idleTimer.current) clearTimeout(idleTimer.current); }; }, []);
   useEffect(() => { setClickSound(localStorage.getItem('ipod-click') !== '0'); }, []);
   const audioCtxRef = useRef<any>(null);
   const unlockAudio = () => {
@@ -67,6 +72,21 @@ export default function IpodPage() {
   const lastAngle = useRef<number | null>(null);
   const accum = useRef(0);
 
+  const buzz = (pattern: number | number[], freq = 1400) => {
+    if (!clickSound) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern as any);
+    const ctx = audioCtxRef.current;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq / 3, t + 0.012);
+    gain.gain.setValueAtTime(0.08, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.015);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + 0.016);
+  };
   const loadList = useCallback(async (name: string) => {
     setTitle(name); setIdx(0);
     try {
@@ -221,7 +241,7 @@ export default function IpodPage() {
     const dy = e.clientY - (r.top + r.height / 2);
     const ang = Math.atan2(dy, dx);
     const dist = Math.hypot(dx, dy) / (r.width / 2);
-    if (e.type === 'pointerdown') { unlockAudio();
+    if (e.type === 'pointerdown') { unlockAudio(); poke(); if (hold) { buzz(20, 500); return; }
       lastAngle.current = ang; accum.current = 0;
       downInfo.current = { ang, dist, moved: false, time: Date.now() };
       if (dist > 0.55 && Math.abs(Math.abs(ang) - Math.PI) < 0.6) startPress('previous');
@@ -287,14 +307,20 @@ export default function IpodPage() {
   return (
     <>
     <style>{`@keyframes ipod-spin { to { transform: rotate(360deg); } }`}</style>
-    <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 8, boxSizing: 'border-box' }}>
+    <main onPointerDown={poke} style={{ minHeight: '100dvh', background: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 8, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', gap: '2vw', marginBottom: '2vw', width: '97vw' }}>
         {[['🏠', '/'], ['🔍 発掘', '/discover'], ['📋 金曜', '/discover?tab=checklist'], ['📅 これから', '/discover?tab=upcoming']].map(([label, href]) => (
           <a key={href} href={href} style={{ flex: 1, textAlign: 'center', padding: '2.2vw 0', borderRadius: '999px', background: dark ? '#26262c' : '#e8eaee', color: dark ? '#e8ece8' : '#1c241c', textDecoration: 'none', fontSize: '4vw', fontWeight: 700 }}>{label}</a>
         ))}
       </div>
       <div style={{ width: '97vw', height: 'calc(100dvh - 72px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
-        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '2vw', marginBottom: '2vw' }}>
+          <span style={{ fontSize: '3.4vw', fontWeight: 800, color: hold ? '#e8862e' : '#8a8f98' }}>HOLD</span>
+          <button aria-label="HOLDスイッチ" onClick={() => { unlockAudio(); poke(); buzz(14, 1100); setHold((v) => !v); }} style={{ width: '14vw', height: '6vw', borderRadius: '3vw', border: 'none', background: hold ? '#e8862e' : (dark ? '#33383c' : '#c9ccd4'), position: 'relative', cursor: 'pointer', padding: 0 }}>
+            <span style={{ position: 'absolute', top: '0.7vw', left: hold ? '7.5vw' : '0.7vw', width: '5.6vw', height: '4.6vw', borderRadius: '2.3vw', background: '#fdfdfd', transition: 'left 0.15s ease', boxShadow: '0 1px 3px rgba(0,0,0,.4)' }} />
+          </button>
+        </div>
+        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.45)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.15s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
@@ -354,8 +380,8 @@ export default function IpodPage() {
               </div>
               {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>🏆{now.album_score != null ? Number(now.album_score).toFixed(1) : '-'} ・ 🎵{now.stats.track} ・ 💿{now.stats.album} ・ {showMonth ? `📆${now.stats.month}` : `📅${now.stats.today}`}</div>}
               <div style={{ display: 'flex', gap: '1.5vw', marginTop: '2.5vw' }}>
-              <button onClick={async () => { setMsg('ハート切替中…'); const res = await fetch('/api/player/save-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: now }) }).catch(() => null); const d = res ? await res.json().catch(() => null) : null; if (res && res.ok && d) { setNow((prev: any) => prev ? { ...prev, is_album_saved: d.is_featured } : prev); setMsg(d.is_featured ? `❤️ ${now.album}` : `💔 ${now.album}`); } else setMsg('ハート失敗'); }} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: now.is_album_saved ? '#7a2436' : (dark ? '#33383c' : '#d8ddd2'), cursor: 'pointer' }}>{now.is_album_saved ? '❤️' : '🤍'}</button>
-              <button onClick={async () => { if (!now?.album_id) return; const next = !muted; setMsg(next ? 'ブロック中…' : 'ブロック解除中…'); const res = await fetch('/api/mute-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_id: now.album_id, album_name: now.album, muted: next }) }).catch(() => null); if (res && res.ok) { setMuted(next); setMsg(next ? `ブロックした: ${now.album}` : `ブロック解除: ${now.album}`); } else setMsg('ブロック失敗'); }} style={{ flex: 1, fontSize: '4vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: muted ? '#b03a3a' : (dark ? '#33383c' : '#d8ddd2'), color: muted ? '#fff' : 'inherit', cursor: 'pointer' }}>{muted ? '🚫' : '🚫'}</button>
+              <button onClick={async () => { buzz([10, 35, 15], 1600); setMsg('ハート切替中…'); const res = await fetch('/api/player/save-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: now }) }).catch(() => null); const d = res ? await res.json().catch(() => null) : null; if (res && res.ok && d) { setNow((prev: any) => prev ? { ...prev, is_album_saved: d.is_featured } : prev); setMsg(d.is_featured ? `❤️ ${now.album}` : `💔 ${now.album}`); } else setMsg('ハート失敗'); }} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: now.is_album_saved ? '#7a2436' : (dark ? '#33383c' : '#d8ddd2'), cursor: 'pointer' }}>{now.is_album_saved ? '❤️' : '🤍'}</button>
+              <button onClick={async () => { if (!now?.album_id) return; const next = !muted; buzz(28, 500); setMsg(next ? 'ブロック中…' : 'ブロック解除中…'); const res = await fetch('/api/mute-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_id: now.album_id, album_name: now.album, muted: next }) }).catch(() => null); if (res && res.ok) { setMuted(next); setMsg(next ? `ブロックした: ${now.album}` : `ブロック解除: ${now.album}`); } else setMsg('ブロック失敗'); }} style={{ flex: 1, fontSize: '4vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: muted ? '#b03a3a' : (dark ? '#33383c' : '#d8ddd2'), color: muted ? '#fff' : 'inherit', cursor: 'pointer' }}>{muted ? '🚫' : '🚫'}</button>
               <button onClick={async () => { if (!now?.artist_id) return; setMsg('ArtistTank追加中…'); const res = await fetch('/api/artist-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ artist_ids: [now.artist_id] }) }).catch(() => null); let added = 0; try { const d = res ? await res.clone().json() : null; added = d?.total_added ?? 0; } catch {} setMsg(res && res.ok ? `ArtistTank: ${now.artist} ${added}曲` : 'ArtistTank失敗'); }} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>🎤</button>
               <button onClick={() => void queueSelected()} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>⏮</button>
               <button onClick={() => void tankSelected()} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>⏭</button>
@@ -388,7 +414,7 @@ export default function IpodPage() {
           <button  aria-label="キュー追加" style={{ pointerEvents: 'none', position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
           <button  aria-label="Tank追加" style={{ pointerEvents: 'none', position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
           <button  aria-label="再生/一時停止" style={{ pointerEvents: 'none', position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
-          <button onClick={() => void select()} aria-label="決定"
+          <button onClick={() => { poke(); if (hold) { buzz(20, 500); return; } buzz([10, 35, 15], 1600); void select(); }} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: dark ? 'linear-gradient(160deg,#4a4a52,#26262c)' : 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
         </div>
       </div>
