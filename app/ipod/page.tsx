@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Item = { title: string; sub?: string; image?: string | null; id?: string };
 type Screen = 'menu' | 'list' | 'cover' | 'now' | 'tracks' | 'rate';
 
-const MENU = ['ベスト', '今日の1枚', 'Now Playing', 'プレイリスト', '設定'];
+const MENU = ['ベスト', '今日の1枚', 'Now Playing', 'キュー', 'プレイリスト', '設定'];
 
 export default function IpodPage() {
   const [screen, setScreen] = useState<Screen>('now');
@@ -62,6 +62,11 @@ export default function IpodPage() {
       } else if (name === 'これから') {
         const d = await (await fetch('/api/upcoming', { cache: 'no-store' })).json();
         setItems((d.releases || []).slice(0, 50).map((r: any) => ({ title: r.title, sub: `${r.release_date} ${r.artist_name}`, id: r.spotify_album_id })));
+        setScreen('list');
+      } else if (name === 'キュー') {
+        const d = await (await fetch('/api/player/queue', { cache: 'no-store' })).json();
+        const rows = [...(d.currently_playing ? [{ ...d.currently_playing, name: `▶ ${d.currently_playing.name}` }] : []), ...(d.queue || [])];
+        setItems(rows.map((t: any) => ({ title: t.name, sub: `${t.artist} ・ ${t.album}`, image: t.image, id: t.id })));
         setScreen('list');
       } else if (name === 'プレイリスト') {
         setItems([
@@ -137,7 +142,7 @@ export default function IpodPage() {
         setItems((d.tracks || []).map((t: any) => ({ title: t.name, sub: `${t.artist} ・ ${t.album}`, image: t.image, id: t.id })));
         setScreen('list');
         return;
-      } else if (['AlbumTank', 'DailyBlend', 'RecentNotRated', 'RecentFeatured'].includes(title)) {
+      } else if (['AlbumTank', 'DailyBlend', 'RecentNotRated', 'RecentFeatured', 'キュー'].includes(title)) {
         await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${it.id}` }) }).catch(() => {});
       } else {
         await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});
@@ -352,6 +357,7 @@ export default function IpodPage() {
           <button style={{ pointerEvents: 'none', position: 'absolute', top: 2, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: '4.6vw', padding: '3vw 5vw' }}>MENU</button>
           <button  aria-label="キュー追加" style={{ pointerEvents: 'none', position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
           <button  aria-label="Tank追加" style={{ pointerEvents: 'none', position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
+              <button onClick={() => void loadList('キュー')} style={{ marginTop: '2.5vw', marginLeft: '2vw', fontSize: '4.5vw', padding: '1.8vw 4vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>🗒️</button>
           <button  aria-label="再生/一時停止" style={{ pointerEvents: 'none', position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
           <button onClick={() => void select()} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: dark ? 'linear-gradient(160deg,#4a4a52,#26262c)' : 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
