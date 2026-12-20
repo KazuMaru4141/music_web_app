@@ -366,6 +366,7 @@ export default function IpodPage() {
               <div style={{ fontSize: 12, opacity: .8 }}>{items[idx]?.sub}</div>
             </div>
           )}
+          {screen === 'now' && !now && <div style={{ padding: '8vw 5vw', fontSize: '4.6vw', textAlign: 'center', opacity: .8 }}>再生中の曲がないか、読み込み中だよ<br />Spotifyで再生して少し待ってね</div>}
           {screen === 'now' && now && (
             <div style={{ padding: '4vw', display: 'flex', gap: '4vw' }}>
               {now.image && <img src={now.image} alt="" style={{ width: '30vw', height: '30vw', flexShrink: 0, borderRadius: 6, objectFit: 'cover' }} />}
