@@ -278,7 +278,7 @@ export default function IpodPage() {
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
                 <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
                 <div style={{ fontSize: '3.8vw', opacity: .65 }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
-                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}{now.album_score != null && <span style={{ fontSize: '4.4vw', marginLeft: '2vw', opacity: .8 }}>{Number(now.album_score).toFixed(1)}</span>}</div>
+                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
             </div>
           )}
@@ -290,7 +290,7 @@ export default function IpodPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '3.8vw', marginTop: '1.5vw', opacity: .8 }}>
                 <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
               </div>
-              {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>再生 曲{now.stats.track}回 ・ アルバム{now.stats.album}回 ・ {showMonth ? `今月${now.stats.month}曲` : `今日${now.stats.today}曲`}</div>}
+              {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>スコア{now.album_score != null ? Number(now.album_score).toFixed(1) : '-'} ・ 曲{now.stats.track}回 ・ アルバム{now.stats.album}回 ・ {showMonth ? `今月${now.stats.month}曲` : `今日${now.stats.today}曲`}</div>}
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + 6).map((t: any, k: number) => {
