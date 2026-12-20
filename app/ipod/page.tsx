@@ -8,11 +8,11 @@ type Screen = 'menu' | 'list' | 'cover' | 'now' | 'tracks' | 'rate';
 const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', 'AlbumTank', '設定'];
 
 export default function IpodPage() {
-  const [screen, setScreen] = useState<Screen>('menu');
+  const [screen, setScreen] = useState<Screen>('now');
   const [menuIdx, setMenuIdx] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
   const [idx, setIdx] = useState(0);
-  const [title, setTitle] = useState('DeepDive');
+  const [title, setTitle] = useState('Now Playing');
   const [now, setNow] = useState<any>(null);
   const [stars, setStars] = useState(3);
   const [msg, setMsg] = useState('');
