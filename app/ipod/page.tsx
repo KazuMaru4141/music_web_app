@@ -322,7 +322,7 @@ export default function IpodPage() {
         </div>
         <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.45)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.15s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
-            <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
+            <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>{hold ? '🔒 ' : ''}▰▰▰</span>
           </div>
           {screen === 'menu' && MENU.map((m, i) => (
             <div key={m} style={{ padding: '2.4vw 4vw', fontSize: '4.8vw', background: i === menuIdx ? 'linear-gradient(#5b8def,#2f5fd0)' : 'transparent', color: i === menuIdx ? '#fff' : (dark ? '#e8ece8' : '#1c241c'), display: 'flex', justifyContent: 'space-between' }}>
