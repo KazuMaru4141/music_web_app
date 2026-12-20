@@ -278,7 +278,7 @@ export default function IpodPage() {
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
                 <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
                 <div style={{ fontSize: '3.8vw', opacity: .65 }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
-                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
+                <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}{now.album_score != null && <span style={{ fontSize: '4.4vw', marginLeft: '2vw', opacity: .8 }}>{Number(now.album_score).toFixed(1)}</span>}</div>
               </div>
             </div>
           )}
