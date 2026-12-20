@@ -214,7 +214,7 @@ export default function IpodPage() {
   return (
     <main style={{ minHeight: '100dvh', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
       <div style={{ width: '97vw', height: 'calc(100dvh - 16px)', display: 'flex', flexDirection: 'column', background: dark ? 'linear-gradient(160deg,#2a2a2e,#0c0c0e)' : 'linear-gradient(160deg,#f4f4f6,#cfd2d8)', borderRadius: 36, padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
-        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '54dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
+        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '56dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>▰▰▰</span>
           </div>
@@ -233,7 +233,7 @@ export default function IpodPage() {
             );
           })}
           {screen === 'cover' && (
-            <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
+            <div style={{ height: 'calc(56dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff' }}>
               <div style={{ display: 'flex', alignItems: 'center', perspective: 600 }}>
                 {[-2, -1, 0, 1, 2].map((o) => {
                   const it = items[idx + o];
@@ -253,11 +253,11 @@ export default function IpodPage() {
           )}
           {screen === 'now' && now && (
             <div style={{ padding: '4vw', display: 'flex', gap: '4vw' }}>
-              {now.image && <img src={now.image} alt="" style={{ width: '42vw', height: '42vw', borderRadius: 6, objectFit: 'cover' }} />}
+              {now.image && <img src={now.image} alt="" style={{ width: '38vw', height: '38vw', flexShrink: 0, borderRadius: 6, objectFit: 'cover' }} />}
               <div>
-                <div style={{ fontWeight: 800, fontSize: '6vw' }}>{now.name}</div>
+                <div style={{ fontWeight: 800, fontSize: '5.6vw', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.name}</div>
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
-                <div style={{ fontSize: '4vw', opacity: .75 }}>{now.album}</div>
+                <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
                 <div style={{ fontSize: '3.8vw', opacity: .65 }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
@@ -284,7 +284,7 @@ export default function IpodPage() {
           })}
           {screen === 'tracks' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center', fontSize: '3.6vw', padding: '2vw 0', background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', borderTop: '1px solid #9aa39b' }}>⏮キュー ⏭Tank 長押し曲送り 真ん中星評価</div>}
           {screen === 'rate' && (
-            <div style={{ height: 'calc(54dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ height: 'calc(56dvh - 34px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 15, marginBottom: 10 }}>{now?.name}</div>
               <div style={{ fontSize: '14vw', color: '#e8a812' }}>{'★'.repeat(stars)}<span style={{ color: '#bbb' }}>{'★'.repeat(6 - stars)}</span></div>
               <div style={{ fontSize: 13, opacity: .75 }}>ホイールで★1〜6、真ん中で保存</div>
