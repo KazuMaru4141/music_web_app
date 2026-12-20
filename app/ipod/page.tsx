@@ -359,7 +359,7 @@ export default function IpodPage() {
           )}
           {screen === 'now' && now && (
             <div style={{ padding: '4vw', display: 'flex', gap: '4vw' }}>
-              {now.image && <img src={now.image} alt="" style={{ width: '34vw', height: '34vw', flexShrink: 0, borderRadius: 6, objectFit: 'cover' }} />}
+              {now.image && <img src={now.image} alt="" style={{ width: '30vw', height: '30vw', flexShrink: 0, borderRadius: 6, objectFit: 'cover' }} />}
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontWeight: 800, fontSize: '5.6vw', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.name}</div>
                 <div style={{ fontSize: '4.6vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><a href={now.artist_id ? `/artists/${now.artist_id}?from=ipod` : '#'} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.6vw' }}>{now.artist}</a></div>
