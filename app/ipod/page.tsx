@@ -150,7 +150,7 @@ export default function IpodPage() {
         if (saveTimer.current) clearTimeout(saveTimer.current);
         saveTimer.current = setTimeout(async () => {
           const res = await fetch('/api/player/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: now, rating: nv }) }).catch(() => null);
-          if (res && res.ok) { setNow((n: any) => n ? { ...n, rating: nv } : n); setMsg(`★${nv} 保存したよ`); }
+          saveTimer.current = null; if (res && res.ok) { setNow((n: any) => n ? { ...n, rating: nv } : n); setMsg(`★${nv} 保存したよ`); }
         }, 800);
         return nv;
       });
@@ -301,7 +301,7 @@ export default function IpodPage() {
     const poll = async () => {
       try {
         const d = await (await fetch('/api/player/now-playing', { cache: 'no-store' })).json();
-        if (d && d.id) { setNow((prev: any) => { if (!prev || prev.id !== d.id) setStars(d.rating || 3); return d; }); fetchedAt.current = Date.now(); }
+        if (d && d.id) { setNow((prev: any) => { if (!saveTimer.current) setStars(d.rating || 3); return d; }); fetchedAt.current = Date.now(); }
       } catch {}
     };
     void poll();
