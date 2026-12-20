@@ -96,3 +96,24 @@ export async function POST(req: NextRequest) {
         );
     }
 }
+
+export async function GET() {
+    const accessToken = await getValidAccessToken().catch(() => null);
+    if (!accessToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    const res = await fetch('https://api.spotify.com/v1/me/player/queue', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+    });
+    if (!res.ok) return NextResponse.json({ error: `Spotify queue ${res.status}` }, { status: 502 });
+    const data = await res.json().catch(() => null);
+    const map = (t: any) => t ? {
+        id: t.id, name: t.name,
+        artist: (t.artists || []).map((a: any) => a.name).join(', '),
+        album: t.album?.name ?? '',
+        image: t.album?.images?.[0]?.url ?? null,
+    } : null;
+    return NextResponse.json({
+        currently_playing: map(data?.currently_playing),
+        queue: (data?.queue || []).map(map).filter(Boolean),
+    });
+}
