@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Item = { title: string; sub?: string; image?: string | null; id?: string };
 type Screen = 'menu' | 'list' | 'cover' | 'now' | 'tracks' | 'rate';
 
-const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', 'プレイリスト', '設定'];
+const MENU = ['ベスト', '今日の1枚', 'Now Playing', 'プレイリスト', '設定'];
 
 export default function IpodPage() {
   const [screen, setScreen] = useState<Screen>('now');
