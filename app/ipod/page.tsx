@@ -17,6 +17,7 @@ export default function IpodPage() {
   const [stars, setStars] = useState(3);
   const [msg, setMsg] = useState('');
   const [dark, setDark] = useState(false);
+  const [showMonth, setShowMonth] = useState(false);
   useEffect(() => { setDark(localStorage.getItem('ipod-dark') === '1'); }, []);
   useEffect(() => { void loadListRef.current('Now Playing'); }, []);
   const [tick, setTick] = useState(0);
@@ -269,7 +270,7 @@ export default function IpodPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '3.8vw', marginTop: '1.5vw', opacity: .8 }}>
                 <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
               </div>
-              {now.stats && <div style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75 }}>再生 曲{now.stats.track}回 ・ アルバム{now.stats.album}回 ・ 今日{now.stats.today}曲</div>}
+              {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>再生 曲{now.stats.track}回 ・ アルバム{now.stats.album}回 ・ {showMonth ? `今月${now.stats.month}曲` : `今日${now.stats.today}曲`}</div>}
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + 6).map((t: any, k: number) => {
