@@ -106,10 +106,14 @@ export default function IpodPage() {
       return;
     }
     if (it?.id) {
-      if (title === 'プレイリスト' && it.id === 'tank') { void loadList('AlbumTank'); return; }
-      else if (title === 'プレイリスト') {
-        await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:playlist:${it.id}` }) }).catch(() => {});
-      } else if (title === 'AlbumTank') {
+      if (title === 'プレイリスト') {
+        const pid = it.id === 'tank' ? '' : `&playlist_id=${it.id}`;
+        const d = await (await fetch(`/api/album-tank?limit=100${pid}`, { cache: 'no-store' })).json();
+        setTitle(it.title); setIdx(0);
+        setItems((d.tracks || []).map((t: any) => ({ title: t.name, sub: `${t.artist} ・ ${t.album}`, image: t.image, id: t.id })));
+        setScreen('list');
+        return;
+      } else if (['AlbumTank', 'DailyBlend', 'RecentNotRated', 'RecentFeatured'].includes(title)) {
         await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${it.id}` }) }).catch(() => {});
       } else {
         await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});
