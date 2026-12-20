@@ -305,8 +305,8 @@ export default function IpodPage() {
               <div>
                 <div style={{ fontWeight: 800, fontSize: '5.6vw', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.name}</div>
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
-                <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
-                <div style={{ fontSize: '3.8vw', opacity: .65 }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
+                <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
+                <div style={{ fontSize: '3.8vw', opacity: .65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
                 {badges.length > 0 && <div style={{ display: 'flex', gap: '1.5vw', marginTop: '1.5vw', flexWrap: 'wrap' }}>{badges.map((b) => <span key={b} style={{ fontSize: '3.4vw', fontWeight: 800, padding: '0.8vw 2vw', borderRadius: '999px', background: b.startsWith('All-Time') ? 'linear-gradient(#e8c766,#b98a1e)' : '#2f5fd0', color: '#fff' }}>{b}</span>)}</div>}
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
