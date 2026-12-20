@@ -139,19 +139,40 @@ export default function IpodPage() {
     else setScreen('menu');
   }, [screen]);
 
+  const downInfo = useRef<{ ang: number; dist: number; moved: boolean; time: number } | null>(null);
   const onWheelPointer = (e: React.PointerEvent) => {
     const el = wheelRef.current; if (!el) return;
     const r = el.getBoundingClientRect();
-    const ang = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
-    if (e.type === 'pointerdown') { lastAngle.current = ang; accum.current = 0; return; }
-    if (e.type === 'pointerup' || e.type === 'pointerleave') { lastAngle.current = null; return; }
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    const ang = Math.atan2(dy, dx);
+    const dist = Math.hypot(dx, dy) / (r.width / 2);
+    if (e.type === 'pointerdown') {
+      lastAngle.current = ang; accum.current = 0;
+      downInfo.current = { ang, dist, moved: false, time: Date.now() };
+      if (dist > 0.55 && Math.abs(Math.abs(ang) - Math.PI) < 0.6) startPress('previous');
+      if (dist > 0.55 && Math.abs(ang) < 0.6) startPress('next');
+      return;
+    }
+    if (e.type === 'pointerup' || e.type === 'pointerleave') {
+      endPress();
+      const d0 = downInfo.current;
+      if (e.type === 'pointerup' && d0 && !d0.moved && d0.dist > 0.55 && Date.now() - d0.time < 500) {
+        const a = d0.ang;
+        if (Math.abs(a + Math.PI / 2) < 0.6) back();
+        else if (Math.abs(a - Math.PI / 2) < 0.6) void control(now?.is_playing ? 'pause' : 'play');
+        else if (Math.abs(Math.abs(a) - Math.PI) < 0.6) { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void queueSelected(); }
+        else if (Math.abs(a) < 0.6) { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void tankSelected(); }
+      }
+      lastAngle.current = null; downInfo.current = null; return;
+    }
     if (lastAngle.current === null) return;
     let d = ang - lastAngle.current;
     if (d > Math.PI) d -= Math.PI * 2;
     if (d < -Math.PI) d += Math.PI * 2;
     lastAngle.current = ang;
     accum.current += d;
-    if (Math.abs(accum.current) > 0.35) { move(accum.current > 0 ? 1 : -1); accum.current = 0; }
+    if (Math.abs(accum.current) > 0.35) { if (downInfo.current) downInfo.current.moved = true; endPress(); move(accum.current > 0 ? 1 : -1); accum.current = 0; }
   };
 
   useEffect(() => {
@@ -272,10 +293,10 @@ export default function IpodPage() {
 
         <div ref={wheelRef} onPointerDown={onWheelPointer} onPointerMove={onWheelPointer} onPointerUp={onWheelPointer} onPointerLeave={onWheelPointer}
           style={{ width: 'min(80vw, 36dvh)', height: 'min(80vw, 36dvh)', margin: '22px auto 10px', flexShrink: 0, borderRadius: '50%', background: dark ? 'radial-gradient(circle,#3a3a40,#17171a)' : 'radial-gradient(circle,#fdfdfd,#d7dae0)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.18)', position: 'relative', touchAction: 'none', userSelect: 'none' }}>
-          <button onClick={back} style={{ position: 'absolute', top: 2, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: '4.6vw', padding: '3vw 5vw' }}>MENU</button>
-          <button onPointerDown={(e) => { e.stopPropagation(); startPress('previous'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void queueSelected(); }} aria-label="キュー追加" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
-          <button onPointerDown={(e) => { e.stopPropagation(); startPress('next'); }} onPointerUp={endPress} onPointerLeave={endPress} onClick={() => { if (!longPressed.current && (screen === 'tracks' || screen === 'now')) void tankSelected(); }} aria-label="Tank追加" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
-          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => void control(now?.is_playing ? 'pause' : 'play')} aria-label="再生/一時停止" style={{ position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
+          <button style={{ pointerEvents: 'none', position: 'absolute', top: 2, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: '4.6vw', padding: '3vw 5vw' }}>MENU</button>
+          <button  aria-label="キュー追加" style={{ pointerEvents: 'none', position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
+          <button  aria-label="Tank追加" style={{ pointerEvents: 'none', position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
+          <button  aria-label="再生/一時停止" style={{ pointerEvents: 'none', position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
           <button onClick={() => void select()} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: dark ? 'linear-gradient(160deg,#4a4a52,#26262c)' : 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
         </div>
