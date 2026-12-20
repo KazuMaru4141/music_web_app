@@ -332,6 +332,8 @@ export default function IpodPage() {
               <button onClick={async () => { if (!now?.artist_id) return; setMsg('ArtistTank追加中…'); const res = await fetch('/api/artist-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ artist_ids: [now.artist_id] }) }).catch(() => null); let added = 0; try { const d = res ? await res.clone().json() : null; added = d?.total_added ?? 0; } catch {} setMsg(res && res.ok ? `ArtistTank: ${now.artist} ${added}曲` : 'ArtistTank失敗'); }} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>🎤</button>
               <button onClick={() => void queueSelected()} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>⏮</button>
               <button onClick={() => void tankSelected()} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>⏭</button>
+              <button onClick={() => void loadList('キュー')} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>🗒️</button>
+              </div>
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + 6).map((t: any, k: number) => {
@@ -358,8 +360,6 @@ export default function IpodPage() {
           <button style={{ pointerEvents: 'none', position: 'absolute', top: 2, left: '50%', transform: 'translateX(-50%)', background: 'none', border: 'none', fontWeight: 800, color: '#8a8f98', fontSize: '4.6vw', padding: '3vw 5vw' }}>MENU</button>
           <button  aria-label="キュー追加" style={{ pointerEvents: 'none', position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏮</button>
           <button  aria-label="Tank追加" style={{ pointerEvents: 'none', position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>⏭</button>
-              <button onClick={() => void loadList('キュー')} style={{ flex: 1, fontSize: '4.5vw', padding: '1.8vw 3vw', borderRadius: '2vw', border: 'none', background: dark ? '#33383c' : '#d8ddd2', cursor: 'pointer' }}>🗒️</button>
-              </div>
           <button  aria-label="再生/一時停止" style={{ pointerEvents: 'none', position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', color: '#8a8f98', background: 'none', border: 'none', fontSize: '5vw', padding: '3vw' }}>▶❚❚</button>
           <button onClick={() => void select()} aria-label="決定"
             style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: '38%', height: '38%', borderRadius: '50%', border: 'none', background: dark ? 'linear-gradient(160deg,#4a4a52,#26262c)' : 'linear-gradient(160deg,#eef0f3,#c9ccd4)', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.2)', cursor: 'pointer' }} />
