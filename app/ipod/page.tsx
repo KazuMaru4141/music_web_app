@@ -318,7 +318,7 @@ export default function IpodPage() {
     <style>{`@keyframes ipod-spin { to { transform: rotate(360deg); } }`}</style>
     <main onPointerDown={poke} style={{ minHeight: '100dvh', background: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 8, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', gap: '2vw', marginBottom: '2vw', width: '97vw' }}>
-        {[['🏠', '/'], ['🔍 発掘', '/discover'], ['📋 金曜', '/discover?tab=checklist'], ['📅 これから', '/discover?tab=upcoming']].map(([label, href]) => (
+        {[['🏠', '/'], ['🔍', '/discover'], ['📋', '/discover?tab=checklist'], ['📅', '/discover?tab=upcoming']].map(([label, href]) => (
           <a key={href} href={href} style={{ flex: 1, textAlign: 'center', padding: '2.2vw 0', borderRadius: '999px', background: dark ? '#26262c' : '#e8eaee', color: dark ? '#e8ece8' : '#1c241c', textDecoration: 'none', fontSize: '4vw', fontWeight: 700 }}>{label}</a>
         ))}
       </div>
