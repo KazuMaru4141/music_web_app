@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Item = { title: string; sub?: string; image?: string | null; id?: string };
 type Screen = 'menu' | 'list' | 'cover' | 'now' | 'tracks' | 'rate';
 
-const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', 'AlbumTank', '設定'];
+const MENU = ['ベスト', '今日の1枚', '金曜チェック', 'これから', 'Now Playing', 'プレイリスト', '設定'];
 
 export default function IpodPage() {
   const [screen, setScreen] = useState<Screen>('now');
@@ -45,6 +45,14 @@ export default function IpodPage() {
       } else if (name === 'これから') {
         const d = await (await fetch('/api/upcoming', { cache: 'no-store' })).json();
         setItems((d.releases || []).slice(0, 50).map((r: any) => ({ title: r.title, sub: `${r.release_date} ${r.artist_name}`, id: r.spotify_album_id })));
+        setScreen('list');
+      } else if (name === 'プレイリスト') {
+        setItems([
+          { title: 'AlbumTank', sub: '曲リストを開く', id: 'tank' },
+          { title: 'DailyBlend', sub: '毎日20曲ブレンド', id: '3froBa03Iq2n9QrBfcTfgL' },
+          { title: 'RecentNotRated', sub: '直近ハート付き未聴曲', id: '6Vhjo1N45ciwBWorczP9e5' },
+          { title: 'RecentFeatured', sub: '直近ハート付き未評価', id: '38oF3oTWsjjL0nTENu7VbL' },
+        ]);
         setScreen('list');
       } else if (name === 'AlbumTank') {
         const d = await (await fetch('/api/album-tank?limit=100', { cache: 'no-store' })).json();
@@ -98,7 +106,10 @@ export default function IpodPage() {
       return;
     }
     if (it?.id) {
-      if (title === 'AlbumTank') {
+      if (title === 'プレイリスト' && it.id === 'tank') { void loadList('AlbumTank'); return; }
+      else if (title === 'プレイリスト') {
+        await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:playlist:${it.id}` }) }).catch(() => {});
+      } else if (title === 'AlbumTank') {
         await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${it.id}` }) }).catch(() => {});
       } else {
         await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});
