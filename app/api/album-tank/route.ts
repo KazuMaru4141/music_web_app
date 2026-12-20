@@ -184,7 +184,10 @@ export async function GET(req: NextRequest) {
     const limit = Math.min(100, Math.max(1, Number(req.nextUrl.searchParams.get('limit')) || 50));
     const offset = Math.max(0, Number(req.nextUrl.searchParams.get('offset')) || 0);
     try {
-        const res = await spotifyApi.getPlaylistTracks(ALBUM_TANK_PLAYLIST_ID, { limit, offset });
+        const ALLOWED = new Set([ALBUM_TANK_PLAYLIST_ID, '3froBa03Iq2n9QrBfcTfgL', '6Vhjo1N45ciwBWorczP9e5', '38oF3oTWsjjL0nTENu7VbL']);
+        const pid = req.nextUrl.searchParams.get('playlist_id') || ALBUM_TANK_PLAYLIST_ID;
+        if (!ALLOWED.has(pid)) return NextResponse.json({ error: 'not allowed' }, { status: 400 });
+        const res = await spotifyApi.getPlaylistTracks(pid, { limit, offset });
         const tracks = (res.body.items || [])
             .filter((i: any) => i.track?.id)
             .map((i: any) => ({
