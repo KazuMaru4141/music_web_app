@@ -45,6 +45,8 @@ export default function ArtistPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [muted, setMuted] = useState(false);
+    const [backHref, setBackHref] = useState('/');
+    useEffect(() => { if (new URLSearchParams(window.location.search).get('from') === 'ipod') setBackHref('/ipod'); }, []);
     const [muteBusy, setMuteBusy] = useState(false);
     const [sort, setSort] = useState<SortMode>('new');
     const [group, setGroup] = useState<GroupFilter>('all');
@@ -139,7 +141,7 @@ export default function ArtistPage() {
                 const d = await res.json().catch(() => ({}));
                 throw new Error(d.error || 'Playback failed');
             }
-            router.push('/');
+            router.push(backHref);
         } catch (e: any) {
             alert(`再生できませんでした: ${e.message}`);
             setOpeningId(null);
@@ -173,7 +175,7 @@ export default function ArtistPage() {
             <main className="min-h-screen bg-black text-white p-4">
                 <div className="max-w-3xl mx-auto text-center py-16">
                     <p className="text-gray-400 mb-4">{error || 'アーティストが見つかりません'}</p>
-                    <Link href="/" className="text-pink-400 underline underline-offset-2">NowPlayingに戻る</Link>
+                    <Link href={backHref} className="text-pink-400 underline underline-offset-2">NowPlayingに戻る</Link>
                 </div>
             </main>
         );
@@ -200,7 +202,7 @@ export default function ArtistPage() {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/55 to-black" />
                     <div className="relative px-4 pt-4 pb-6">
-                        <Link href="/" className="inline-flex items-center space-x-1 text-xs text-gray-300 hover:text-white bg-black/40 border border-white/15 rounded-full px-3 py-1.5">
+                        <Link href={backHref} className="inline-flex items-center space-x-1 text-xs text-gray-300 hover:text-white bg-black/40 border border-white/15 rounded-full px-3 py-1.5">
                             <ArrowLeft size={12} />
                             <span>NowPlaying</span>
                         </Link>
