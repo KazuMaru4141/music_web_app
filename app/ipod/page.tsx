@@ -19,6 +19,22 @@ export default function IpodPage() {
   const [dark, setDark] = useState(false);
   const [showMonth, setShowMonth] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [badges, setBadges] = useState<string[]>([]);
+  useEffect(() => {
+    if (!now?.album_id) return;
+    let cancelled = false;
+    (async () => {
+      const year = (now.release_date || '').slice(0, 4);
+      const out: string[] = [];
+      const match = (albums: any[]) => albums.findIndex((a) => a.id === now.album_id || (a.name === now.album && a.artist === now.artist));
+      try {
+        if (year) { const d = await (await fetch(`/api/best?year=${year}`)).json(); const i = match(d.albums || []); if (i >= 0) out.push(`${year} Best #${i + 1}`); }
+        const d2 = await (await fetch('/api/best?year=all')).json(); const j = match(d2.albums || []); if (j >= 0) out.push(`All-Time #${j + 1}`);
+      } catch {}
+      if (!cancelled) setBadges(out);
+    })();
+    return () => { cancelled = true; };
+  }, [now?.album_id]);
   useEffect(() => { if (now?.album_id) fetch(`/api/mute-album?album_id=${encodeURIComponent(now.album_id)}`).then((r) => r.json()).then((d) => setMuted(!!d.muted)).catch(() => {}); }, [now?.album_id]);
   useEffect(() => { setDark(localStorage.getItem('ipod-dark') === '1'); }, []);
   useEffect(() => { void loadListRef.current('Now Playing'); }, []);
@@ -285,6 +301,7 @@ export default function IpodPage() {
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
                 <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
                 <div style={{ fontSize: '3.8vw', opacity: .65 }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
+                {badges.length > 0 && <div style={{ display: 'flex', gap: '1.5vw', marginTop: '1.5vw', flexWrap: 'wrap' }}>{badges.map((b) => <span key={b} style={{ fontSize: '3.4vw', fontWeight: 800, padding: '0.8vw 2vw', borderRadius: '999px', background: b.startsWith('All-Time') ? 'linear-gradient(#e8c766,#b98a1e)' : '#2f5fd0', color: '#fff' }}>{b}</span>)}</div>}
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
             </div>
