@@ -18,6 +18,8 @@ export default function IpodPage() {
   const [msg, setMsg] = useState('');
   const [dark, setDark] = useState(false);
   const [showMonth, setShowMonth] = useState(false);
+  const [muted, setMuted] = useState(false);
+  useEffect(() => { if (now?.album_id) fetch(`/api/mute-album?album_id=${encodeURIComponent(now.album_id)}`).then((r) => r.json()).then((d) => setMuted(!!d.muted)).catch(() => {}); }, [now?.album_id]);
   useEffect(() => { setDark(localStorage.getItem('ipod-dark') === '1'); }, []);
   useEffect(() => { void loadListRef.current('Now Playing'); }, []);
   const [tick, setTick] = useState(0);
@@ -291,6 +293,7 @@ export default function IpodPage() {
                 <span>{fmt(progressMs)}</span><span>-{fmt(Math.max(0, (now.duration_ms || 0) - progressMs))}</span>
               </div>
               {now.stats && <div onClick={() => setShowMonth((v) => !v)} style={{ fontSize: '3.8vw', marginTop: '2vw', opacity: .75, cursor: 'pointer' }}>スコア{now.album_score != null ? Number(now.album_score).toFixed(1) : '-'} ・ 曲{now.stats.track}回 ・ アルバム{now.stats.album}回 ・ {showMonth ? `今月${now.stats.month}曲` : `今日${now.stats.today}曲`}</div>}
+              <button onClick={async () => { if (!now?.album_id) return; const next = !muted; setMsg(next ? 'ブロック中…' : 'ブロック解除中…'); const res = await fetch('/api/mute-album', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ album_id: now.album_id, album_name: now.album, muted: next }) }).catch(() => null); if (res && res.ok) { setMuted(next); setMsg(next ? `ブロックした: ${now.album}` : `ブロック解除: ${now.album}`); } else setMsg('ブロック失敗'); }} style={{ marginTop: '2.5vw', fontSize: '4vw', padding: '1.8vw 4vw', borderRadius: '2vw', border: 'none', background: muted ? '#b03a3a' : (dark ? '#33383c' : '#d8ddd2'), color: muted ? '#fff' : 'inherit', cursor: 'pointer' }}>{muted ? '🚫 ブロック中（解除）' : '🚫 アルバムブロック'}</button>
             </div>
           )}
           {screen === 'tracks' && (now?.album_tracks || []).slice(Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)), Math.max(0, Math.min(idx - 2, (now?.album_tracks?.length || 6) - 6)) + 6).map((t: any, k: number) => {
