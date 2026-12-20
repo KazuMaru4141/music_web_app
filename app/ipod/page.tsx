@@ -32,7 +32,7 @@ export default function IpodPage() {
   }, []);
   const idleTimer = useRef<any>(null);
   const poke = () => { setDim(false); if (idleTimer.current) clearTimeout(idleTimer.current); idleTimer.current = setTimeout(() => setDim(true), 9000); };
-  useEffect(() => { poke(); return () => { if (idleTimer.current) clearTimeout(idleTimer.current); }; }, []);
+  useEffect(() => { poke(); const onVis = () => { if (!document.hidden) { setDim(true); requestAnimationFrame(() => setTimeout(() => poke(), 50)); } }; document.addEventListener('visibilitychange', onVis); window.addEventListener('focus', onVis); return () => { if (idleTimer.current) clearTimeout(idleTimer.current); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); }; }, []);
   useEffect(() => { setClickSound(localStorage.getItem('ipod-click') !== '0'); }, []);
   const audioCtxRef = useRef<any>(null);
   const unlockAudio = () => {
@@ -275,7 +275,7 @@ export default function IpodPage() {
     if (d < -Math.PI) d += Math.PI * 2;
     lastAngle.current = ang;
     accum.current += d;
-    if (Math.abs(accum.current) > 0.35) { if (downInfo.current) downInfo.current.moved = true; endPress(); triggerTick(); move(accum.current > 0 ? 1 : -1); accum.current = 0; }
+    if (Math.abs(accum.current) > 0.35) { if (downInfo.current) downInfo.current.moved = true; endPress(); poke(); triggerTick(); move(accum.current > 0 ? 1 : -1); accum.current = 0; }
   };
 
   useEffect(() => {
@@ -329,7 +329,7 @@ export default function IpodPage() {
             <span style={{ position: 'absolute', top: '0.7vw', left: hold ? '7.5vw' : '0.7vw', width: '5.6vw', height: '4.6vw', borderRadius: '2.3vw', background: '#fdfdfd', transition: 'left 0.15s ease', boxShadow: '0 1px 3px rgba(0,0,0,.4)' }} />
           </button>
         </div>
-        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.6)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.15s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
+        <div style={{ background: dark ? '#15181a' : '#e8f0e4', borderRadius: 8, border: `2px solid ${dark ? '#3a3f42' : '#9aa39b'}`, height: '52dvh', flexShrink: 0, overflow: 'hidden', position: 'relative', filter: dim ? 'brightness(0.6)' : 'brightness(1)', transition: dim ? 'filter 1.2s ease' : 'filter 0.8s ease', color: dark ? '#e8ece8' : '#1c241c', fontFamily: 'sans-serif' }}>
           <div style={{ background: dark ? 'linear-gradient(#3a3f42,#22262a)' : 'linear-gradient(#fdfdfd,#c9d2c6)', padding: '6px 10px', fontWeight: 700, fontSize: '4vw', display: 'flex', justifyContent: 'space-between' }}>
             <span>{screen === 'menu' ? 'DeepDive' : title}</span><span>{hold ? '🔒 ' : ''}{battery ? `${battery.charging ? '⚡' : ''}${'▰'.repeat(Math.max(1, Math.round(battery.level * 3)))}${'▱'.repeat(3 - Math.max(1, Math.round(battery.level * 3)))} ${Math.round(battery.level * 100)}%` : '▰▰▰'}</span>
           </div>
