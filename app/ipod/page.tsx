@@ -258,6 +258,7 @@ export default function IpodPage() {
                 <div style={{ fontWeight: 800, fontSize: '6vw' }}>{now.name}</div>
                 <div style={{ fontSize: '4.6vw' }}>{now.artist}</div>
                 <div style={{ fontSize: '4vw', opacity: .75 }}>{now.album}</div>
+                <div style={{ fontSize: '3.8vw', opacity: .65 }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
               </div>
             </div>
