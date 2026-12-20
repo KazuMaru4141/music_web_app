@@ -315,7 +315,7 @@ export default function IpodPage() {
 
   return (
     <>
-    <style>{`@keyframes ipod-spin { to { transform: rotate(360deg); } }`}</style>
+    <style>{`@keyframes ipod-spin { to { transform: rotate(360deg); } } @keyframes ipod-marquee { 0%,15% { transform: translateX(0); } 85%,100% { transform: translateX(calc(-100% + 52vw)); } }`}</style>
     <main onPointerDown={poke} style={{ minHeight: '100dvh', background: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 8, boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', gap: '2vw', marginBottom: '2vw', width: '97vw' }}>
         {[['🏠', '/'], ['🔍', '/discover'], ['📋', '/discover?tab=checklist'], ['📅', '/discover?tab=upcoming']].map(([label, href]) => (
@@ -370,9 +370,9 @@ export default function IpodPage() {
             <div style={{ padding: '4vw', display: 'flex', gap: '4vw' }}>
               {now.image && <img src={now.image} alt="" style={{ width: '30vw', height: '30vw', flexShrink: 0, borderRadius: 6, objectFit: 'cover' }} />}
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 800, fontSize: '5.6vw', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.name}</div>
+                <div style={{ fontWeight: 800, fontSize: '5.6vw', whiteSpace: 'nowrap', overflow: 'hidden' }}><span style={{ display: 'inline-block', animation: (now.name || '').length > 18 ? 'ipod-marquee 8s ease-in-out infinite alternate' : undefined }}>{now.name}</span></div>
                 <div style={{ fontSize: '4.6vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><a href={now.artist_id ? `/artists/${now.artist_id}?from=ipod` : '#'} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.6vw' }}>{now.artist}</a></div>
-                <div style={{ fontSize: '4vw', opacity: .75, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{now.album}</div>
+                <div style={{ fontSize: '4vw', opacity: .75, whiteSpace: 'nowrap', overflow: 'hidden' }}><span style={{ display: 'inline-block', animation: (now.album || '').length > 24 ? 'ipod-marquee 8s ease-in-out infinite alternate' : undefined }}>{now.album}</span></div>
                 <div style={{ fontSize: '3.8vw', opacity: .65, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[now.release_date, now.genre].filter(Boolean).join(' ・ ')}</div>
                 {badges.length > 0 && <div style={{ display: 'flex', gap: '1.5vw', marginTop: '1.5vw', flexWrap: 'wrap' }}>{badges.map((b) => <span key={b} style={{ fontSize: '3.4vw', fontWeight: 800, padding: '0.8vw 2vw', borderRadius: '999px', background: b.startsWith('All-Time') ? 'linear-gradient(#e8c766,#b98a1e)' : '#2f5fd0', color: '#fff' }}>{b}</span>)}</div>}
                 <div style={{ marginTop: '3vw', fontSize: '6vw' }}>{'★'.repeat(stars)}{'☆'.repeat(6 - stars)}</div>
