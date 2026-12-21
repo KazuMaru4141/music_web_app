@@ -1,0 +1,81 @@
+'use client';
+import { useEffect, useState } from 'react';
+
+const PLAYLISTS = [
+  { name: 'AlbumTank', id: '6rLNo5wRAXwDSzyGwQQRsB' },
+  { name: 'DailyBlend', id: '3froBa03Iq2n9QrBfcTfgL' },
+  { name: 'RecentNotRated', id: '6Vhjo1N45ciwBWorczP9e5' },
+  { name: 'RecentFeatured', id: '38oF3oTWsjjL0nTENu7VbL' },
+];
+
+type Track = { id: string; name: string; artist: string; album?: string; image?: string };
+
+export default function SidePanels() {
+  const [pl, setPl] = useState(PLAYLISTS[0]);
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [total, setTotal] = useState(0);
+  const [queue, setQueue] = useState<Track[]>([]);
+  const [current, setCurrent] = useState<Track | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const d = await (await fetch(`/api/album-tank?limit=100&playlist_id=${pl.id}`, { cache: 'no-store' })).json();
+        if (alive) { setTracks(d.tracks || []); setTotal(d.total || 0); }
+      } catch {}
+    };
+    void load();
+    const iv = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [pl]);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const d = await (await fetch('/api/player/queue', { cache: 'no-store' })).json();
+        if (alive) { setQueue(d.queue || []); setCurrent(d.currently_playing || null); }
+      } catch {}
+    };
+    void load();
+    const iv = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(iv); };
+  }, []);
+
+  const play = async (t: Track) => {
+    await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) }).catch(() => null);
+  };
+
+  const row = (t: Track, i: number, highlight = false) => (
+    <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/10 ${highlight ? 'bg-white/10' : ''}`}>
+      {t.image ? <img src={t.image} alt="" className="h-9 w-9 shrink-0 rounded" /> : <span className="h-9 w-9 shrink-0 rounded bg-white/10" />}
+      <span className="min-w-0">
+        <span className={`block truncate text-sm font-bold ${highlight ? 'text-green-400' : ''}`}>{t.name}</span>
+        <span className="block truncate text-xs opacity-60">{t.artist}{t.album ? ` ・ ${t.album}` : ''}</span>
+      </span>
+    </button>
+  );
+
+  return (
+    <div className="hidden min-w-0 flex-1 gap-3 xl:flex">
+      <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-white/10 bg-white/5 p-3">
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {PLAYLISTS.map((p) => (
+            <button key={p.id} onClick={() => setPl(p)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${pl.id === p.id ? 'bg-orange-500 text-white' : 'bg-white/10 hover:bg-white/20'}`}>{p.name}</button>
+          ))}
+          <span className="ml-auto text-xs opacity-60">{total}曲</span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">{tracks.map((t, i) => row(t, i))}</div>
+      </section>
+      <section className="flex w-72 shrink-0 flex-col rounded-2xl border border-white/10 bg-white/5 p-3">
+        <h2 className="mb-2 text-sm font-bold">次に再生</h2>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {current && row(current, -1, true)}
+          {queue.map((t, i) => row(t, i))}
+          {!current && queue.length === 0 && <p className="text-sm opacity-60">キューは空だよ</p>}
+        </div>
+      </section>
+    </div>
+  );
+}
