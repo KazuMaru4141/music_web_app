@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const PLAYLISTS = [
   { name: 'AlbumTank', id: '6rLNo5wRAXwDSzyGwQQRsB' },
@@ -15,6 +15,8 @@ export default function SidePanels() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [tankState, setTankState] = useState<Record<string, string>>({});
+  const prevPl = useRef('');
   const [queue, setQueue] = useState<Track[]>([]);
   const [current, setCurrent] = useState<Track | null>(null);
 
@@ -23,7 +25,7 @@ export default function SidePanels() {
     const load = async () => {
       try {
         const d = await (await fetch(`/api/album-tank?limit=100&playlist_id=${pl.id}`, { cache: 'no-store' })).json();
-        if (alive) { setTracks(d.tracks || []); setTotal(d.total || 0); }
+        if (alive) { setTotal(d.total || 0); setTracks((prev) => (prev.length > 100 && prevPl.current === pl.id ? prev : (d.tracks || []))); prevPl.current = pl.id; }
       } catch {}
     };
     void load();
@@ -59,7 +61,12 @@ export default function SidePanels() {
   };
 
   const addToTank = async (t: Track) => {
-    await fetch('/api/album-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_ids: [t.id] }) }).catch(() => null);
+    setTankState((m) => ({ ...m, [t.id]: '…' }));
+    try {
+      const res = await fetch('/api/album-tank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_ids: [t.id] }) });
+      const d = await res.json().catch(() => null);
+      setTankState((m) => ({ ...m, [t.id]: res.ok ? ((d?.total_added ?? 0) > 0 ? '✓ Tank' : 'Tank済み') : '失敗' }));
+    } catch { setTankState((m) => ({ ...m, [t.id]: '失敗' })); }
   };
   const row = (t: Track, i: number, highlight = false, tankButton = false) => (
     <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/10 ${highlight ? 'bg-white/10' : ''}`}>
@@ -68,7 +75,7 @@ export default function SidePanels() {
         <span className={`block truncate text-sm font-bold ${highlight ? 'text-green-400' : ''}`}>{t.name}</span>
         <span className="block truncate text-xs opacity-60">{t.artist}{t.album ? ` ・ ${t.album}` : ''}</span>
       </span>
-      {tankButton && <span role="button" title="AlbumTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-bold hover:bg-orange-500">+Tank</span>}
+      {tankButton && <span role="button" title="AlbumTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
     </button>
   );
 
