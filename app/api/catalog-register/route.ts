@@ -12,7 +12,7 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 const SKIP_TITLE = /\b(live|greatest hits|best of|collection|anthology|remaster(ed)?|deluxe|expanded|anniversary edition|reissue)\b/i;
 
-export async function POST(req: NextRequest) {
+async function handler(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const playlistIds: string[] = Array.isArray(body?.playlist_ids) ? body.playlist_ids.slice(0, 10) : [];
     const trackIds: string[] = Array.isArray(body?.track_ids) ? body.track_ids.slice(0, 2000) : [];
@@ -119,4 +119,15 @@ export async function POST(req: NextRequest) {
         registered_count: registered.length,
         registered,
     });
+}
+
+export async function POST(req: NextRequest) {
+    try {
+        return await handler(req);
+    } catch (e: any) {
+        return NextResponse.json(
+            { error: e?.message || 'catalog-register failed', status: e?.statusCode ?? null },
+            { status: 500 },
+        );
+    }
 }
