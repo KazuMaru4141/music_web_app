@@ -34,17 +34,16 @@ export default function SidePanels() {
     return () => { alive = false; clearInterval(iv); };
   }, [pl]);
 
+  const loadQueue = async () => {
+    try {
+      const d = await (await fetch('/api/player/queue', { cache: 'no-store' })).json();
+      setQueue(d.queue || []); setCurrent(d.currently_playing || null);
+    } catch {}
+  };
   useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const d = await (await fetch('/api/player/queue', { cache: 'no-store' })).json();
-        if (alive) { setQueue(d.queue || []); setCurrent(d.currently_playing || null); }
-      } catch {}
-    };
-    void load();
-    const iv = setInterval(load, 15000);
-    return () => { alive = false; clearInterval(iv); };
+    void loadQueue();
+    const iv = setInterval(loadQueue, 15000);
+    return () => clearInterval(iv);
   }, []);
 
   const loadMore = async () => {
@@ -73,7 +72,9 @@ export default function SidePanels() {
     setQueueState((m) => ({ ...m, [t.id]: '…' }));
     try {
       const res = await fetch('/api/player/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) });
-      setQueueState((m) => ({ ...m, [t.id]: res.ok ? '✓' : '失敗' }));
+      const d = await res.json().catch(() => null);
+      setQueueState((m) => ({ ...m, [t.id]: res.ok ? (d?.started ? '再生開始' : '✓') : '失敗' }));
+      if (res.ok) { setTimeout(loadQueue, 800); setTimeout(() => setQueueState((m) => ({ ...m, [t.id]: '' })), 4000); }
     } catch { setQueueState((m) => ({ ...m, [t.id]: '失敗' })); }
   };
   const row = (t: Track, i: number, highlight = false, tankButton = false, queueButton = false) => (
