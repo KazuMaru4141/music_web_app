@@ -16,6 +16,7 @@ export default function SidePanels() {
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [tankState, setTankState] = useState<Record<string, string>>({});
+  const [queueState, setQueueState] = useState<Record<string, string>>({});
   const prevPl = useRef('');
   const [queue, setQueue] = useState<Track[]>([]);
   const [current, setCurrent] = useState<Track | null>(null);
@@ -68,13 +69,21 @@ export default function SidePanels() {
       setTankState((m) => ({ ...m, [t.id]: res.ok ? ((d?.total_added ?? 0) > 0 ? '✓ Tank' : 'Tank済み') : '失敗' }));
     } catch { setTankState((m) => ({ ...m, [t.id]: '失敗' })); }
   };
-  const row = (t: Track, i: number, highlight = false, tankButton = false) => (
+  const addToQueue = async (t: Track) => {
+    setQueueState((m) => ({ ...m, [t.id]: '…' }));
+    try {
+      const res = await fetch('/api/player/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) });
+      setQueueState((m) => ({ ...m, [t.id]: res.ok ? '✓' : '失敗' }));
+    } catch { setQueueState((m) => ({ ...m, [t.id]: '失敗' })); }
+  };
+  const row = (t: Track, i: number, highlight = false, tankButton = false, queueButton = false) => (
     <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/10 ${highlight ? 'bg-white/10' : ''}`}>
       {t.image ? <img src={t.image} alt="" className="h-9 w-9 shrink-0 rounded" /> : <span className="h-9 w-9 shrink-0 rounded bg-white/10" />}
       <span className="min-w-0">
         <span className={`block truncate text-sm font-bold ${highlight ? 'text-green-400' : ''}`}>{t.name}</span>
         <span className="block truncate text-xs opacity-60">{t.artist}{t.album ? ` ・ ${t.album}` : ''}</span>
       </span>
+      {queueButton && <span role="button" title="キューへ追加" onClick={(e) => { e.stopPropagation(); void addToQueue(t); }} className="ml-auto shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-bold hover:bg-green-600">{queueState[t.id] || '+Queue'}</span>}
       {tankButton && <span role="button" title="AlbumTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
     </button>
   );
@@ -89,7 +98,7 @@ export default function SidePanels() {
           <span className="ml-auto text-xs opacity-60">{total}曲</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pr-1" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void loadMore(); }}>
-          {tracks.map((t, i) => row(t, i, false, pl.name !== 'AlbumTank'))}
+          {tracks.map((t, i) => row(t, i, false, pl.name !== 'AlbumTank', true))}
           {tracks.length < total && <button onClick={() => void loadMore()} className="w-full rounded-lg bg-white/10 py-2 text-sm font-bold hover:bg-white/20">{loadingMore ? '読み込み中…' : `もっと見る（${tracks.length}/${total}）`}</button>}
         </div>
       </section>
