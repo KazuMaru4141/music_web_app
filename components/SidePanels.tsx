@@ -58,7 +58,7 @@ export default function SidePanels() {
   );
 
   return (
-    <div className="hidden min-w-0 flex-1 gap-3 xl:flex">
+    <div className="sticky top-2 hidden h-[calc(100vh-5rem)] min-w-0 flex-1 gap-3 xl:flex">
       <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-white/10 bg-white/5 p-3">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {PLAYLISTS.map((p) => (
