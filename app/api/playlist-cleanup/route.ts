@@ -80,6 +80,8 @@ export async function POST(req: NextRequest) {
             const items = await fetchItems(target.id);
             const lastPlayed = await fetchLastPlayed(items.map((i) => i.trackId));
             const candidates = items.filter((it) => {
+                const oldEnough = !!(it.addedAt && now - new Date(it.addedAt).getTime() > MIN_AGE_MS);
+                if (!oldEnough) return false;
                 if (tankIds.has(it.trackId)) return true;
                 const lp = lastPlayed.get(it.trackId);
                 return !!(it.addedAt && lp &&
