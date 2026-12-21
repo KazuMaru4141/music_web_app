@@ -14,6 +14,7 @@ export default function SidePanels() {
   const [pl, setPl] = useState(PLAYLISTS[0]);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [queue, setQueue] = useState<Track[]>([]);
   const [current, setCurrent] = useState<Track | null>(null);
 
@@ -43,6 +44,16 @@ export default function SidePanels() {
     return () => { alive = false; clearInterval(iv); };
   }, []);
 
+  const loadMore = async () => {
+    if (loadingMore || tracks.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const d = await (await fetch(`/api/album-tank?limit=100&offset=${tracks.length}&playlist_id=${pl.id}`, { cache: 'no-store' })).json();
+      setTracks((prev) => [...prev, ...(d.tracks || [])]);
+    } catch {}
+    setLoadingMore(false);
+  };
+
   const play = async (t: Track) => {
     await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${t.id}` }) }).catch(() => null);
   };
@@ -66,7 +77,10 @@ export default function SidePanels() {
           ))}
           <span className="ml-auto text-xs opacity-60">{total}曲</span>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">{tracks.map((t, i) => row(t, i))}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void loadMore(); }}>
+          {tracks.map((t, i) => row(t, i))}
+          {tracks.length < total && <button onClick={() => void loadMore()} className="w-full rounded-lg bg-white/10 py-2 text-sm font-bold hover:bg-white/20">{loadingMore ? '読み込み中…' : `もっと見る（${tracks.length}/${total}）`}</button>}
+        </div>
       </section>
       <section className="flex w-72 shrink-0 flex-col rounded-2xl border border-white/10 bg-white/5 p-3">
         <h2 className="mb-2 text-sm font-bold">次に再生</h2>
