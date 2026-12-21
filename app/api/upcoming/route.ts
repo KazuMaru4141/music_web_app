@@ -55,6 +55,17 @@ export async function POST(req: NextRequest) {
     if (clean.length === 0) {
         return NextResponse.json({ error: 'no valid rows' }, { status: 400 });
     }
+    // TBA -> title confirmed: remove stale TBA rows for same artist+date
+    for (const r of clean) {
+        if (r.title !== 'TBA') {
+            await supabaseAdmin
+                .from('upcoming_releases')
+                .delete()
+                .eq('artist_name', r.artist_name)
+                .eq('release_date', r.release_date)
+                .eq('title', 'TBA');
+        }
+    }
     const { data, error } = await supabaseAdmin
         .from('upcoming_releases')
         .upsert(clean, { onConflict: 'artist_name,title,release_date' })
