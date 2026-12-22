@@ -95,7 +95,7 @@ export function normalizeTrackTitle(text: string | null | undefined): string {
  *    must agree when both sides are known.
  * Returns the album id everything should be filed under.
  */
-async function resolveAlbumId(
+export async function resolveAlbumId(
     albumId: string,
     artistId: string | null | undefined,
     title: string | null | undefined,
@@ -844,7 +844,10 @@ export async function getAlbumDisplayRatings(
 
     if (songs && songs.length > 0) {
         const byId = new Map<string, number>();
-        for (const s of songs as any[]) { if (s.excluded) excluded[s.id] = true; }
+        const excludedTitles = new Set<string>();
+        for (const s of songs as any[]) {
+            if (s.excluded) { excluded[s.id] = true; excludedTitles.add(normalizeTrackTitle(s.title)); }
+        }
         const byTitle = new Map<string, number>();
         for (const s of songs as any[]) {
             byId.set(s.id, s.rating || 0);
@@ -855,6 +858,7 @@ export async function getAlbumDisplayRatings(
             }
         }
         for (const t of tracks) {
+            if (excludedTitles.has(normalizeTrackTitle(t.name))) excluded[t.id] = true;
             const byIdRating = byId.get(t.id);
             if (byIdRating !== undefined) {
                 ratings[t.id] = byIdRating;
