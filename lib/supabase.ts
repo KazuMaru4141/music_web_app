@@ -63,6 +63,24 @@ export function normalizeAlbumTitle(text: string | null | undefined): string {
     return t.replace(/\s+/g, ' ').trim();
 }
 
+
+/**
+ * Track identity key: like normalizeAlbumTitle, but bracketed version
+ * tags (Acoustic / Demo / Remix ...) are kept, so "Careful Now" and
+ * "Careful Now (Acoustic Version)" are different songs. Remaster-type
+ * tags are dropped so edition twins still match.
+ */
+export function normalizeTrackTitle(text: string | null | undefined): string {
+    if (!text) return '';
+    const base = normalizeAlbumTitle(text);
+    const tags: string[] = [];
+    for (const m of String(text).matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)) {
+        const tag = normalizeAlbumTitle(m[1] || m[2] || '');
+        if (tag && !/remaster|deluxe|explicit|clean/.test(tag)) tags.push(tag);
+    }
+    return tags.length ? `${base}|${tags.join('|')}` : base;
+}
+
 /**
  * Edition redirect (duplicate-album prevention).
  *
@@ -159,7 +177,7 @@ async function resolveAlbumId(
                 .select('title')
                 .eq('album_id', cand.id);
             const candTitles = new Set(
-                (candSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
+                (candSongs || []).map(s => normalizeTrackTitle(s.title || '')).filter(Boolean)
             );
             if (candTitles.size > 0) {
                 const incomingSet = new Set(incomingTitles);
@@ -236,7 +254,7 @@ export async function saveLikedSong(
             const { data: canonSongs } = await supabase
                 .from('songs').select('title').eq('album_id', storedAlbumId);
             const canonTitleSet = new Set(
-                (canonSongs || []).map((x: any) => normalizeAlbumTitle(x.title || '')).filter(Boolean)
+                (canonSongs || []).map((x: any) => normalizeTrackTitle(x.title || '')).filter(Boolean)
             );
             await saveAlbumTracksByTitle(albumTracks, storedAlbumId, canonTitleSet);
         }
@@ -286,14 +304,14 @@ export async function saveLikedSong(
                 .select('id, title, rating, excluded')
                 .eq('album_id', resolvedAlbumId);
             canonTitleSet = new Set(
-                (canonSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
+                (canonSongs || []).map(s => normalizeTrackTitle(s.title || '')).filter(Boolean)
             );
             // The canonical album may already hold this song under the
             // other edition's track id: update that row, do not add a
             // second copy of the song.
-            const trackKey = normalizeAlbumTitle(track.name || '');
+            const trackKey = normalizeTrackTitle(track.name || '');
             const twin = trackKey
-                ? (canonSongs || []).find(s => normalizeAlbumTitle(s.title || '') === trackKey)
+                ? (canonSongs || []).find(s => normalizeTrackTitle(s.title || '') === trackKey)
                 : undefined;
             if (twin) {
                 // Auto-register default (★3 on first play) must not
@@ -344,7 +362,7 @@ export async function saveLikedSong(
 
         if (error) throw error;
         if (canonTitleSet) {
-            const k = normalizeAlbumTitle(track.name || '');
+            const k = normalizeTrackTitle(track.name || '');
             if (k) canonTitleSet.add(k);
         }
 
@@ -355,7 +373,7 @@ export async function saveLikedSong(
                 const { data: existingSongs } = await supabase
                     .from('songs').select('title').eq('album_id', resolvedAlbumId);
                 titleSet = new Set(
-                    (existingSongs || []).map((x: any) => normalizeAlbumTitle(x.title || '')).filter(Boolean)
+                    (existingSongs || []).map((x: any) => normalizeTrackTitle(x.title || '')).filter(Boolean)
                 );
             }
             await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, titleSet);
@@ -384,7 +402,7 @@ async function saveAlbumTracksByTitle(
     const now = new Date().toISOString();
 
     for (const t of albumTracks) {
-        const key = normalizeAlbumTitle(t.name || '');
+        const key = normalizeTrackTitle(t.name || '');
         if (key && existingTitles.has(key)) continue;
 
         // Check if track already exists
@@ -830,7 +848,7 @@ export async function getAlbumDisplayRatings(
         const byTitle = new Map<string, number>();
         for (const s of songs as any[]) {
             byId.set(s.id, s.rating || 0);
-            const key = normalizeAlbumTitle(s.title);
+            const key = normalizeTrackTitle(s.title);
             const prev = byTitle.get(key);
             if (prev === undefined || (s.rating || 0) > prev) {
                 byTitle.set(key, s.rating || 0);
@@ -842,7 +860,7 @@ export async function getAlbumDisplayRatings(
                 ratings[t.id] = byIdRating;
                 continue;
             }
-            const titleKey = normalizeAlbumTitle(t.name);
+            const titleKey = normalizeTrackTitle(t.name);
             const byTitleRating = titleKey ? byTitle.get(titleKey) : undefined;
             if (byTitleRating !== undefined) {
                 ratings[t.id] = byTitleRating;
