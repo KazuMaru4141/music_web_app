@@ -283,7 +283,7 @@ export async function saveLikedSong(
         if (redirected) {
             const { data: canonSongs } = await supabase
                 .from('songs')
-                .select('id, title, rating')
+                .select('id, title, rating, excluded')
                 .eq('album_id', resolvedAlbumId);
             canonTitleSet = new Set(
                 (canonSongs || []).map(s => normalizeAlbumTitle(s.title || '')).filter(Boolean)
@@ -416,7 +416,7 @@ async function saveAlbumTracksByTitle(
 /**
  * Calculate and update album score based on track ratings
  */
-async function updateAlbumScore(albumId: string) {
+export async function updateAlbumScore(albumId: string) {
     const { data: album, error: albumError } = await supabase
         .from('albums')
         .select('total_tracks')
@@ -429,7 +429,7 @@ async function updateAlbumScore(albumId: string) {
 
     const { data: tracks, error: tracksError } = await supabase
         .from('songs')
-        .select('rating')
+        .select('rating, excluded')
         .eq('album_id', albumId);
     if (tracksError || !tracks) {
         // Never overwrite a good score with 0 on a transient fetch failure
@@ -438,15 +438,17 @@ async function updateAlbumScore(albumId: string) {
     }
 
     const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
+    const included = tracks.filter(t => !t.excluded);
+    const excludedCount = tracks.length - included.length;
     let totalPoints = 0;
-    tracks.forEach(t => {
+    included.forEach(t => {
         totalPoints += trackPoints[t.rating] || 0;
     });
     // Denominator: total_tracks, but never less than the registered song
     // count (deluxe-edition songs merged into a standard album must not
     // inflate the score). Fall back to the song count when total_tracks
     // is unknown (minimal registration) so a score is still computed.
-    const denominator = Math.max(album.total_tracks || 0, tracks.length);
+    const denominator = Math.max((album.total_tracks || 0) - excludedCount, included.length);
     if (denominator <= 0) return;
     const score = Math.round((totalPoints * 100) / denominator) / 100;
 
@@ -777,8 +779,9 @@ export async function getAlbumDisplayRatings(
         releaseDate?: string | null;
         artistName?: string | null;
     }
-): Promise<{ ratings: Record<string, number>; score: number | null }> {
+): Promise<{ ratings: Record<string, number>; excluded: Record<string, boolean>; score: number | null }> {
     const ratings: Record<string, number> = {};
+    const excluded: Record<string, boolean> = {};
     tracks.forEach(t => { ratings[t.id] = 0; });
 
     // Optimistic fetch: in the common case the playing edition IS the
@@ -801,7 +804,7 @@ export async function getAlbumDisplayRatings(
             .single(),
         supabase
             .from('songs')
-            .select('id, title, rating')
+            .select('id, title, rating, excluded')
             .eq('album_id', id),
     ]);
 
@@ -823,6 +826,7 @@ export async function getAlbumDisplayRatings(
 
     if (songs && songs.length > 0) {
         const byId = new Map<string, number>();
+        for (const s of songs as any[]) { if (s.excluded) excluded[s.id] = true; }
         const byTitle = new Map<string, number>();
         for (const s of songs as any[]) {
             byId.set(s.id, s.rating || 0);
@@ -846,7 +850,7 @@ export async function getAlbumDisplayRatings(
         }
     }
 
-    return { ratings, score: (albumRow as any)?.score ?? null };
+    return { ratings, excluded, score: (albumRow as any)?.score ?? null };
 }
 
 /**
