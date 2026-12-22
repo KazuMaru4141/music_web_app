@@ -167,7 +167,7 @@ export async function resolveAlbumId(
     );
 
     const incomingTitles = (opts?.trackTitles || [])
-        .map(t => normalizeAlbumTitle(t))
+        .map(t => normalizeTrackTitle(t))
         .filter(Boolean);
 
     for (const cand of matches) {
