@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     if (!trackId || !albumId) {
         return NextResponse.json({ error: 'track_id and album_id required' }, { status: 400 });
     }
-    const canonicalId = await resolveAlbumId(albumId, null, null, {}).catch(() => albumId);
+    const canonicalId = await resolveAlbumId(albumId, body?.artist_id || null, body?.album_title || null, { trackTitles: title ? [title] : [], artistName: body?.artist || null }).catch(() => albumId);
     let targetId = trackId;
     const { data: byId } = await supabase.from('songs').select('id').eq('id', trackId).single();
     if (!byId && title) {
