@@ -27,7 +27,12 @@ export async function POST(req: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     const ranked = (data || []).filter((a: any) => !a.type || String(a.type).toLowerCase() === 'album');
-    const targets = ranked.slice(from - 1, to);
+    // Snapshot mode: explicit album_ids keep the lineup fixed even as
+    // scores move during the re-listen week.
+    const albumIds: string[] = Array.isArray(body?.album_ids) ? body.album_ids : [];
+    const targets = albumIds.length > 0
+        ? albumIds.map(id => ranked.find((a: any) => a.id === id)).filter(Boolean)
+        : ranked.slice(from - 1, to);
 
     const accessToken = await getValidAccessToken();
     if (!accessToken) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
