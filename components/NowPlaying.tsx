@@ -457,11 +457,12 @@ export default function NowPlaying() {
         ) || [];
 
         let totalPoints = 0;
-        updatedAlbumTracks.forEach((t: any) => {
+        const includedTracks = updatedAlbumTracks.filter((t: any) => !t.excluded);
+        includedTracks.forEach((t: any) => {
             totalPoints += trackPoints[t.rating] || 0;
         });
-        const newAlbumScore = updatedAlbumTracks.length > 0
-            ? parseFloat((totalPoints / updatedAlbumTracks.length).toFixed(1))
+        const newAlbumScore = includedTracks.length > 0
+            ? parseFloat((totalPoints / Math.max(updatedAlbumTracks.length - (updatedAlbumTracks.length - includedTracks.length), includedTracks.length)).toFixed(1))
             : 0;
 
         setTrack((prev: any) => prev && prev.id === currentTrack.id ? {
@@ -598,6 +599,19 @@ export default function NowPlaying() {
             alert(`Error: ${e.message}`);
         }
     };
+    const handleToggleExcluded = async (t: any) => {
+        const next = !t.excluded;
+        setTrack((prev: any) => prev ? { ...prev, album_tracks: prev.album_tracks?.map((x: any) => x.id === t.id ? { ...x, excluded: next } : x) } : prev);
+        try {
+            const res = await fetch('/api/song-excluded', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_id: t.id, album_id: trackRef.current?.album_id, excluded: next }) });
+            if (!res.ok) throw new Error('failed');
+            showToast(next ? '採点対象外にしたよ' : '採点対象に戻したよ');
+        } catch {
+            setTrack((prev: any) => prev ? { ...prev, album_tracks: prev.album_tracks?.map((x: any) => x.id === t.id ? { ...x, excluded: t.excluded } : x) } : prev);
+            showToast('対象外の変更に失敗したよ');
+        }
+    };
+
 
     // Keep refs in sync with state
     useEffect(() => {
@@ -974,7 +988,7 @@ export default function NowPlaying() {
                             <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
-                                    <span className={`text-sm truncate ${t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
+                                    <span className={`text-sm truncate ${t.excluded ? 'text-gray-500 line-through' : t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
                                         {t.name}
                                     </span>
                                 </div>
@@ -990,6 +1004,11 @@ export default function NowPlaying() {
                                     >
                                         {queuedTracks.has(t.uri) ? <CheckCircle2 size={16} /> : <ListPlus size={16} />}
                                     </button>
+                                    <button
+                                        onClick={() => handleToggleExcluded(t)}
+                                        className={`px-2 py-1 rounded-full border text-[10px] font-bold touch-manipulation active:scale-90 transition shrink-0 ${t.excluded ? 'bg-orange-500/80 border-orange-400 text-white' : 'bg-white/5 border-white/10 text-gray-400'}`}
+                                        title={t.excluded ? '採点対象に戻す' : 'インタールード等を採点対象外にする'}
+                                    >{t.excluded ? '対象外' : '除外'}</button>
                                     <TrackTankButton
                                         key={`tank-${t.id}`}
                                         trackId={t.id}
