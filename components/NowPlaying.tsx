@@ -603,7 +603,7 @@ export default function NowPlaying() {
         const next = !t.excluded;
         setTrack((prev: any) => prev ? { ...prev, album_tracks: prev.album_tracks?.map((x: any) => x.id === t.id ? { ...x, excluded: next } : x) } : prev);
         try {
-            const res = await fetch('/api/song-excluded', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_id: t.id, album_id: trackRef.current?.album_id, title: t.name, excluded: next }) });
+            const res = await fetch('/api/song-excluded', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_id: t.id, album_id: trackRef.current?.album_id, title: t.name, album_title: trackRef.current?.album, artist: trackRef.current?.artist, artist_id: trackRef.current?.artist_id, excluded: next }) });
             if (!res.ok) throw new Error('failed');
             showToast(next ? '採点対象外にしたよ' : '採点対象に戻したよ');
         } catch {
