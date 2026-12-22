@@ -52,7 +52,7 @@ async function fetchSongs(filter: (q: any) => any): Promise<Song[]> {
     let from = 0;
     for (;;) {
         const { data, error } = await filter(
-            supabase.from('songs').select('id, album_id, rating, saved_at')
+            supabase.from('songs').select('id, album_id, rating, saved_at').eq('excluded', false)
         ).range(from, from + 999);
         if (error) throw error;
         rows.push(...(data || []));
