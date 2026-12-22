@@ -149,7 +149,7 @@ export async function GET(req: NextRequest) {
                 artistName: item.artists[0].name,
             }).catch(e => {
                 console.error('Failed to get album display ratings:', e);
-                return { ratings: {} as Record<string, number>, score: null as number | null };
+                return { ratings: {} as Record<string, number>, excluded: {} as Record<string, boolean>, score: null as number | null };
             }))
         ]);
         mark('wave2_all', tWave2);
@@ -165,7 +165,8 @@ export async function GET(req: NextRequest) {
             id: t.id,
             name: t.name,
             uri: t.uri,
-            rating: (albumRatings as Record<string, number>)[t.id] || 0
+            rating: (albumRatings as Record<string, number>)[t.id] || 0,
+            excluded: !!(display.excluded || {})[t.id]
         }));
 
         // スコア計算
@@ -177,10 +178,12 @@ export async function GET(req: NextRequest) {
         } else {
             const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
             let totalPoints = 0;
-            albumTracksWithRatings.forEach(t => {
+            const included = albumTracksWithRatings.filter(t => !t.excluded);
+            included.forEach(t => {
                 totalPoints += trackPoints[t.rating] || 0;
             });
-            albumScore = albumTracks.length > 0 ? (totalPoints / Math.max(item.album.total_tracks || 0, albumTracks.length)) : 0;
+            const denom = Math.max((item.album.total_tracks || 0) - (albumTracksWithRatings.length - included.length), included.length);
+            albumScore = denom > 0 ? (totalPoints / denom) : 0;
         }
 
         const trackData = {
