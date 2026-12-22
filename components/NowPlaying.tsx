@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown, Ban } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
@@ -1006,9 +1006,9 @@ export default function NowPlaying() {
                                     </button>
                                     <button
                                         onClick={() => handleToggleExcluded(t)}
-                                        className={`px-2 py-1 rounded-full border text-[10px] font-bold touch-manipulation active:scale-90 transition shrink-0 ${t.excluded ? 'bg-orange-500/80 border-orange-400 text-white' : 'bg-white/5 border-white/10 text-gray-400'}`}
+                                        className={`px-2.5 py-1 rounded-full border touch-manipulation active:scale-90 transition shrink-0 ${t.excluded ? 'bg-orange-500/80 border-orange-400 text-white' : 'bg-white/5 border-white/10 text-gray-400'}`}
                                         title={t.excluded ? '採点対象に戻す' : 'インタールード等を採点対象外にする'}
-                                    >{t.excluded ? '対象外' : '除外'}</button>
+                                    ><Ban size={14} /></button>
                                     <TrackTankButton
                                         key={`tank-${t.id}`}
                                         trackId={t.id}
