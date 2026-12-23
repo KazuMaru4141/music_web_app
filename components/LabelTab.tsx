@@ -22,6 +22,7 @@ export default function LabelTab() {
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [moreLoading, setMoreLoading] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -64,7 +65,7 @@ export default function LabelTab() {
             </div>
             {loading && <div className="flex items-center gap-2 text-gray-300 text-sm"><Loader2 size={16} className="animate-spin" /> Discogsから掘ってるよ…</div>}
             {error && <p className="text-sm text-red-300">{error}</p>}
-            {!loading && !error && <p className="text-xs text-gray-400 mb-2">{total}枚中 {shown.length}枚表示（年代順・先頭80枚まで照合）</p>}
+            {!loading && !error && <p className="text-xs text-gray-400 mb-2">{total}枚中 {shown.length}枚表示（年代順）</p>}
             <div className="space-y-1.5">
                 {shown.map((r) => {
                     const listened = r.score !== null && r.score >= 60;
@@ -88,6 +89,20 @@ export default function LabelTab() {
                     );
                 })}
             </div>
+            {rows.length < total && (
+                <button disabled={moreLoading} onClick={async () => {
+                    setMoreLoading(true);
+                    try {
+                        const r = await fetch(`/api/label-dig?label_id=${labelId}&decade=${decade}&offset=${rows.length}`);
+                        const d = await r.json();
+                        if (!r.ok) throw new Error(d.error || 'failed');
+                        setRows((prev) => [...prev, ...(d.releases || [])]);
+                    } catch (e: any) { setError(e.message); }
+                    setMoreLoading(false);
+                }} className="mt-3 px-4 py-2 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold">
+                    {moreLoading ? '読み込み中…' : `もっと見る（${rows.length}/${total}）`}
+                </button>
+            )}
         </div>
     );
 }
