@@ -50,7 +50,9 @@ export async function GET(req: NextRequest) {
             }
             if (!d.pagination || page >= d.pagination.pages) break;
         }
-        let filtered = releases.filter((x) => !decade || (x.year >= decade && x.year < decade + 10));
+        const seenKey = new Set<string>();
+        const deduped = releases.filter((x) => { const k = norm(x.artist) + '|' + norm(x.title); if (seenKey.has(k)) return false; seenKey.add(k); return true; });
+        let filtered = deduped.filter((x) => !decade || (x.year >= decade && x.year < decade + 10));
         filtered.sort((a, b) => (a.year || 9999) - (b.year || 9999));
         const total = filtered.length;
         filtered = filtered.slice(0, 80);
