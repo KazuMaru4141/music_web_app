@@ -37,8 +37,14 @@ export async function GET(req: NextRequest) {
         const releases: any[] = [];
         let totalPages = 1;
         for (let page = 1; page <= Math.min(totalPages, 40); page++) {
-            const r = await fetch(`https://api.discogs.com/labels/${labelId}/releases?page=${page}&per_page=100`, { headers, next: { revalidate: 86400 } } as any);
-            if (!r.ok) break;
+            let r: Response | null = null;
+            for (let attempt = 0; attempt < 4; attempt++) {
+                r = await fetch(`https://api.discogs.com/labels/${labelId}/releases?page=${page}&per_page=100`, { headers, next: { revalidate: 86400 } } as any);
+                if (r.ok) break;
+                if (r.status !== 429) break;
+                await new Promise((res) => setTimeout(res, 3000 * (attempt + 1)));
+            }
+            if (!r || !r.ok) throw new Error(`Discogs releases ${r?.status}`);
             const d = await r.json();
             totalPages = d.pagination?.pages || 1;
             for (const rel of d.releases || []) {
