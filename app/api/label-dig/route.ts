@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     }
     try {
         const headers = { Authorization: `Discogs token=${token}`, 'User-Agent': 'DeepDiveMusicApp/1.0' };
-        const labelRes = await fetch(`https://api.discogs.com/labels/${labelId}`, { headers });
+        const labelRes = await fetch(`https://api.discogs.com/labels/${labelId}`, { headers, next: { revalidate: 86400 } } as any);
         if (!labelRes.ok) return NextResponse.json({ error: `Discogs label ${labelRes.status}` }, { status: 502 });
         const label = await labelRes.json();
 
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
         const releases: any[] = [];
         let totalPages = 1;
         for (let page = 1; page <= Math.min(totalPages, 40); page++) {
-            const r = await fetch(`https://api.discogs.com/labels/${labelId}/releases?page=${page}&per_page=100`, { headers });
+            const r = await fetch(`https://api.discogs.com/labels/${labelId}/releases?page=${page}&per_page=100`, { headers, next: { revalidate: 86400 } } as any);
             if (!r.ok) break;
             const d = await r.json();
             totalPages = d.pagination?.pages || 1;
