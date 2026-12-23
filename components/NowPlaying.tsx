@@ -783,7 +783,7 @@ export default function NowPlaying() {
                 .acc-hover:hover { color: var(--acc-a); }
                 .group:hover .acc-group-hover { color: var(--acc-a); }
                 /* Phone landscape (short height): jacket+stars left, list right */
-                @media (orientation: landscape) and (max-height: 620px) {
+                @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
                     .np-header { grid-column: 1 !important; grid-row: 1 !important; }
                     .np-jacket { width: 72px !important; height: 72px !important; }
