@@ -760,7 +760,7 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-3 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto ${gridCols}`}
+        <div className={`flex flex-col min-[560px]:grid gap-3 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}
             style={{
                 backgroundColor: '#171310',
                 backgroundImage: `radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
@@ -782,12 +782,24 @@ export default function NowPlaying() {
                 .acc-border { border-color: var(--acc-a); }
                 .acc-hover:hover { color: var(--acc-a); }
                 .group:hover .acc-group-hover { color: var(--acc-a); }
+                /* Phone landscape (short height): jacket+stars left, list right */
+                @media (orientation: landscape) and (max-height: 500px) {
+                    .np-root { grid-template-columns: 340px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
+                    .np-header { grid-column: 1 !important; grid-row: 1 !important; }
+                    .np-jacket { width: 72px !important; height: 72px !important; }
+                    .np-deck { grid-column: 1 !important; grid-row: 2 !important; padding: 8px !important; gap: 6px !important; }
+                    .np-spacer { display: none !important; }
+                    .np-list { grid-column: 2 !important; grid-row: 1 / span 2 !important; }
+                    .np-list-scroll { max-height: calc(100dvh - 130px) !important; }
+                    .np-stats { grid-column: 1 / span 2 !important; grid-row: 3 !important; padding: 6px 10px !important; }
+                    .np-star { font-size: 34px !important; }
+                }
             `}</style>
 
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
-            <div className={`flex items-start space-x-3 ${colView} min-[560px]:row-start-1 min-w-0`}>
+            <div className={`flex items-start space-x-3 np-header ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
+                <div className="np-jacket w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
                     <div className="relative w-full h-full rounded-lg overflow-hidden">
                         <Image
                             src={track.image}
@@ -861,11 +873,11 @@ export default function NowPlaying() {
                 (flex-1) and its button block is pushed down with mt-auto,
                 so the free space lands between the clusters. In 1-column
                 mode `contents` keeps the children in the single flow. */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 np-deck ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
             {/* Spacer roughly matching the header row height, so the
                 distribution starts near the track list's top edge.
                 Shrinks when the panel is short (few-track albums). */}
-            <div className="hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
+            <div className="np-spacer hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
             <div className="flex flex-col items-center py-2 min-[560px]:order-3 min-[560px]:flex-1">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
@@ -873,7 +885,7 @@ export default function NowPlaying() {
                         <button
                             key={star}
                             onClick={() => handleRate(star === 5 && rating === 5 ? 6 : star === 5 && rating === 6 ? 5 : star)}
-                            className={`text-3xl min-[560px]:text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
+                            className={`np-star text-3xl min-[560px]:text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
                                 ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
                                 : 'text-[#57534e] hover:text-[#a89a86]'
                                 }`}
@@ -981,9 +993,9 @@ export default function NowPlaying() {
 
             {/* ===== ALBUM TRACKS: This Album (tabs removed; Top Hits /
                  Discography / Related moved to the artist page) ===== */}
-            <div className={`pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 ${colView} min-[560px]:row-start-2 min-w-0`}>
+            <div className={`pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="np-list-scroll space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
@@ -1031,7 +1043,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
-            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0`}>
+            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg np-stats min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0`}>
                 {/* Left: Scrobble counts (basic info) */}
                 <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-1.5 text-gray-400">
