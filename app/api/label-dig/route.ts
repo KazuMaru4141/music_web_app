@@ -35,10 +35,12 @@ export async function GET(req: NextRequest) {
 
         const seen = new Set<number>();
         const releases: any[] = [];
-        for (let page = 1; page <= 6; page++) {
+        let totalPages = 1;
+        for (let page = 1; page <= Math.min(totalPages, 40); page++) {
             const r = await fetch(`https://api.discogs.com/labels/${labelId}/releases?page=${page}&per_page=100`, { headers });
             if (!r.ok) break;
             const d = await r.json();
+            totalPages = d.pagination?.pages || 1;
             for (const rel of d.releases || []) {
                 if (seen.has(rel.id)) continue;
                 seen.add(rel.id);
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest) {
                 if (!artist || /various/i.test(artist)) continue;
                 releases.push({ discogs_id: rel.id, artist, title: rel.title, year: rel.year || null });
             }
-            if (!d.pagination || page >= d.pagination.pages) break;
+            
         }
         const seenKey = new Set<string>();
         const deduped = releases.filter((x) => { const k = norm(x.artist) + '|' + norm(x.title); if (seenKey.has(k)) return false; seenKey.add(k); return true; });
