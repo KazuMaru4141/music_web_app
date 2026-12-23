@@ -57,7 +57,8 @@ export async function GET(req: NextRequest) {
         let filtered = deduped.filter((x) => !decade || (x.year >= decade && x.year < decade + 10));
         filtered.sort((a, b) => (a.year || 9999) - (b.year || 9999));
         const total = filtered.length;
-        filtered = filtered.slice(0, 80);
+        const offset = Math.max(0, Number(req.nextUrl.searchParams.get('offset') || '0'));
+        filtered = filtered.slice(offset, offset + 80);
 
         const accessToken = await getValidAccessToken();
         if (accessToken) spotifyApi.setAccessToken(accessToken);
