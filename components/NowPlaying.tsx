@@ -782,6 +782,12 @@ export default function NowPlaying() {
                 .acc-border { border-color: var(--acc-a); }
                 .acc-hover:hover { color: var(--acc-a); }
                 .group:hover .acc-group-hover { color: var(--acc-a); }
+
+                /* Liquid glass trial: deck panel + buttons */
+                .glass-deck { background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04) 45%, color-mix(in srgb, var(--acc-a) 12%, transparent)); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); border: 1px solid rgba(255,255,255,0.28) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 rgba(255,255,255,0.08), 0 12px 32px rgba(0,0,0,0.35); }
+                .glass-btn { background: linear-gradient(160deg, rgba(255,255,255,0.18), rgba(255,255,255,0.05)); backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); border: 1px solid rgba(255,255,255,0.32) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 14px rgba(0,0,0,0.25); color: #e7e5e4; }
+                .glass-btn:hover { background: linear-gradient(160deg, rgba(255,255,255,0.26), rgba(255,255,255,0.08)); color: #fff; }
+                .glass-play { background: linear-gradient(160deg, rgba(255,255,255,0.55), color-mix(in srgb, var(--acc-a) 35%, rgba(255,255,255,0.25))); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,0.5); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 6px 18px rgba(0,0,0,0.35); }
                 /* Phone landscape (short height): jacket+stars left, list right */
                 @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
@@ -873,7 +879,7 @@ export default function NowPlaying() {
                 (flex-1) and its button block is pushed down with mt-auto,
                 so the free space lands between the clusters. In 1-column
                 mode `contents` keeps the children in the single flow. */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:bg-black/20 min-[560px]:border min-[560px]:border-[#f5efe6]/20 min-[560px]:rounded-2xl min-[560px]:p-4 np-deck ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:glass-deck min-[560px]:rounded-2xl min-[560px]:p-4 np-deck ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
             {/* Spacer roughly matching the header row height, so the
                 distribution starts near the track list's top edge.
                 Shrinks when the panel is short (few-track albums). */}
@@ -913,7 +919,7 @@ export default function NowPlaying() {
                         onClick={() => setAutoNext(!autoNext)}
                         className={`flex items-center justify-center space-x-1 w-10 min-[560px]:w-auto h-10 min-[560px]:px-3 rounded-full text-xs whitespace-nowrap transition shrink-0 ${autoNext
                             ? 'acc-active'
-                            : 'bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200'
+                            : 'glass-btn'
                             }`}
                         title="Rate & Next（評価したら自動で次の曲へ）"
                     >
@@ -922,7 +928,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => { const v = hand === 'right' ? 'left' : 'right'; setHand(v); localStorage.setItem('np-hand', v); }}
-                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] bg-white/5 text-gray-400 border-2 border-[#f5efe6]/30 hover:text-gray-200 transition shrink-0"
+                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] glass-btn transition shrink-0"
                         title="操作デッキの左右を切り替え"
                     >
                         <ArrowLeftRight size={12} />
@@ -934,7 +940,7 @@ export default function NowPlaying() {
                         onClick={handleSaveAlbum}
                         className={`flex items-center justify-center w-10 h-10 rounded-full border-2 touch-manipulation active:scale-90 transition shrink-0 ${track.is_album_saved
                             ? 'acc-active'
-                            : 'bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200'
+                            : 'glass-btn'
                             }`}
                         title={track.is_album_saved ? 'Remove from Library' : 'Add to Library'}
                     >
@@ -943,18 +949,18 @@ export default function NowPlaying() {
                     <AlbumTankButton
                         key={track.album_id}
                         albumId={track.album_id}
-                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation active:scale-90 transition shrink-0"
                     />
                     <ArtistTankButton
                         key={`artist-${track.artist_id}`}
                         artistId={track.artist_id}
-                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation active:scale-90 transition shrink-0"
                     />
                     <MuteAlbumButton
                         key={`mute-${track.album_id}`}
                         albumId={track.album_id}
                         albumName={track.album}
-                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 bg-white/5 text-gray-400 border-[#f5efe6]/30 hover:text-gray-200 touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation active:scale-90 transition shrink-0"
                     />
                 </div>
                 </div>
@@ -979,7 +985,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => handleControl(track.is_playing ? 'pause' : 'play')}
-                        className="w-12 h-12 flex items-center justify-center bg-[#f5efe6] hover:bg-white text-[#26221e] rounded-full transition shadow-[3px_3px_0_rgba(0,0,0,0.5)]"
+                        className="w-12 h-12 flex items-center justify-center glass-play text-[#26221e] rounded-full transition active:scale-95"
                     >
                         {track.is_playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     </button>
