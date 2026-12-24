@@ -795,6 +795,14 @@ export default function NowPlaying() {
                 .rich-score { background: linear-gradient(155deg, color-mix(in srgb, var(--acc-a) 42%, rgba(255,255,255,0.28)), color-mix(in srgb, var(--acc-a) 18%, transparent)); border: 1px solid color-mix(in srgb, var(--acc-a) 65%, white); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 3px 10px color-mix(in srgb, var(--acc-a) 35%, transparent); backdrop-filter: blur(10px) saturate(1.6); -webkit-backdrop-filter: blur(10px) saturate(1.6); }
                 .rich-track { background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.32); box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 -1px 0 rgba(255,255,255,0.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
                 .acc-bar { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, var(--acc-a) 55%, transparent); }
+
+                .track-action-btn { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 50%; color: rgba(255,255,255,0.6); display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+                .track-action-btn:hover, .track-action-btn:active { background: rgba(255,255,255,0.12); color: #fff; }
+                .track-action-btn.is-excluded { background: rgba(249,115,22,0.85); color: #fff; }
+                .np-list-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); padding-top: 10px; padding-bottom: 10px; }
+                .glass-list-row.is-playing { position: relative; background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 26%, transparent), color-mix(in srgb, var(--acc-a) 6%, transparent)); border-color: color-mix(in srgb, var(--acc-a) 55%, transparent); }
+                .glass-list-row.is-playing::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acc-a); box-shadow: 0 0 8px var(--acc-a); }
+                .rich-score { color: color-mix(in srgb, var(--acc-a) 55%, white) !important; }
                 /* Phone landscape (short height): jacket+stars left, list right */
                 @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
@@ -1010,7 +1018,7 @@ export default function NowPlaying() {
                 {track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="np-list-scroll space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition glass-list-row ${t.id === track.id ? 'acc-soft' : ''}`}>
+                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.excluded ? 'text-gray-500 line-through' : t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
@@ -1020,7 +1028,7 @@ export default function NowPlaying() {
                                 <div className="flex items-center space-x-1 shrink-0">
                                     <button
                                         onClick={() => handleAddToQueue(t.uri)}
-                                        className={`px-3.5 py-1 rounded-full bg-white/5 border border-white/10 touch-manipulation active:scale-90 transition shrink-0 ${queuedTracks.has(t.uri)
+                                        className={`track-action-btn touch-manipulation active:scale-90 shrink-0 ${queuedTracks.has(t.uri)
                                             ? 'acc-text'
                                             : 'text-gray-300 acc-hover'
                                             }`}
@@ -1031,13 +1039,13 @@ export default function NowPlaying() {
                                     </button>
                                     <button
                                         onClick={() => handleToggleExcluded(t)}
-                                        className={`px-2.5 py-1 rounded-full border touch-manipulation active:scale-90 transition shrink-0 ${t.excluded ? 'bg-orange-500/80 border-orange-400 text-white' : 'bg-white/5 border-white/10 text-gray-400'}`}
+                                        className={`track-action-btn touch-manipulation active:scale-90 shrink-0 ${t.excluded ? 'is-excluded' : ''}`}
                                         title={t.excluded ? '採点対象に戻す' : 'インタールード等を採点対象外にする'}
                                     ><Ban size={14} /></button>
                                     <TrackTankButton
                                         key={`tank-${t.id}`}
                                         trackId={t.id}
-                                        className="px-3.5 py-1 rounded-full bg-white/5 border border-white/10 text-gray-300 touch-manipulation active:scale-90 transition shrink-0"
+                                        className="track-action-btn touch-manipulation active:scale-90 shrink-0"
                                     />
                                     {[1, 2, 3, 4, 5].map((star) => (
                                         <span
