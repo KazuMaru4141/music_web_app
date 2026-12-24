@@ -75,6 +75,10 @@ export async function GET(req: NextRequest) {
             const n3 = included.filter((s: any) => Number(s.rating) === 3).length;
             const starBonus = r2((n5 / denom) * 5 + (n4 / denom) * 2);
             const playBonus = r2(Math.min(3, plays[j] / 25));
+            const n6 = included.filter((s: any) => Number(s.rating) >= 6).length;
+            const n5only = n5 - n6;
+            const starBonusV2 = r2((n6 / denom) * 6 + (n5only / denom) * 4);
+            const playBonusV2 = r2(Math.min(3, (plays[j] / denom) * 0.4));
             const s60 = scoreFor(60), s55 = scoreFor(55), s50 = scoreFor(50);
             rows.push({
                 id: a.id, artist: a.artists?.name ?? '', title: a.title,
@@ -84,6 +88,9 @@ export async function GET(req: NextRequest) {
                 final_60: r2(s60 + starBonus + playBonus),
                 final_55: r2(s55 + starBonus + playBonus),
                 final_50: r2(s50 + starBonus + playBonus),
+                star_bonus_v2: starBonusV2, play_bonus_v2: playBonusV2,
+                final_55_v2: r2(s55 + starBonusV2 + playBonusV2),
+                final_50_v2: r2(s50 + starBonusV2 + playBonusV2),
             });
         });
     }
@@ -91,6 +98,6 @@ export async function GET(req: NextRequest) {
     const ranked = (key: string) => [...rows].sort((x, y) => y[key] - x[key]).slice(0, 60);
     return NextResponse.json({
         year, from, to, candidates: rows.length,
-        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'),
+        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'), by_55_v2: ranked('final_55_v2'), by_50_v2: ranked('final_50_v2'),
     });
 }
