@@ -840,7 +840,7 @@ export default function NowPlaying() {
                 .rich-track { background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.32); box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 -1px 0 rgba(255,255,255,0.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
                 .acc-bar { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, var(--acc-a) 55%, transparent); }
 
-                .track-action-btn { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 16px; color: rgba(255,255,255,0.6); display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+                .track-action-btn { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 50%; position: relative; color: rgba(255,255,255,0.6); display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
                 .track-action-btn:hover, .track-action-btn:active { background: rgba(255,255,255,0.12); color: #fff; }
                 .track-action-btn.is-excluded { background: rgba(249,115,22,0.85); color: #fff; }
                 .np-list-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); padding-top: 10px; padding-bottom: 10px; }
@@ -855,7 +855,8 @@ export default function NowPlaying() {
                 .np-jacket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 32%, transparent 55%); }
 
                 .glass-list-row:not(.is-playing) { background: linear-gradient(120deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)); border-color: rgba(255,255,255,0.07); }
-                .track-action-btn { align-self: stretch; height: auto; }
+                .track-action-btn { align-self: center; }
+                .track-action-btn::before { content: ""; position: absolute; inset: -6px 0; }
                 .tap-y { position: relative; }
                 .tap-y::after { content: ""; position: absolute; inset: -4px 0; }
                 /* Phone landscape (short height): jacket+stars left, list right */
