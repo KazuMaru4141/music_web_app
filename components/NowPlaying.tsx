@@ -130,6 +130,48 @@ function formatTime(ms: number) {
 
 // Progress bar with local interpolation between polls.
 // Keeps its own tick state so the 500ms updates re-render only this component.
+// Circular score ring overlaid on the jacket corner. Scores have no cap
+// (star6 can exceed 100), so over-100 draws a gold second lap on top.
+function ScoreRing({ score }: { score: number }) {
+    const [shown, setShown] = useState(score);
+    const prevRef = useRef(score);
+    useEffect(() => {
+        const from = prevRef.current;
+        prevRef.current = score;
+        if (from === score) { setShown(score); return; }
+        const t0 = performance.now();
+        let raf = 0;
+        const tick = (t: number) => {
+            const k = Math.min(1, (t - t0) / 600);
+            setShown(from + (score - from) * (1 - Math.pow(1 - k, 3)));
+            if (k < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(raf);
+    }, [score]);
+    const C = 2 * Math.PI * 19;
+    const lap1 = Math.min(100, Math.max(0, shown)) / 100;
+    const lap2 = Math.min(20, Math.max(0, shown - 100)) / 100;
+    return (
+        <div className="absolute -bottom-2 -right-2 w-11 h-11 min-[560px]:w-14 min-[560px]:h-14 rounded-full flex items-center justify-center rotate-2"
+            style={{ background: 'rgba(20,16,12,0.82)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.35)', boxShadow: '0 4px 14px rgba(0,0,0,0.5)' }}
+            title={`Album score ${score}`}>
+            <svg viewBox="0 0 44 44" className="absolute inset-0 w-full h-full -rotate-90">
+                <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3.5" />
+                <circle cx="22" cy="22" r="19" fill="none" stroke="var(--acc-a)" strokeWidth="3.5" strokeLinecap="round"
+                    strokeDasharray={`${C * lap1} ${C}`} style={{ filter: 'drop-shadow(0 0 4px var(--acc-a))' }} />
+                {lap2 > 0 && (
+                    <circle cx="22" cy="22" r="19" fill="none" stroke="#fbbf24" strokeWidth="3.5" strokeLinecap="round"
+                        strokeDasharray={`${C * lap2} ${C}`} style={{ filter: 'drop-shadow(0 0 5px #fbbf24)' }} />
+                )}
+            </svg>
+            <span className={`relative font-bold text-[13px] min-[560px]:text-base ${shown >= 100 ? 'text-amber-300' : 'text-white'}`}>
+                {Math.round(shown)}
+            </span>
+        </div>
+    );
+}
+
 function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     trackId: string;
     progressMs: number;
@@ -842,6 +884,7 @@ export default function NowPlaying() {
                             className="object-cover"
                         />
                     </div>
+                    {track.album_score !== undefined && <ScoreRing score={track.album_score} />}
                 </div>
 
                 {/* Track Info */}
@@ -882,11 +925,6 @@ export default function NowPlaying() {
                         <span className="px-2 py-px rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
                             {(track.genre || 'Pop').split(' ').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                         </span>
-                        {track.album_score !== undefined && (
-                            <span className="px-2 py-px rich-score acc-text text-[10px] rounded-full font-bold">
-                                ★ {track.album_score}
-                            </span>
-                        )}
                         <BestRankBadge
                             key={`best-${track.album_id}`}
                             albumId={track.album_id}
