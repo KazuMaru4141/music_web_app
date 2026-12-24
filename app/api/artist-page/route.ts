@@ -153,8 +153,8 @@ export async function GET(req: NextRequest) {
         const albumPlayCounts = new Map<string, number>();
         if (artistKey) {
             const [countRes, lastRes] = await Promise.all([
-                supabaseAdmin.from('plays').select('id', { count: 'exact', head: true }).eq('artist_key', artistKey),
-                supabaseAdmin.from('plays').select('played_at').eq('artist_key', artistKey)
+                supabaseAdmin.from('plays').select('id', { count: 'exact', head: true }).or(`artist_key.eq.${artistKey},artist_key.like.${artistKey} %`),
+                supabaseAdmin.from('plays').select('played_at').or(`artist_key.eq.${artistKey},artist_key.like.${artistKey} %`)
                     .order('played_at', { ascending: false }).limit(1),
             ]);
             stats.total_plays = countRes.count ?? 0;
@@ -165,7 +165,7 @@ export async function GET(req: NextRequest) {
                 const { data: rows, error } = await supabaseAdmin
                     .from('plays')
                     .select('album_key')
-                    .eq('artist_key', artistKey)
+                    .or(`artist_key.eq.${artistKey},artist_key.like.${artistKey} %`)
                     .range(from, from + 999);
                 if (error || !rows || rows.length === 0) break;
                 for (const r of rows as any[]) {
