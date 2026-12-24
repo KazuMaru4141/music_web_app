@@ -788,6 +788,7 @@ export default function NowPlaying() {
                 .glass-btn { background: linear-gradient(155deg, rgba(255,255,255,0.34), rgba(255,255,255,0.10) 55%, color-mix(in srgb, var(--acc-a) 18%, transparent)); backdrop-filter: blur(16px) saturate(1.8) brightness(1.12); -webkit-backdrop-filter: blur(16px) saturate(1.8) brightness(1.12); border: 1px solid rgba(255,255,255,0.5) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -1px 0 rgba(255,255,255,0.15), 0 6px 18px rgba(0,0,0,0.35); color: #e7e5e4; }
                 .glass-btn:hover { background: linear-gradient(160deg, rgba(255,255,255,0.26), rgba(255,255,255,0.08)); color: #fff; }
                 .glass-play { background: linear-gradient(160deg, rgba(255,255,255,0.55), color-mix(in srgb, var(--acc-a) 35%, rgba(255,255,255,0.25))); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,0.5); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 6px 18px rgba(0,0,0,0.35); }
+                .glass-list-row { background: linear-gradient(120deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
                 /* Phone landscape (short height): jacket+stars left, list right */
                 @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
@@ -1003,7 +1004,7 @@ export default function NowPlaying() {
                 {track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="np-list-scroll space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition ${t.id === track.id ? 'acc-soft border border-white/15' : 'hover:bg-gray-800/50'}`}>
+                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition glass-list-row ${t.id === track.id ? 'acc-soft' : ''}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.excluded ? 'text-gray-500 line-through' : t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
