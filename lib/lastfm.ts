@@ -109,12 +109,12 @@ export async function getUserPlayCounts(artist?: string, album?: string, track?:
         // when the play_counts function has not been installed yet).
         const [total, artistCount, albumCount, trackCount, today, month] = await Promise.all([
             countPlays((q) => q),
-            artistKey ? countPlays((q) => q.eq('artist_key', artistKey)) : Promise.resolve(0),
+            artistKey ? countPlays((q) => q.or(`artist_key.eq.${artistKey},artist_key.like.${artistKey} %`)) : Promise.resolve(0),
             artistKey && albumKey
-                ? countPlays((q) => q.eq('artist_key', artistKey).eq('album_key', albumKey))
+                ? countPlays((q) => q.or(`artist_key.eq.${artistKey},artist_key.like.${artistKey} %`).eq('album_key', albumKey))
                 : Promise.resolve(0),
             artistKey && trackKey
-                ? countPlays((q) => q.eq('artist_key', artistKey).eq('track_key', trackKey))
+                ? countPlays((q) => q.or(`artist_key.eq.${artistKey},artist_key.like.${artistKey} %`).eq('track_key', trackKey))
                 : Promise.resolve(0),
             countPlays((q) => q.gte('played_at', todayStartISO)),
             countPlays((q) => q.gte('played_at', monthStartISO)),
