@@ -762,7 +762,7 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-3 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}
+        <div className={`flex flex-col min-[560px]:grid gap-0 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}
             style={{
                 backgroundColor: '#171310',
                 backgroundImage: `radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
@@ -1029,9 +1029,9 @@ export default function NowPlaying() {
                  Discography / Related moved to the artist page) ===== */}
             <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="np-list-scroll space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="np-list-scroll space-y-1 max-h-[16.5rem] min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between h-11 px-1 py-0 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
+                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between h-11 pl-2 pr-1 py-0 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.excluded ? 'text-gray-500 line-through' : t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
@@ -1077,7 +1077,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
-            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg np-stats min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0`}>
+            <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg mt-3 min-[560px]:mt-0 np-stats min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0`}>
                 {/* Left: Scrobble counts (basic info) */}
                 <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-1.5 text-gray-400">
