@@ -7,6 +7,23 @@ import { getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved } from '@/lib
 // object in the JSON response (and a Server-Timing header) with the
 // per-section durations in ms. Without the param, behavior is identical
 // to the production route.
+// Track popularity per album, cached in-module for an hour so the
+// now-playing poll does not hit Spotify's tracks endpoint every time.
+const popularityCache = new Map<string, { at: number; map: Record<string, number> }>();
+async function getAlbumPopularity(albumId: string, trackIds: string[]): Promise<Record<string, number>> {
+    const hit = popularityCache.get(albumId);
+    if (hit && Date.now() - hit.at < 60 * 60 * 1000) return hit.map;
+    const map: Record<string, number> = {};
+    for (let i = 0; i < trackIds.length; i += 50) {
+        const res = await spotifyApi.getTracks(trackIds.slice(i, i + 50));
+        for (const t of res.body.tracks || []) {
+            if (t?.id) map[t.id] = t.popularity ?? 0;
+        }
+    }
+    popularityCache.set(albumId, { at: Date.now(), map });
+    return map;
+}
+
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const minimal = searchParams.get('minimal') === 'true';
@@ -161,12 +178,17 @@ export async function GET(req: NextRequest) {
             albumRatings[item.id] = rating;
         }
 
+        const popularity = await timed('popularity', getAlbumPopularity(
+            item.album.id,
+            albumTracks.map(t => t.id).filter(Boolean)
+        ).catch(e => { console.error('Popularity Error', e); return {} as Record<string, number>; }));
         const albumTracksWithRatings = albumTracks.map(t => ({
             id: t.id,
             name: t.name,
             uri: t.uri,
             rating: (albumRatings as Record<string, number>)[t.id] || 0,
-            excluded: !!(display.excluded || {})[t.id]
+            excluded: !!(display.excluded || {})[t.id],
+            popularity: popularity[t.id] ?? null
         }));
 
         // スコア計算
