@@ -152,7 +152,7 @@ export default function BestRankBadge({
             {rank && (
                 <span className="px-1.5 py-px acc-soft whitespace-nowrap text-[10px] rounded-full border border-white/20 font-bold inline-flex items-center gap-1">
                     <Trophy size={10} />
-                    {rank.year} Best #{rank.rank}
+                    {rank.year} #{rank.rank}
                 </span>
             )}
             {allTimeRank && (
