@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
         const [byId, byKey] = await Promise.all([
             supabase.from('plays').select('id', { count: 'exact', head: true }).eq('spotify_album_id', a.id),
             supabase.from('plays').select('id', { count: 'exact', head: true })
-                .eq('artist_key', normalizeKey(artist))
+                .or(`artist_key.eq.${normalizeKey(artist)},artist_key.like.${normalizeKey(artist)} %`)
                 .eq('album_key', normalizeKey(a.title))
                 .is('spotify_album_id', null),
         ]);
