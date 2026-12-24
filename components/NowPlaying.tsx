@@ -435,6 +435,7 @@ export default function NowPlaying() {
     };
 
     const handleRate = useCallback(async (star: number) => {
+        try { navigator.vibrate?.(8); } catch {}
         // Guard: prevent duplicate execution from rapid key presses
         if (isProcessingRef.current) return;
         isProcessingRef.current = true;
@@ -513,6 +514,7 @@ export default function NowPlaying() {
     }, []);  // No dependencies - uses refs for latest state
 
     const handleControl = async (action: 'play' | 'pause' | 'next' | 'previous') => {
+        try { navigator.vibrate?.(8); } catch {}
         if (controlLoading) return;
         setControlLoading(true);
         const prevId = lastTrackIdRef.current;
@@ -803,6 +805,12 @@ export default function NowPlaying() {
                 .glass-list-row.is-playing { position: relative; background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 26%, transparent), color-mix(in srgb, var(--acc-a) 6%, transparent)); border-color: color-mix(in srgb, var(--acc-a) 55%, transparent); }
                 .glass-list-row.is-playing::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acc-a); box-shadow: 0 0 8px var(--acc-a); }
                 .rich-score { color: color-mix(in srgb, var(--acc-a) 55%, white) !important; }
+
+                .np-root { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 44px rgba(0,0,0,0.5); }
+                .np-root::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.035; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
+                .glass-btn:active, .glass-play:active, .track-action-btn:active { transform: scale(0.94); box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.10); }
+                .np-jacket { position: relative; box-shadow: 0 0 42px color-mix(in srgb, var(--acc-a) 45%, transparent), 3px 3px 0 rgba(0,0,0,0.65) !important; }
+                .np-jacket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 32%, transparent 55%); }
                 /* Phone landscape (short height): jacket+stars left, list right */
                 @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
