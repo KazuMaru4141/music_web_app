@@ -166,7 +166,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
 
     return (
         <div className="px-1 py-1">
-            <div className="relative h-2.5 bg-white/15 rounded-full overflow-hidden border border-white/15">
+            <div className="relative h-3 rich-track rounded-full overflow-hidden">
                 <div
                     className={`h-full rounded-full transition-[width] duration-300 acc-bar ${pastThird ? 'acc-bar-hot' : ''}`}
                     style={{ width: `${percent}%` }}
@@ -789,6 +789,12 @@ export default function NowPlaying() {
                 .glass-btn:hover { background: linear-gradient(160deg, rgba(255,255,255,0.26), rgba(255,255,255,0.08)); color: #fff; }
                 .glass-play { background: linear-gradient(160deg, rgba(255,255,255,0.55), color-mix(in srgb, var(--acc-a) 35%, rgba(255,255,255,0.25))); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,0.5); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 6px 18px rgba(0,0,0,0.35); }
                 .glass-list-row { background: linear-gradient(120deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
+
+                .rich-star { background: linear-gradient(180deg, #fff7cc 0%, #fde047 38%, #f59e0b 78%, #b45309 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(250,204,21,0.55)); }
+                .rich-badge { background: linear-gradient(155deg, rgba(255,252,245,0.96), rgba(245,239,230,0.82)); border: 1px solid rgba(255,255,255,0.85); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,0.12), 0 3px 8px rgba(0,0,0,0.4); color: #26221e; }
+                .rich-score { background: linear-gradient(155deg, color-mix(in srgb, var(--acc-a) 42%, rgba(255,255,255,0.28)), color-mix(in srgb, var(--acc-a) 18%, transparent)); border: 1px solid color-mix(in srgb, var(--acc-a) 65%, white); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 3px 10px color-mix(in srgb, var(--acc-a) 35%, transparent); backdrop-filter: blur(10px) saturate(1.6); -webkit-backdrop-filter: blur(10px) saturate(1.6); }
+                .rich-track { background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.32); box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 -1px 0 rgba(255,255,255,0.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+                .acc-bar { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, var(--acc-a) 55%, transparent); }
                 /* Phone landscape (short height): jacket+stars left, list right */
                 @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
@@ -849,14 +855,14 @@ export default function NowPlaying() {
 
                     {/* Badges - Unified gray/white palette */}
                     <div className="flex flex-wrap gap-1 mt-1">
-                        <span className="px-2 py-0.5 bg-[#f5efe6] text-[#26221e] text-[10px] font-bold rounded-full -rotate-1 shadow-[2px_2px_0_rgba(0,0,0,0.55)] capitalize">
+                        <span className="px-2 py-0.5 rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
                             {track.album_type || 'Album'}
                         </span>
-                        <span className="px-2 py-0.5 bg-[#f5efe6] text-[#26221e] text-[10px] font-bold rounded-full -rotate-1 shadow-[2px_2px_0_rgba(0,0,0,0.55)] capitalize">
+                        <span className="px-2 py-0.5 rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
                             {(track.genre || 'Pop').split(' ').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                         </span>
                         {track.album_score !== undefined && (
-                            <span className="px-2 py-0.5 acc-soft text-[10px] rounded-full border border-white/20 font-bold">
+                            <span className="px-2 py-0.5 rich-score acc-text text-[10px] rounded-full font-bold">
                                 ★ {track.album_score}
                             </span>
                         )}
@@ -893,7 +899,7 @@ export default function NowPlaying() {
                             key={star}
                             onClick={() => handleRate(star === 5 && rating === 5 ? 6 : star === 5 && rating === 6 ? 5 : star)}
                             className={`np-star text-3xl min-[560px]:text-4xl min-[901px]:text-5xl transition-all duration-200 transform hover:scale-110 active:scale-95 ${ratingFlash && rating >= star ? 'scale-125 ' : ''}${rating >= star
-                                ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
+                                ? 'rich-star'
                                 : 'text-[#57534e] hover:text-[#a89a86]'
                                 }`}
                         >
