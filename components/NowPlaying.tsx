@@ -919,7 +919,7 @@ export default function NowPlaying() {
 
                     {/* Badges - Unified gray/white palette */}
                     <div className="flex flex-wrap gap-x-1 gap-y-1 mt-1">
-                        <span className="px-2 py-px rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
+                        <span className="hidden min-[560px]:inline-block px-2 py-px rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
                             {track.album_type || 'Album'}
                         </span>
                         <span className="px-2 py-px rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
