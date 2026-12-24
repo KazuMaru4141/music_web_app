@@ -1,0 +1,96 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+import { normalizeKey } from '@/lib/lastfm';
+
+// GET /api/best50?year=2026
+// Annual-best selection scores: normal score (star3=60) plus star3=55 /
+// star3=50 variants, star bonus (star5 rate x5 + star4 rate x2) and
+// play bonus (1 pt per 25 plays, cap +3). Selection-only; stored and
+// displayed scores stay star3=60.
+const PTS: Record<number, Record<number, number>> = {
+    60: { 6: 120, 5: 100, 4: 80, 3: 60, 2: 10 },
+    55: { 6: 120, 5: 100, 4: 80, 3: 55, 2: 10 },
+    50: { 6: 120, 5: 100, 4: 80, 3: 50, 2: 10 },
+};
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export async function GET(req: NextRequest) {
+    const { searchParams } = new URL(req.url);
+    const parsed = parseInt(searchParams.get('year') || '', 10);
+    const year = Number.isFinite(parsed) ? parsed : new Date().getFullYear();
+    const from = `${year - 1}-12-01`;
+    const to = `${year}-11-30`;
+
+    const { data: albums, error } = await supabase
+        .from('albums')
+        .select('id, title, total_tracks, score, release_date, type, artists(name)')
+        .gte('score', 68)
+        .gte('release_date', from)
+        .lte('release_date', to)
+        .order('score', { ascending: false });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const cands = (albums || []).filter((a: any) => !a.type || String(a.type).toLowerCase() === 'album');
+    const ids = cands.map((a: any) => a.id);
+
+    const songsByAlbum = new Map<string, any[]>();
+    for (let i = 0; i < ids.length; i += 100) {
+        const { data: songs, error: sErr } = await supabase
+            .from('songs')
+            .select('album_id, rating, excluded')
+            .in('album_id', ids.slice(i, i + 100));
+        if (sErr) return NextResponse.json({ error: sErr.message }, { status: 500 });
+        for (const s of songs || []) {
+            const arr = songsByAlbum.get(s.album_id) || [];
+            arr.push(s);
+            songsByAlbum.set(s.album_id, arr);
+        }
+    }
+
+    async function playCount(a: any): Promise<number> {
+        const artist = a.artists?.name ?? '';
+        const [byId, byKey] = await Promise.all([
+            supabase.from('plays').select('id', { count: 'exact', head: true }).eq('spotify_album_id', a.id),
+            supabase.from('plays').select('id', { count: 'exact', head: true })
+                .eq('artist_key', normalizeKey(artist))
+                .eq('album_key', normalizeKey(a.title))
+                .is('spotify_album_id', null),
+        ]);
+        return (byId.count || 0) + (byKey.count || 0);
+    }
+
+    const rows: any[] = [];
+    for (let i = 0; i < cands.length; i += 20) {
+        const chunk = cands.slice(i, i + 20);
+        const plays = await Promise.all(chunk.map(playCount));
+        chunk.forEach((a: any, j: number) => {
+            const songs = songsByAlbum.get(a.id) || [];
+            const included = songs.filter((s: any) => !s.excluded);
+            const excludedCount = songs.length - included.length;
+            const denom = Math.max((a.total_tracks || 0) - excludedCount, included.length);
+            if (!denom) return;
+            const scoreFor = (variant: number) =>
+                r2(included.reduce((sum: number, s: any) => sum + (PTS[variant][Math.round(Number(s.rating) || 0)] || 0), 0) / denom);
+            const n5 = included.filter((s: any) => Number(s.rating) >= 5).length;
+            const n4 = included.filter((s: any) => Number(s.rating) === 4).length;
+            const n3 = included.filter((s: any) => Number(s.rating) === 3).length;
+            const starBonus = r2((n5 / denom) * 5 + (n4 / denom) * 2);
+            const playBonus = r2(Math.min(3, plays[j] / 25));
+            const s60 = scoreFor(60), s55 = scoreFor(55), s50 = scoreFor(50);
+            rows.push({
+                id: a.id, artist: a.artists?.name ?? '', title: a.title,
+                release_date: a.release_date, denom, n3, n4, n5plus: n5,
+                plays: plays[j], star_bonus: starBonus, play_bonus: playBonus,
+                score_60: s60, score_55: s55, score_50: s50,
+                final_60: r2(s60 + starBonus + playBonus),
+                final_55: r2(s55 + starBonus + playBonus),
+                final_50: r2(s50 + starBonus + playBonus),
+            });
+        });
+    }
+
+    const ranked = (key: string) => [...rows].sort((x, y) => y[key] - x[key]).slice(0, 60);
+    return NextResponse.json({
+        year, from, to, candidates: rows.length,
+        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'),
+    });
+}
