@@ -78,32 +78,38 @@ export default function SidePanels() {
     } catch { setQueueState((m) => ({ ...m, [t.id]: '失敗' })); }
   };
   const row = (t: Track, i: number, highlight = false, tankButton = false, queueButton = false) => (
-    <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/10 ${highlight ? 'bg-white/10' : ''}`}>
+    <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left glass-row ${highlight ? 'bg-white/10' : ''}`}>
       {t.image ? <img src={t.image} alt="" className="h-9 w-9 shrink-0 rounded" /> : <span className="h-9 w-9 shrink-0 rounded bg-white/10" />}
       <span className="min-w-0">
         <span className={`block truncate text-sm font-bold ${highlight ? 'text-green-400' : ''}`}>{t.name}</span>
         <span className="block truncate text-xs opacity-60">{t.artist}{t.album ? ` ・ ${t.album}` : ''}</span>
       </span>
-      {queueButton && <span role="button" title="キューへ追加" onClick={(e) => { e.stopPropagation(); void addToQueue(t); }} className="ml-auto shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-bold hover:bg-green-600">{queueState[t.id] || '+Queue'}</span>}
-      {tankButton && <span role="button" title="AlbumTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
+      {queueButton && <span role="button" title="キューへ追加" onClick={(e) => { e.stopPropagation(); void addToQueue(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-green-600">{queueState[t.id] || '+Queue'}</span>}
+      {tankButton && <span role="button" title="AlbumTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
     </button>
   );
 
   return (
     <div className="sticky top-2 hidden h-[calc(100vh-5rem)] min-w-0 flex-1 gap-3 xl:flex">
-      <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-white/10 bg-white/5 p-3">
+      <style>{`
+        .glass-panel { background: linear-gradient(155deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.02)); backdrop-filter: blur(20px) saturate(1.7) brightness(1.1); -webkit-backdrop-filter: blur(20px) saturate(1.7) brightness(1.1); border: 1px solid rgba(255,255,255,0.32) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 14px 36px rgba(0,0,0,0.4); }
+        .glass-chip { background: linear-gradient(155deg, rgba(255,255,255,0.30), rgba(255,255,255,0.10)); border: 1px solid rgba(255,255,255,0.42); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55); }
+        .glass-chip:hover { background: linear-gradient(155deg, rgba(255,255,255,0.42), rgba(255,255,255,0.16)); }
+        .glass-row:hover { background: linear-gradient(120deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+      `}</style>
+      <section className="flex min-w-0 flex-1 flex-col rounded-2xl glass-panel p-3">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {PLAYLISTS.map((p) => (
-            <button key={p.id} onClick={() => setPl(p)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${pl.id === p.id ? 'bg-orange-500 text-white' : 'bg-white/10 hover:bg-white/20'}`}>{p.name}</button>
+            <button key={p.id} onClick={() => setPl(p)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${pl.id === p.id ? 'bg-orange-500 text-white' : 'glass-chip'}`}>{p.name}</button>
           ))}
           <span className="ml-auto text-xs opacity-60">{total}曲</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pr-1" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void loadMore(); }}>
           {tracks.map((t, i) => row(t, i, false, pl.name !== 'AlbumTank', true))}
-          {tracks.length < total && <button onClick={() => void loadMore()} className="w-full rounded-lg bg-white/10 py-2 text-sm font-bold hover:bg-white/20">{loadingMore ? '読み込み中…' : `もっと見る（${tracks.length}/${total}）`}</button>}
+          {tracks.length < total && <button onClick={() => void loadMore()} className="w-full rounded-lg glass-chip py-2 text-sm font-bold">{loadingMore ? '読み込み中…' : `もっと見る（${tracks.length}/${total}）`}</button>}
         </div>
       </section>
-      <section className="flex w-72 shrink-0 flex-col rounded-2xl border border-white/10 bg-white/5 p-3">
+      <section className="flex w-72 shrink-0 flex-col rounded-2xl glass-panel p-3">
         <h2 className="mb-2 text-sm font-bold">次に再生</h2>
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {current && row(current, -1, true)}
