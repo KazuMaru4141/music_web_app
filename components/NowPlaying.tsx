@@ -791,7 +791,7 @@ export default function NowPlaying() {
                 .glass-list-row { background: linear-gradient(120deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
 
                 .rich-star { background: linear-gradient(180deg, #fff7cc 0%, #fde047 38%, #f59e0b 78%, #b45309 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(250,204,21,0.55)); }
-                .rich-badge { background: linear-gradient(155deg, rgba(255,252,245,0.96), rgba(245,239,230,0.82)); border: 1px solid rgba(255,255,255,0.85); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,0.12), 0 3px 8px rgba(0,0,0,0.4); color: #26221e; }
+                .rich-badge { background: linear-gradient(155deg, rgba(255,255,255,0.14), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.16); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); color: rgba(255,255,255,0.78); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
                 .rich-score { background: linear-gradient(155deg, color-mix(in srgb, var(--acc-a) 42%, rgba(255,255,255,0.28)), color-mix(in srgb, var(--acc-a) 18%, transparent)); border: 1px solid color-mix(in srgb, var(--acc-a) 65%, white); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 3px 10px color-mix(in srgb, var(--acc-a) 35%, transparent); backdrop-filter: blur(10px) saturate(1.6); -webkit-backdrop-filter: blur(10px) saturate(1.6); }
                 .rich-track { background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.32); box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 -1px 0 rgba(255,255,255,0.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
                 .acc-bar { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, var(--acc-a) 55%, transparent); }
@@ -1025,7 +1025,7 @@ export default function NowPlaying() {
                                         {t.name}
                                     </span>
                                 </div>
-                                <div className="flex items-center space-x-1 shrink-0">
+                                <div className="flex items-center gap-0 shrink-0">
                                     <button
                                         onClick={() => handleAddToQueue(t.uri)}
                                         className={`track-action-btn touch-manipulation active:scale-90 shrink-0 ${queuedTracks.has(t.uri)
@@ -1050,7 +1050,7 @@ export default function NowPlaying() {
                                     {[1, 2, 3, 4, 5].map((star) => (
                                         <span
                                             key={star}
-                                            className={`text-[10px] ${t.rating >= star ? 'text-yellow-400' : 'text-gray-500'}`}
+                                            className={`text-[9px] -mr-px ${t.rating >= star ? 'text-yellow-400' : 'text-gray-500'}`}
                                         >
                                             ★
                                         </span>
