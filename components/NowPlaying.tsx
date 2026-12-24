@@ -840,7 +840,7 @@ export default function NowPlaying() {
                 .rich-track { background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.32); box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 -1px 0 rgba(255,255,255,0.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
                 .acc-bar { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, var(--acc-a) 55%, transparent); }
 
-                .track-action-btn { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 50%; color: rgba(255,255,255,0.6); display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+                .track-action-btn { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 16px; color: rgba(255,255,255,0.6); display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
                 .track-action-btn:hover, .track-action-btn:active { background: rgba(255,255,255,0.12); color: #fff; }
                 .track-action-btn.is-excluded { background: rgba(249,115,22,0.85); color: #fff; }
                 .np-list-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); padding-top: 10px; padding-bottom: 10px; }
@@ -1064,7 +1064,7 @@ export default function NowPlaying() {
                  Discography / Related moved to the artist page) ===== */}
             <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="np-list-scroll space-y-1 max-h-[16.5rem] min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="np-list-scroll space-y-1 max-h-[17.25rem] min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between h-11 pl-2 pr-1 py-0 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
