@@ -174,7 +174,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
                 {/* 1/3 marker */}
                 <div className="absolute top-0 bottom-0 w-px bg-white/50" style={{ left: '33.333%' }} />
             </div>
-            <div className="flex justify-between mt-1.5">
+            <div className="flex justify-between mt-1">
                 <span className={`text-[11px] font-mono ${pastThird ? 'acc-text font-bold' : 'text-gray-400'}`}>{formatTime(displayMs)}</span>
                 <span className="text-[11px] text-gray-500 font-mono">{durationMs > 0 ? formatTime(durationMs) : '--:--'}</span>
             </div>
@@ -811,6 +811,11 @@ export default function NowPlaying() {
                 .glass-btn:active, .glass-play:active, .track-action-btn:active { transform: scale(0.94); box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.10); }
                 .np-jacket { position: relative; box-shadow: 0 0 42px color-mix(in srgb, var(--acc-a) 45%, transparent), 3px 3px 0 rgba(0,0,0,0.65) !important; }
                 .np-jacket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 32%, transparent 55%); }
+
+                .glass-list-row:not(.is-playing) { background: linear-gradient(120deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)); border-color: rgba(255,255,255,0.07); }
+                .track-action-btn { align-self: stretch; height: auto; }
+                .tap-y { position: relative; }
+                .tap-y::after { content: ""; position: absolute; inset: -4px 0; }
                 /* Phone landscape (short height): jacket+stars left, list right */
                 @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
                     .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
@@ -841,17 +846,17 @@ export default function NowPlaying() {
 
                 {/* Track Info */}
                 <div className="flex-1 min-w-0">
-                    <h2 className="text-lg min-[560px]:text-xl font-bold text-white truncate">
+                    <h2 className="text-lg min-[560px]:text-xl font-bold text-white truncate leading-tight">
                         {track.name}
                     </h2>
                     <Link
                         href={`/artists/${track.artist_id}`}
-                        className="text-sm min-[560px]:text-base text-gray-200 acc-hover transition truncate block"
+                        className="text-sm min-[560px]:text-base text-gray-200 acc-hover transition truncate block leading-tight mt-1"
                     >
                         {track.artist}
                     </Link>
                     {/* Album row with release year and heart icon */}
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2 leading-tight mt-1">
                         <div className="flex items-center flex-wrap">
                             <a
                                 href={track.album_url}
@@ -870,15 +875,15 @@ export default function NowPlaying() {
                     </div>
 
                     {/* Badges - Unified gray/white palette */}
-                    <div className="flex flex-wrap gap-1 mt-1">
-                        <span className="px-2 py-0.5 rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
+                    <div className="flex flex-wrap gap-x-1 gap-y-1 mt-1">
+                        <span className="px-2 py-px rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
                             {track.album_type || 'Album'}
                         </span>
-                        <span className="px-2 py-0.5 rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
+                        <span className="px-2 py-px rich-badge text-[10px] font-bold rounded-full -rotate-1 capitalize">
                             {(track.genre || 'Pop').split(' ').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                         </span>
                         {track.album_score !== undefined && (
-                            <span className="px-2 py-0.5 rich-score acc-text text-[10px] rounded-full font-bold">
+                            <span className="px-2 py-px rich-score acc-text text-[10px] rounded-full font-bold">
                                 ★ {track.album_score}
                             </span>
                         )}
@@ -908,7 +913,7 @@ export default function NowPlaying() {
                 Shrinks when the panel is short (few-track albums). */}
             <div className="np-spacer hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className="flex flex-col items-center py-2 min-[560px]:order-3 min-[560px]:flex-1">
+            <div className="flex flex-col items-center mt-4 min-[560px]:mt-0 py-0 min-[560px]:py-2 min-[560px]:order-3 min-[560px]:flex-1">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -936,11 +941,11 @@ export default function NowPlaying() {
                     actions) so the narrow deck column never wraps with an
                     orphan button. In 1-column mode the row wrappers are
                     `contents` and everything flows as one wrapping row. */}
-                <div className="mt-4 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
+                <div className="mt-3 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
-                        className={`flex items-center justify-center space-x-1 w-10 min-[560px]:w-auto h-10 min-[560px]:px-3 rounded-full text-xs whitespace-nowrap transition shrink-0 ${autoNext
+                        className={`flex items-center justify-center space-x-1 w-10 min-[560px]:w-auto h-10 min-[560px]:px-3 rounded-full text-xs whitespace-nowrap transition shrink-0 tap-y touch-manipulation ${autoNext
                             ? 'acc-active'
                             : 'glass-btn'
                             }`}
@@ -951,7 +956,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => { const v = hand === 'right' ? 'left' : 'right'; setHand(v); localStorage.setItem('np-hand', v); }}
-                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] glass-btn transition shrink-0"
+                        className="flex items-center gap-1 h-10 px-3 rounded-full text-[11px] glass-btn transition shrink-0 tap-y touch-manipulation"
                         title="操作デッキの左右を切り替え"
                     >
                         <ArrowLeftRight size={12} />
@@ -961,7 +966,7 @@ export default function NowPlaying() {
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={handleSaveAlbum}
-                        className={`flex items-center justify-center w-10 h-10 rounded-full border-2 touch-manipulation active:scale-90 transition shrink-0 ${track.is_album_saved
+                        className={`flex items-center justify-center w-10 h-10 rounded-full border-2 touch-manipulation tap-y active:scale-90 transition shrink-0 ${track.is_album_saved
                             ? 'acc-active'
                             : 'glass-btn'
                             }`}
@@ -972,25 +977,25 @@ export default function NowPlaying() {
                     <AlbumTankButton
                         key={track.album_id}
                         albumId={track.album_id}
-                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation tap-y active:scale-90 transition shrink-0"
                     />
                     <ArtistTankButton
                         key={`artist-${track.artist_id}`}
                         artistId={track.artist_id}
-                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation tap-y active:scale-90 transition shrink-0"
                     />
                     <MuteAlbumButton
                         key={`mute-${track.album_id}`}
                         albumId={track.album_id}
                         albumName={track.album}
-                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation active:scale-90 transition shrink-0"
+                        className="flex items-center justify-center w-10 h-10 rounded-full border-2 glass-btn touch-manipulation tap-y active:scale-90 transition shrink-0"
                     />
                 </div>
                 </div>
             </div>
 
             {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
-            <div className="min-[560px]:order-1">
+            <div className="mt-4 min-[560px]:mt-0 min-[560px]:order-1">
                 <TrackProgress
                     trackId={track.id}
                     progressMs={track.progress_ms || 0}
@@ -1000,7 +1005,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
-            <div className="flex items-center justify-center p-1 min-[560px]:order-2">
+            <div className="flex items-center justify-center mt-2 min-[560px]:mt-0 p-1 min-[560px]:order-2">
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} disabled={controlLoading} className="p-2.5 text-gray-400 hover:text-white transition disabled:opacity-40 touch-manipulation" aria-label="previous">
@@ -1008,7 +1013,7 @@ export default function NowPlaying() {
                     </button>
                     <button
                         onClick={() => handleControl(track.is_playing ? 'pause' : 'play')}
-                        className="w-12 h-12 flex items-center justify-center glass-play text-[#26221e] rounded-full transition active:scale-95"
+                        className="w-12 h-12 flex items-center justify-center glass-play text-[#26221e] rounded-full transition active:scale-95 touch-manipulation"
                     >
                         {track.is_playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     </button>
@@ -1022,18 +1027,18 @@ export default function NowPlaying() {
 
             {/* ===== ALBUM TRACKS: This Album (tabs removed; Top Hits /
                  Discography / Related moved to the artist page) ===== */}
-            <div className={`pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
+            <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="np-list-scroll space-y-1 max-h-52 min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
-                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between p-1 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
+                            <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between h-11 px-1 py-0 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
                                     <span className="text-xs text-gray-500 font-mono w-4">{index + 1}</span>
                                     <span className={`text-sm truncate ${t.excluded ? 'text-gray-500 line-through' : t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
                                         {t.name}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-0 shrink-0">
+                                <div className="flex items-center gap-0 shrink-0 self-stretch">
                                     <button
                                         onClick={() => handleAddToQueue(t.uri)}
                                         className={`track-action-btn touch-manipulation active:scale-90 shrink-0 ${queuedTracks.has(t.uri)
