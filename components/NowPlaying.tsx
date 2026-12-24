@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown, Ban } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown, Ban, Flame } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
@@ -1073,6 +1073,18 @@ export default function NowPlaying() {
                                     <span className={`text-sm truncate ${t.excluded ? 'text-gray-500 line-through' : t.id === track.id ? 'acc-text font-medium' : 'text-gray-300'}`}>
                                         {t.name}
                                     </span>
+                                    {(() => {
+                                        if (t.popularity == null) return null;
+                                        const sorted = [...track.album_tracks].filter((x: any) => x.popularity != null).sort((a: any, b: any) => b.popularity - a.popularity);
+                                        const rank = sorted.findIndex((x: any) => x.id === t.id);
+                                        if (rank < 0 || rank >= 3) return null;
+                                        return (
+                                            <span className="flex items-center shrink-0 text-orange-400" title={`人気 ${t.popularity}（アルバム内${rank + 1}位）`}>
+                                                <Flame size={13} fill="currentColor" className={rank === 0 ? '' : 'opacity-60'} />
+                                                <span className="text-[10px] font-bold">{t.popularity}</span>
+                                            </span>
+                                        );
+                                    })()}
                                 </div>
                                 <div className="flex items-center gap-0 shrink-0 self-stretch">
                                     <button
