@@ -274,6 +274,7 @@ export default function NowPlaying() {
     const autoNextRef = useRef(false);
     const isProcessingRef = useRef(false);
     const [ratingFlash, setRatingFlash] = useState(false);
+    const [showShortcuts, setShowShortcuts] = useState(false);
 
     const showToast = (message: string) => setToast(message);
     const closeToast = useCallback(() => setToast(null), []);
@@ -730,34 +731,49 @@ export default function NowPlaying() {
         return () => clearTimeout(timer);
     }, [track?.id, track?.is_playing, track?.progress_ms, track?.duration_ms]);
 
-    // Keyboard shortcuts: Alt+1〜5 (Rate), Alt+S (Save)
+    // Keyboard shortcuts: 1-6 rate, Space play/pause, arrows prev/next,
+    // H heart, T AlbumTank, Q queue, ? help. Alt+1-6 / Alt+S kept as aliases.
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            // Guard: ignore when typing in input fields
             if (e.target instanceof HTMLElement) {
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
                     return;
                 }
             }
-
-            // Guard: ignore key repeat (key held down)
-            if (e.repeat) return;
-
-            // Alt (Option) + 1〜6: Rate track (FUNC-001 Section C)
-            if (e.altKey && ['1', '2', '3', '4', '5', '6'].includes(e.key)) {
+            if (e.repeat || e.ctrlKey || e.metaKey) return;
+            const key = e.key.toLowerCase();
+            if (['1', '2', '3', '4', '5', '6'].includes(key)) {
                 e.preventDefault();
-                const ratingValue = parseInt(e.key, 10);
-                handleRate(ratingValue);
-            }
-
-            // Alt + S: Save/Unsave Album (FUNC-001 Section D)
-            if (e.altKey && (e.key === 's' || e.key === 'S')) {
+                handleRate(parseInt(key, 10));
+            } else if (key === ' ' && !e.altKey) {
+                e.preventDefault();
+                handleControl(trackRef.current?.is_playing ? 'pause' : 'play');
+            } else if (key === 'arrowright') {
+                e.preventDefault();
+                handleControl('next');
+            } else if (key === 'arrowleft') {
+                e.preventDefault();
+                handleControl('previous');
+            } else if (key === 'h' || (e.altKey && key === 's')) {
                 e.preventDefault();
                 handleSaveAlbum();
+            } else if (key === 'q' && trackRef.current?.uri) {
+                e.preventDefault();
+                handleAddToQueue(trackRef.current.uri);
+            } else if (key === 't' && trackRef.current?.id) {
+                e.preventDefault();
+                fetchWithTimeout('/api/album-tank', 10000, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ track_ids: [trackRef.current.id] }),
+                }).then(() => showToast('Added to AlbumTank!')).catch(() => showToast('AlbumTank追加に失敗したよ'));
+            } else if (key === '?') {
+                e.preventDefault();
+                setShowShortcuts((v) => !v);
+            } else if (key === 'escape') {
+                setShowShortcuts(false);
             }
-
         };
-
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [handleRate, handleSaveAlbum]);
@@ -814,6 +830,22 @@ export default function NowPlaying() {
                 ['--acc-b' as any]: palette.b,
             }}>
             {/* Toast Notification */}
+            {showShortcuts && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setShowShortcuts(false)}>
+                    <div className="rounded-2xl border border-white/15 bg-[#1c1712] p-5 text-sm text-[#f5efe6] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                        <div className="mb-3 font-bold">ショートカット</div>
+                        <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                            <span>1〜6</span><span>星付け</span>
+                            <span>Space</span><span>再生 / 一時停止</span>
+                            <span>← / →</span><span>前 / 次の曲</span>
+                            <span>H</span><span>ハート（アルバム保存）</span>
+                            <span>T</span><span>AlbumTankへ追加</span>
+                            <span>Q</span><span>キューへ追加</span>
+                            <span>?</span><span>この一覧（Escで閉じる）</span>
+                        </div>
+                    </div>
+                </div>
+            )}
             {toast && <Toast message={toast} onClose={closeToast} />}
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
