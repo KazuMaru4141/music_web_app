@@ -3,7 +3,7 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 
 export async function POST(req: NextRequest) {
     try {
-        const { action, context_uri } = await req.json();
+        const { action, context_uri, position_ms } = await req.json();
 
         const accessToken = await getValidAccessToken();
         if (!accessToken) {
@@ -42,6 +42,9 @@ export async function POST(req: NextRequest) {
                     return NextResponse.json({ error: 'context_uri is required' }, { status: 400 });
                 }
                 await spotifyApi.play({ context_uri, device_id: deviceId });
+                break;
+            case 'seek':
+                await spotifyApi.seek(Math.max(0, Math.floor(position_ms || 0)), { device_id: deviceId });
                 break;
             case 'next':
                 await spotifyApi.skipToNext({ device_id: deviceId });
