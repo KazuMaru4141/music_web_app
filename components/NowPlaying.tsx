@@ -748,12 +748,18 @@ export default function NowPlaying() {
             } else if (key === ' ' && !e.altKey) {
                 e.preventDefault();
                 handleControl(trackRef.current?.is_playing ? 'pause' : 'play');
-            } else if (key === 'arrowright') {
+            } else if (key === 'arrowright' || key === 'arrowleft') {
                 e.preventDefault();
-                handleControl('next');
-            } else if (key === 'arrowleft') {
-                e.preventDefault();
-                handleControl('previous');
+                if (e.shiftKey && trackRef.current) {
+                    const delta = key === 'arrowright' ? 10000 : -10000;
+                    const pos = Math.max(0, (trackRef.current.progress_ms || 0) + delta);
+                    fetchWithTimeout('/api/player/control', 10000, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'seek', position_ms: pos }),
+                    }).catch(() => {});
+                } else {
+                    handleControl(key === 'arrowright' ? 'next' : 'previous');
+                }
             } else if (key === 'h' || (e.altKey && key === 's')) {
                 e.preventDefault();
                 handleSaveAlbum();
@@ -767,6 +773,35 @@ export default function NowPlaying() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ track_ids: [trackRef.current.id] }),
                 }).then(() => showToast('Added to AlbumTank!')).catch(() => showToast('AlbumTank追加に失敗したよ'));
+            } else if (key === 'r') {
+                e.preventDefault();
+                setAutoNext((v) => { showToast(v ? 'Rate & Next OFF' : 'Rate & Next ON'); return !v; });
+            } else if (key === 'm' && trackRef.current?.album_id) {
+                e.preventDefault();
+                const t = trackRef.current;
+                fetch(`/api/mute-album?album_id=${encodeURIComponent(t.album_id)}`)
+                    .then((res) => res.json())
+                    .then((data) => fetch('/api/mute-album', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ album_id: t.album_id, album_name: t.album ?? '', muted: !data.muted }),
+                    }).then(() => showToast(!data.muted ? 'アルバムをミュートしたよ' : 'ミュートを解除したよ')))
+                    .catch(() => showToast('ミュート変更に失敗したよ'));
+            } else if (key === 'x' && trackRef.current?.id) {
+                e.preventDefault();
+                const cur = trackRef.current.album_tracks?.find((t: any) => t.id === trackRef.current.id);
+                if (cur) handleToggleExcluded(cur);
+            } else if (key === 'd') {
+                window.location.href = '/discover';
+            } else if (key === 'b') {
+                window.location.href = '/best';
+            } else if (key === 'a') {
+                window.location.href = '/awards';
+            } else if (key === 'g') {
+                e.preventDefault();
+                fetchWithTimeout('/api/player/control', 10000, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'play_context', context_uri: 'spotify:playlist:6rLNo5wRAXwDSzyGwQQRsB' }),
+                }).then(() => showToast('AlbumTank再生開始')).catch(() => showToast('再生開始に失敗したよ'));
             } else if (key === '?') {
                 e.preventDefault();
                 setShowShortcuts((v) => !v);
@@ -841,6 +876,12 @@ export default function NowPlaying() {
                             <span>H</span><span>ハート（アルバム保存）</span>
                             <span>T</span><span>AlbumTankへ追加</span>
                             <span>Q</span><span>キューへ追加</span>
+                            <span>R</span><span>Rate &amp; Next 切替</span>
+                            <span>M</span><span>アルバムをミュート</span>
+                            <span>X</span><span>採点除外トグル</span>
+                            <span>Shift+←/→</span><span>10秒戻し / 送り</span>
+                            <span>D / B / A</span><span>発掘 / ベスト / アワード</span>
+                            <span>G</span><span>AlbumTank再生</span>
                             <span>?</span><span>この一覧（Escで閉じる）</span>
                         </div>
                     </div>
