@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Compass, Loader2 } from 'lucide-react';
+import { GitBranch, Loader2 } from 'lucide-react';
 
-// Similar Dig trigger. Seed from props, or from current playback when
+// Branch trigger. Seed from props, or from current playback when
 // no seed is given (NowPlaying entry). Toast-only feedback.
 export default function SimilarDigButton({
     artistId,
@@ -39,9 +39,9 @@ export default function SimilarDigButton({
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed');
-            setToast(`Similar Dig 更新：${data.tracks}曲（${data.artists}組）`);
+            setToast(`Branch 更新：${data.tracks}曲（${data.artists}組）`);
         } catch (err: any) {
-            setToast(err.message || 'Similar Dig に失敗しました');
+            setToast(err.message || 'Branch に失敗しました');
         } finally {
             setBusy(false);
             setTimeout(() => setToast(null), 3000);
@@ -53,23 +53,23 @@ export default function SimilarDigButton({
             {variant === 'icon' ? (
                 <span
                     role="button"
-                    aria-label="Similar Dig"
-                    title="Similar Dig"
+                    aria-label="Branch"
+                    title="Branch"
                     onClick={run}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/40 hover:text-white/95 hover:bg-white/[0.05] transition"
                 >
-                    {busy ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <Compass size={15} strokeWidth={1.5} />}
+                    {busy ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <GitBranch size={15} strokeWidth={1.5} />}
                 </span>
             ) : (
                 <button
                     onClick={run}
                     disabled={busy}
-                    title="Similar Dig"
-                    aria-label="Similar Dig"
+                    title="Branch"
+                    aria-label="Branch"
                     className="flex h-8 items-center gap-1.5 px-3 rounded-md bg-white/[0.04] border border-white/10 text-white/60 hover:text-white/95 hover:border-white/25 transition disabled:opacity-50"
                 >
-                    {busy ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <Compass size={14} strokeWidth={1.5} />}
-                    <span className="text-[11px] tracking-[0.04em]">Similar Dig</span>
+                    {busy ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <GitBranch size={14} strokeWidth={1.5} />}
+                    <span className="text-[11px] tracking-[0.04em]">Branch</span>
                 </button>
             )}
             {toast && (
