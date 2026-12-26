@@ -1076,11 +1076,12 @@ export default function NowPlaying() {
                     </p>
                 )}
 
+            </div>
                 {/* Deck buttons in two deliberate rows (mode toggles /
                     actions) so the narrow deck column never wraps with an
                     orphan button. In 1-column mode the row wrappers are
                     `contents` and everything flows as one wrapping row. */}
-                <div className="np-deck-btns mt-3 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
+                <div className="np-deck-btns mt-3 min-[560px]:mt-auto min-[560px]:order-4 min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
@@ -1131,7 +1132,6 @@ export default function NowPlaying() {
                     />
                 </div>
                 </div>
-            </div>
 
             {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
             <div className="np-progress mt-4 min-[560px]:mt-0 min-[560px]:order-1">
