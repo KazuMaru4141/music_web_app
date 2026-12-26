@@ -62,7 +62,7 @@ body {
 /* Phone landscape only: one-screen compact home layout */
 @media (orientation: landscape) and (max-height: 500px) {
   body { background: #171310; }
-  .home-root { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)) !important; }
+  .home-root { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important; }
   .home-nav { height: 36px; margin-bottom: 4px !important; align-items: center; overflow: visible !important; }
   .home-nav a { padding: 6px !important; }
   .home-nav a span { display: none !important; }
