@@ -1232,7 +1232,7 @@ export default function NowPlaying() {
                  Discography / Related moved to the artist page) ===== */}
             <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t border-white/[0.06] min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
-                    <div className="np-list-scroll space-y-1 max-h-[15.5rem] min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="np-list-scroll space-y-1 max-h-[15.5rem] min-[560px]:max-h-[min(32rem,calc(100dvh-25rem))] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
                             <div key={t.id} ref={t.id === track.id ? currentRowRef : undefined} className={`flex items-center justify-between h-11 pl-2 pr-1 py-0 rounded-lg transition glass-list-row ${t.id === track.id ? 'is-playing' : ''}`}>
                                 <div className="flex items-center space-x-2 truncate mr-2">
