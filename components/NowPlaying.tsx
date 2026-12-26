@@ -830,7 +830,7 @@ export default function NowPlaying() {
 
     if (loading) {
         return (
-            <div aria-label="loading" className="p-3 min-[560px]:p-6 bg-[#1c1714] rounded-2xl min-[560px]:rounded-3xl border border-white/[0.08] max-w-lg min-[560px]:max-w-5xl mx-auto w-full">
+            <div aria-label="loading" className="p-3 min-[560px]:p-6 bg-[#1c1714] rounded-2xl min-[560px]:rounded-3xl border border-transparent sm:border-white/[0.06] max-w-lg min-[560px]:max-w-5xl mx-auto w-full">
                 <style>{`@keyframes np-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
                 <div className="flex items-center gap-2 text-[11px] text-white/60 tracking-[0.06em]">
                     <Loader2 size={13} strokeWidth={1.5} className="animate-spin text-white/50" /> Syncing Playback
@@ -911,7 +911,7 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-0 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}
+        <div className={`flex flex-col min-[560px]:grid gap-0 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-transparent sm:border-white/[0.06] shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}
             style={{
                 backgroundColor: '#171310',
                 backgroundImage: `radial-gradient(rgba(245,239,230,0.03) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
@@ -1230,7 +1230,7 @@ export default function NowPlaying() {
 
             {/* ===== ALBUM TRACKS: This Album (tabs removed; Top Hits /
                  Discography / Related moved to the artist page) ===== */}
-            <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t-2 border-[#f5efe6]/45 min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
+            <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t border-white/[0.06] min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="np-list-scroll space-y-1 max-h-[15.5rem] min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => (
