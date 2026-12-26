@@ -49,15 +49,19 @@ export default function LabelTab() {
                     </button>
                 ))}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 mb-4">
+            <div className="space-y-2 mb-4">
+                <div className="flex flex-wrap items-center gap-1.5">
                 {DECADES.map((d) => (
                     <button key={d} onClick={() => setDecade(d)}
                         className={`px-2.5 py-1 rounded-full text-xs border ${decade === d ? 'bg-white/10 text-white/95 border-white/50' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>
                         {d === 0 ? '全年代' : `${d}s`}
                     </button>
                 ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
                 <button onClick={() => setUnheardOnly(!unheardOnly)} className={`rounded-full border px-2.5 py-1 text-[11px] transition ${unheardOnly ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/80'}`}>未聴のみ</button>
                 <button onClick={() => setSpotifyOnly(!spotifyOnly)} className={`rounded-full border px-2.5 py-1 text-[11px] transition ${spotifyOnly ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/80'}`}>Spotifyで聴ける盤のみ</button>
+                </div>
             </div>
             {loading && <div className="flex items-center gap-2 text-gray-300 text-sm"><Loader2 size={16} className="animate-spin" /> Discogsから掘ってるよ…</div>}
             {error && <p className="text-sm text-red-300">{error}</p>}
