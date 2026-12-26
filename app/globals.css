@@ -42,18 +42,13 @@ body {
 }
 
 /* Custom scrollbar */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-}
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
+.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #4b5563;
-  border-radius: 2px;
-}
+.custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 3px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+@supports not (selector(::-webkit-scrollbar)) { .custom-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.16) transparent; } }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #6b7280;
@@ -73,3 +68,5 @@ body {
   .home-section { flex: 1; min-height: 0; overflow: hidden; }
   .home-np { height: 100%; min-height: 0; }
 }
+
+/* matte-minimal preview redeploy trigger */
