@@ -161,10 +161,34 @@ export default function ArtistPage() {
     if (loading) {
         return (
             <main className="min-h-screen bg-[#171310] text-white p-4">
-                <div className="max-w-3xl mx-auto animate-pulse">
-                    <div className="h-48 bg-white/[0.05] rounded-2xl mb-4" />
-                    <div className="h-4 bg-white/[0.05] w-1/3 rounded mb-2" />
-                    <div className="h-4 bg-white/[0.05] w-1/2 rounded" />
+                <div className="max-w-3xl mx-auto" aria-label="loading">
+                    <style>{`@keyframes ar-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
+                    <div className="flex items-center gap-2 text-xs text-white/60 tracking-[0.06em]">
+                        <Loader2 size={13} strokeWidth={1.5} className="animate-spin text-white/50" /> Loading Artist
+                    </div>
+                    <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
+                        <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'ar-slide 1.6s ease-in-out infinite alternate' }} />
+                    </div>
+                    <div className="animate-pulse">
+                        <div className="mt-4 h-48 rounded-2xl border border-white/[0.06] bg-white/[0.04]" />
+                        <div className="mt-3 grid grid-cols-2 min-[560px]:grid-cols-4 border-y border-white/[0.06] divide-x divide-white/[0.06]">
+                            {Array.from({ length: 4 }).map((_, i) => (
+                                <div key={i} className="px-3 py-3 space-y-2">
+                                    <span className="block h-2.5 w-1/2 rounded bg-white/[0.05]" />
+                                    <span className="block h-5 w-2/3 rounded bg-white/[0.07]" />
+                                </div>
+                            ))}
+                        </div>
+                        <div className="mt-6">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3 py-3 border-b border-white/[0.06]">
+                                    <span className="h-3 w-4 rounded bg-white/[0.05]" />
+                                    <span className="h-3.5 w-2/5 rounded bg-white/[0.06]" />
+                                    <span className="ml-auto h-3 w-14 rounded bg-white/[0.04]" />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             </main>
         );
@@ -385,7 +409,7 @@ export default function ArtistPage() {
                                         <div className="flex flex-wrap items-center gap-1 mt-0.5">
                                             {typeof a.score === 'number' && (
                                                 <span className="text-[10px] text-amber-200/80 tabular-nums">
-                                                    ★ {a.score}
+                                                    ★ {Number(a.score).toFixed(2)}
                                                 </span>
                                             )}
                                             <BestRankBadge albumId={a.id} releaseDate={a.release_date} albumScore={a.score ?? undefined} />
