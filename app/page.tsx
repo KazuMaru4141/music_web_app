@@ -21,9 +21,9 @@ export default function Home() {
         <div id="np-stats-slot" className="home-stats-slot" />
       </div>
       <nav className="grid grid-cols-4 border-b border-white/[0.06] mb-1 md:mb-2 xl:max-w-3xl">
-        <Link href="/discover" className={NAV_ITEM_CLASS} title="発掘（これから／インボックス／チェックリスト／周年）" aria-label="DIG">
+        <Link href="/discover" className={NAV_ITEM_CLASS} title="発掘（これから／インボックス／チェックリスト／周年）" aria-label="DIVE">
           <Compass size={18} strokeWidth={1.5} className={NAV_ICON_CLASS} />
-          <span className={NAV_LABEL_CLASS}>DIG</span>
+          <span className={NAV_LABEL_CLASS}>DIVE</span>
         </Link>
         <Link href="/best" className={NAV_ITEM_CLASS} title="年間ベスト候補" aria-label="AOTY">
           <Trophy size={18} strokeWidth={1.5} className={NAV_ICON_CLASS} />
