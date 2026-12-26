@@ -5,7 +5,7 @@ import { supabase, normalizeAlbumTitle } from '@/lib/supabase';
 // POST /api/dig/similar { artistId?, artistName? }
 // Last.fm similar top 20 -> per artist, popular unrated tracks from an
 // album with zero rated tracks (2 per album, 30 total) -> replace the
-// "Similar Dig" playlist. Muted artists and rated tracks excluded.
+// "Branch" playlist. Muted artists and rated tracks excluded.
 
 const PLAYLIST_NAME = 'Branch';
 const MIN_DURATION_MS = 60_000;
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
             playlistUrl: `https://open.spotify.com/playlist/${playlistId}`,
         });
     } catch (error: any) {
-        console.error('Similar Dig error:', error);
-        return NextResponse.json({ error: error.message || 'Similar Dig failed' }, { status: 500 });
+        console.error('Branch error:', error);
+        return NextResponse.json({ error: error.message || 'Branch failed' }, { status: 500 });
     }
 }
