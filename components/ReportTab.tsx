@@ -22,6 +22,7 @@ export default function ReportTab({ type, year, month, onNavigate }: {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const chipRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+    const [category, setCategory] = useState<'artists' | 'songs' | 'albums'>('artists');
 
     useEffect(() => {
         let cancelled = false;
@@ -84,9 +85,22 @@ export default function ReportTab({ type, year, month, onNavigate }: {
             )}
 
                 {loading ? (
-                    <div className="flex items-center justify-center py-16 text-gray-400">
-                        <Loader2 size={20} className="animate-spin mr-2" />
-                        <span className="text-sm">読み込み中…</span>
+                    <div aria-label="loading" className="mt-4">
+                        <style>{`@keyframes st-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
+                        <div className="flex items-center gap-2 text-xs text-white/70 tracking-[0.06em]">
+                            <Loader2 size={13} strokeWidth={1.5} className="animate-spin" /> Loading Stats
+                        </div>
+                        <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
+                            <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'st-slide 1.6s ease-in-out infinite alternate' }} />
+                        </div>
+                        <div className="animate-pulse mt-4">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3 py-2.5 border-b border-white/[0.06]">
+                                    <span className="h-9 w-9 shrink-0 rounded-full border border-white/10 bg-white/[0.04]" />
+                                    <span className="h-3 w-2/5 rounded bg-white/[0.07]" />
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 ) : error ? (
                     <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
@@ -107,9 +121,38 @@ export default function ReportTab({ type, year, month, onNavigate }: {
                             ))}
                         </div>
 
-                        <div className="mt-6 grid min-[560px]:grid-cols-2 gap-4">
+                        {type === 'year' && (
+                            <>
+                                <h2 className="mt-5 text-sm font-bold text-gray-300">Monthly Plays</h2>
+                                <div className="mt-1">
+                                    {monthBars.map((b, mi) => {
+                                        const future = year === jstNow.getUTCFullYear() && mi + 1 > jstNow.getUTCMonth() + 1;
+                                        const disabled = future || b.plays === 0;
+                                        const isCurrent = year === jstNow.getUTCFullYear() && mi + 1 === jstNow.getUTCMonth() + 1;
+                                        return (
+                                            <button key={b.label} disabled={disabled} onClick={() => onNavigate('month', year, mi + 1)} className={`flex w-full items-center gap-2 py-1 text-left text-xs tabular-nums transition ${disabled ? 'opacity-35' : 'hover:bg-white/[0.03]'}`}>
+                                                <span className="w-10 shrink-0 text-white/50">{b.label}</span>
+                                                <span className="flex-1 h-3 rounded-sm bg-white/5 overflow-hidden">
+                                                    <span className={`block h-full rounded-sm ${b.plays === maxMonthBar && b.plays > 0 ? 'bg-amber-200/50' : isCurrent ? 'bg-white/45' : 'bg-white/20'}`} style={{ width: `${(b.plays / maxMonthBar) * 100}%` }} />
+                                                </span>
+                                                <span className="w-16 shrink-0 text-right text-white/50">{b.plays.toLocaleString()}</span>
+                                                <ChevronRight size={12} className="shrink-0 text-white/30" />
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </>
+                        )}
+                        <div className="grid grid-cols-3 gap-0.5 p-0.5 mt-5 rounded-md bg-white/[0.04] border border-white/10">
+                            {([['artists', 'Artists'], ['songs', 'Songs'], ['albums', 'Albums']] as const).map(([c, label]) => (
+                                <button key={c} onClick={() => setCategory(c)} className={`h-8 text-xs font-medium transition ${category === c ? 'bg-white/10 border border-white/35 text-white/95 rounded-[5px]' : 'border border-transparent text-white/45 hover:text-white/75'}`}>{label}</button>
+                            ))}
+                        </div>
+
+                        <div className="mt-2">
+                            {category === 'artists' && (
                             <section>
-                                <h2 className="text-sm font-bold text-gray-300">Top Artists</h2>
+                                <h2 className="sr-only">Top Artists</h2>
                                 <div className="mt-1">
                                     {data.topArtists.map((a: any, i: number) => (
                                         <div key={i} className="flex items-center gap-2.5 py-2 border-b border-white/[0.06] last:border-b-0 text-sm">
@@ -123,8 +166,10 @@ export default function ReportTab({ type, year, month, onNavigate }: {
                                     ))}
                                 </div>
                             </section>
+                            )}
+                            {category === 'songs' && (
                             <section>
-                                <h2 className="text-sm font-bold text-gray-300">Top Tracks</h2>
+                                <h2 className="sr-only">Top Tracks</h2>
                                 <div className="mt-1">
                                     {data.topTracks.map((t: any, i: number) => (
                                         <div key={i} className="flex items-center gap-2.5 py-2 border-b border-white/[0.06] last:border-b-0 text-sm">
@@ -141,10 +186,12 @@ export default function ReportTab({ type, year, month, onNavigate }: {
                                     ))}
                                 </div>
                             </section>
+                            )}
                         </div>
 
-                        <section className="mt-6">
-                            <h2 className="text-sm font-bold text-gray-300">Top Albums</h2>
+                        {category === 'albums' && (
+                        <section className="mt-2">
+                            <h2 className="sr-only">Top Albums</h2>
                             <div className="mt-1">
                                 {data.topAlbums.map((a: any, i: number) => (
                                     <div key={i} className="flex items-center gap-2.5 py-2 border-b border-white/[0.06] last:border-b-0 text-sm">
@@ -164,10 +211,12 @@ export default function ReportTab({ type, year, month, onNavigate }: {
                                 ))}
                             </div>
                         </section>
+                        )}
 
+                        {type === 'month' && (
                         <section className="mt-6">
-                            <h2 className="text-sm font-bold text-gray-300">{type === 'month' ? '日別ヒートマップ' : '月別'}</h2>
-                            {type === 'month' ? (
+                            <h2 className="text-sm font-bold text-gray-300">日別ヒートマップ</h2>
+                            {(
                                 <div className="mt-2 grid grid-cols-7 gap-1">
                                     {data.daily.map((d: any) => (
                                         <div key={d.date} title={`${d.date}: ${d.plays}`}
@@ -177,18 +226,9 @@ export default function ReportTab({ type, year, month, onNavigate }: {
                                         </div>
                                     ))}
                                 </div>
-                            ) : (
-                                <div className="mt-1">
-                                    {monthBars.map((b, mi) => (
-                                        <button key={b.label} onClick={() => onNavigate('month', year, mi + 1)} className="flex w-full items-center gap-2 py-0.5 text-left text-xs">
-                                            <span className="w-8 text-gray-400 shrink-0">{b.label}</span>
-                                            {bar(b.plays, maxMonthBar)}
-                                            <span className="w-14 text-right text-gray-400 shrink-0 tabular-nums">{b.plays.toLocaleString()}</span>
-                                        </button>
-                                    ))}
-                                </div>
                             )}
                         </section>
+                        )}
 
                         <div className="mt-6 grid min-[560px]:grid-cols-2 gap-4">
                             <section>
