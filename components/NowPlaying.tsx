@@ -935,7 +935,7 @@ export default function NowPlaying() {
                 .np-stats-compact { display: none; }
                 /* Phone landscape only: one-screen compact layout */
                 @media (orientation: landscape) and (max-height: 500px) {
-                    .np-root { height: 100%; grid-template-columns: 48% 52% !important; grid-template-rows: auto minmax(0,1fr) !important; padding: 8px !important; gap: 8px !important; max-width: none !important; overflow: hidden; }
+                    .np-root { height: 100%; grid-template-columns: 48% 52% !important; grid-template-rows: auto minmax(0,1fr) !important; padding: 8px !important; gap: 8px !important; max-width: none !important; }
                     .np-header { grid-column: 1 !important; grid-row: 1 !important; min-height: 0; }
                     .np-jacket { width: 72px !important; height: 72px !important; }
                     .np-deck { grid-column: 1 !important; grid-row: 2 !important; padding: 8px !important; gap: 8px !important; flex-direction: row !important; flex-wrap: wrap; align-content: flex-start; min-height: 0; }
@@ -951,11 +951,11 @@ export default function NowPlaying() {
                     .np-controls > div > * + * { margin-left: 0 !important; }
                     .np-controls button[aria-label="previous"], .np-controls button[aria-label="next"] { padding: 6px !important; }
                     .np-controls .glass-play { width: 44px !important; height: 44px !important; }
-                    .np-rating { order: 3 !important; flex: 1 1 auto; min-width: 0; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
-                    .np-rating > div { gap: 4px; flex-wrap: nowrap; }
+                    .np-rating { order: 3 !important; flex: 0 0 auto; margin-left: auto; min-width: 0; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
+                    .np-rating > div { gap: 2px; flex-wrap: nowrap; align-items: center; }
                     .np-rating > div > * + * { margin-left: 0 !important; }
                     .np-rating svg { width: 24px; height: 24px; }
-                    .np-star { font-size: 26px !important; line-height: 1; padding: 2px; }
+                    .np-star { font-size: 24px !important; line-height: 1; height: 40px; padding: 0 2px; display: inline-flex; align-items: center; }
                     .np-rating-hint { display: none !important; }
                     .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
                     .np-deck-btns > div { display: contents !important; }
@@ -966,7 +966,7 @@ export default function NowPlaying() {
                     .np-list-scroll { height: 100% !important; max-height: none !important; }
                     .np-list-scroll > div { height: 40px !important; }
                     .np-stats { display: none !important; }
-                    .np-stats-compact { display: flex; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 40; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,0.75); white-space: nowrap; }
+                    .np-stats-compact { display: flex; position: absolute; top: -32px; left: 50%; transform: translateX(-50%); z-index: 5; height: 28px; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,0.75); white-space: nowrap; }
                     .np-stats-compact span, .np-stats-compact button { display: inline-flex; align-items: center; gap: 3px; }
                     .np-stats-compact button { color: var(--acc-a); font-weight: 700; }
                     @media (max-width: 760px) { .np-stats-total { display: none !important; } .np-stats-compact { gap: 7px; } }
