@@ -59,6 +59,7 @@ body {
   background: #6b7280;
 }
 
+.home-stats-slot { display: none; }
 /* Phone landscape only: one-screen compact home layout */
 @media (orientation: landscape) and (max-height: 500px) {
   html, body { background: #171310; height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -68,6 +69,7 @@ body {
   .home-nav a span { display: none !important; }
   .home-brand-logo { display: none !important; }
   .home-brand-icon { display: inline-flex !important; }
+  .home-stats-slot { display: flex; flex: 1; min-width: 0; justify-content: center; overflow: hidden; }
   .home-section { flex: 1; min-height: 0; overflow: hidden; }
   .home-np { height: 100%; min-height: 0; }
 }
