@@ -964,10 +964,11 @@ export default function NowPlaying() {
                     .np-rating-hint { display: none !important; }
                     .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
                     .np-deck-btns > div { display: contents !important; }
-                    .np-deck-btns button { width: 38px !important; max-width: 38px !important; height: 38px !important; min-width: 38px; overflow: hidden; padding: 0 !important; margin: 0 !important; flex: 0 0 38px; position: relative; box-sizing: border-box; }
+                    .np-deck-btns button { justify-content: center !important; align-items: center !important; width: 38px !important; max-width: 38px !important; height: 38px !important; min-width: 38px; overflow: hidden; padding: 0 !important; margin: 0 !important; flex: 0 0 38px; position: relative; box-sizing: border-box; }
                     .np-deck-btns .tap-y::after { display: none !important; }
+                    .np-deck-btns button svg { margin: 0 auto !important; flex-shrink: 0; }
                     .np-deck-btns button span { display: none !important; }
-                    .np-list { padding-right: 28px !important; grid-column: 2 !important; grid-row: 1 / span 2 !important; min-height: 0; height: 100%; margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+                    .np-list { grid-column: 2 !important; grid-row: 1 / span 2 !important; min-height: 0; height: 100%; margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
                     .np-list-scroll { height: 100% !important; max-height: none !important; }
                     .np-list-scroll > div { height: 40px !important; }
                     .np-stats { display: none !important; }
@@ -982,6 +983,7 @@ export default function NowPlaying() {
                         .np-controls .glass-play { width: 40px !important; height: 40px !important; }
                         .np-star { height: 36px; }
                     }
+                    @media (display-mode: browser) { .np-list { padding-right: 28px !important; } }
                     @media (max-width: 760px) { .np-stats-total { display: none !important; } .np-stats-compact { gap: 7px; } }
                 }
             `}</style>
