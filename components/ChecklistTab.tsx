@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import { Copy, Upload } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // Friday new-release checklist page.
@@ -37,16 +38,20 @@ const CSS = `
 .ck-kicker{font-size:11px;font-weight:700;letter-spacing:.15em;color:var(--accent)}
 .ck-wrap h1{font-size:26px;margin:4px 0 2px}
 .ck-sub{font-size:13px;color:var(--ink2)}
-.ck-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
-.ck-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font:inherit}
+.ck-actions{display:flex;flex-wrap:nowrap;gap:6px;margin:10px 0;align-items:center}
+.ck-btn{display:inline-flex;align-items:center;gap:4px;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font-size:12px;font-weight:600;cursor:pointer;font:inherit;white-space:nowrap;flex-shrink:0}
 .ck-btn-main{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:var(--ink);font-weight:700}
-.ck-select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
-.ck-stats{display:flex;flex-wrap:nowrap;gap:0;margin:10px 0 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.ck-stat{flex:1;text-align:center;padding:6px 2px;font-size:11px;color:var(--ink2)}
-.ck-stat b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ck-select{flex:1;min-width:0;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font-size:12px;font-weight:600}
+.ck-stats{margin:8px 0 4px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ck-progress-row{display:flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ck-bar{flex:1;height:4px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+.ck-bar-fill{height:100%;background:var(--accent);border-radius:999px}
+.ck-stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+.ck-stat{text-align:center;font-size:10px;color:var(--ink2);white-space:nowrap}
+.ck-stat b{display:block;font-size:12px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .ck-stat.good b{color:var(--good)}.ck-stat.ok b{color:var(--ok)}.ck-stat.bad b{color:var(--bad)}.ck-stat.skip b{color:var(--skip)}
-.ck-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
-.ck-fbtn{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.ck-filters{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0 4px}
+.ck-fbtn{height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:0 10px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
 .ck-fbtn.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .ck-wrap h2{font-size:16px;margin:26px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--accent-soft)}
 .ck-card{border-bottom:1px solid var(--line);padding:10px 2px;margin:0}
@@ -57,8 +62,10 @@ const CSS = `
 .ck-badge{display:inline-block;font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);border-radius:999px;padding:0 6px;margin-left:6px;vertical-align:2px}
 .ck-note{font-size:13px;color:var(--ink2);margin-top:2px}
 .ck-link{font-size:12px;color:var(--accent);font-weight:600}
-.ck-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
-.ck-chip{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px;cursor:pointer}
+.ck-row{display:flex;flex-wrap:nowrap;gap:4px;margin-top:8px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.ck-row::-webkit-scrollbar{display:none}
+.ck-link-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.ck-chip{height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:0 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .ck-chip.heard.on{background:rgba(255,255,255,.10);color:var(--ink);border-color:rgba(255,255,255,.45)}
 .ck-chip.good.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}
 .ck-chip.ok.on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
@@ -250,19 +257,21 @@ return (
 <option key={w.week} value={w.week}>{fmtWeek(w.week)}（{w.done}/{w.total}）</option>
 ))}
 </select>
-<button className="ck-btn ck-btn-main" onClick={onCopy}>評価結果をコピー</button>
-<button className="ck-btn" onClick={() => importRef.current?.click()}>HTML版の状態JSONを取り込む</button>
+<button className="ck-btn ck-btn-main" onClick={onCopy}><Copy size={13} strokeWidth={1.5} />コピー</button>
+<button className="ck-btn" onClick={() => importRef.current?.click()}><Upload size={13} strokeWidth={1.5} />JSON取込</button>
 <input ref={importRef} type="file" accept=".json,application/json" style={{ display: 'none'}}
 onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = '';}} />
 </div>
 
 <div className="ck-stats">
-<div className="ck-stat">消化（既聴＋スキップ）<b>{stats.done} / {stats.total}（{stats.pct}%）</b></div>
+<div className="ck-progress-row"><span>消化 {stats.done} / {stats.total}（{stats.pct}%）</span><span className="ck-bar"><span className="ck-bar-fill" style={{ display: 'block', width: `${stats.pct}%` }} /></span></div>
+<div className="ck-stat-grid">
 <div className="ck-stat">未聴<b>{stats.total - stats.done}</b></div>
 <div className="ck-stat good">いい感じ<b>{stats.good}</b></div>
 <div className="ck-stat ok">まあまあ<b>{stats.ok}</b></div>
 <div className="ck-stat bad">いまいち<b>{stats.bad}</b></div>
 <div className="ck-stat skip">スキップ<b>{stats.skip}</b></div>
+</div>
 </div>
 
 <div className="ck-filters">
@@ -281,22 +290,22 @@ return (
 <div key={it.id} className={`ck-card${it.spotlight? ' spot': ''}${it.heard &&!it.skip? ' heard': ''}${it.skip? ' skipped': ''}`}>
 <div className="ck-title">{it.artist}『{it.title}』{it.spotlight && <span className="ck-badge">注目</span>}</div>
 {it.note && <div className="ck-note">{it.note}</div>}
-<div>
+<div className="ck-link-row">
 {it.spotify_album_id
 ? <a className="ck-link" href={`https://open.spotify.com/album/${it.spotify_album_id}`} target="_blank" rel="noopener">Spotifyで開く</a>
 : <a className="ck-link" href={`https://open.spotify.com/search/${encodeURIComponent(`${it.artist} ${it.title}`)}`} target="_blank" rel="noopener">Spotify検索</a>}
+{it.spotify_album_id && (
+<button className={`ck-chip tank${it.tank? ' done': ''}`} disabled={tankBusy === it.id} onClick={() => onTank(it)}>
+{tankBusy === it.id? '追加中…': it.tank? `✓ Tank済み${it.tank_added? `（${it.tank_added}曲）`: ''}`: '+ Tank'}
+</button>
+)}
 </div>
 <div className="ck-row">
 <button className={`ck-chip heard${it.heard? ' on': ''}`} onClick={() => onHeard(it)}>{it.heard? '✓ 既聴': '既聴'}</button>
 <button className={`ck-chip good${it.rating === 'good'? ' on': ''}`} onClick={() => onRate(it, 'good')}>いい感じ</button>
 <button className={`ck-chip ok${it.rating === 'ok'? ' on': ''}`} onClick={() => onRate(it, 'ok')}>まあまあ</button>
 <button className={`ck-chip bad${it.rating === 'bad'? ' on': ''}`} onClick={() => onRate(it, 'bad')}>いまいち</button>
-<button className={`ck-chip skip${it.skip? ' on': ''}`} onClick={() => onSkip(it)}>{it.skip? '✓ スキップ中': 'スキップ／未配信'}</button>
-{it.spotify_album_id && (
-<button className={`ck-chip tank${it.tank? ' done': ''}`} disabled={tankBusy === it.id} onClick={() => onTank(it)}>
-{tankBusy === it.id? '追加中…': it.tank? `✓ Tank追加済み${it.tank_added? `（${it.tank_added}曲）`: ''}`: 'Tankに追加'}
-</button>
-)}
+<button className={`ck-chip skip${it.skip? ' on': ''}`} onClick={() => onSkip(it)}>{it.skip? '✓ スキップ': 'スキップ'}</button>
 <input className="ck-memo" placeholder="メモ" defaultValue={it.memo} key={`${it.id}-${it.memo}`}
 onBlur={(e) => { if (e.target.value!== it.memo) patch(it, { memo: e.target.value});}} />
 </div>
