@@ -1,17 +1,33 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, Library, ExternalLink, BarChart3 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, Loader2, ExternalLink, BarChart3, ChevronRight } from 'lucide-react';
+import ReportTab from '@/components/ReportTab';
 
-// Library page: recent plays, lifetime totals, yearly graph.
-// Data: GET /api/library (plays table + plays_by_month RPC).
-export default function LibraryPage() {
+// STATS page: All (library totals / yearly plays / recent) + Year/Month reports.
+// Tab and period sync with URL query (?tab=year&year=2023, ?tab=month&year=2026&month=12).
+function StatsInner() {
+    const router = useRouter();
+    const params = useSearchParams();
+    const now = new Date();
+    const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    const tabParam = params.get('tab');
+    const tab = tabParam === 'year' || tabParam === 'month' ? tabParam : 'all';
+    const year = parseInt(params.get('year') || '', 10) || jstNow.getUTCFullYear();
+    const month = Math.min(12, Math.max(1, parseInt(params.get('month') || '', 10) || jstNow.getUTCMonth() + 1));
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
+    const navigate = (t: 'all' | 'year' | 'month', y = year, m = month) => {
+        const q = t === 'all' ? '' : t === 'year' ? `?tab=year&year=${y}` : `?tab=month&year=${y}&month=${m}`;
+        router.push(`/library${q}`, { scroll: false });
+    };
+
     useEffect(() => {
+        if (tab !== 'all' || data) { setLoading(false); return; }
         fetch('/api/library')
             .then(async (res) => {
                 const d = await res.json();
@@ -21,7 +37,7 @@ export default function LibraryPage() {
             .then(setData)
             .catch((e) => setError(e.message || 'Failed to load'))
             .finally(() => setLoading(false));
-    }, []);
+    }, [tab, data]);
 
     const fmtTime = (iso: string) => {
         const d = new Date(iso);
@@ -34,34 +50,30 @@ export default function LibraryPage() {
     };
 
     const maxYear = data ? Math.max(...data.byYear.map((y: any) => y.plays), 1) : 1;
+    const currentYear = jstNow.getUTCFullYear();
 
     return (
-        <main className="min-h-screen bg-[#171310] text-[#f5efe6] p-4 min-[560px]:p-6"
-            style={{
-                backgroundImage: 'radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px)',
-                backgroundSize: '18px 18px',
-                fontFamily: "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif",
-            }}>
-            <style>{`@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');`}</style>
+        <main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
             <div className="max-w-3xl mx-auto">
-                <Link href="/" className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-gray-200 transition">
-                    <ArrowLeft size={14} />
-                    <span>NowPlaying に戻る</span>
+                <Link href="/" className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition">
+                    <ArrowLeft size={14} strokeWidth={1.5} /> Back
                 </Link>
-
-                <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
-                    <h1 className="flex items-center gap-2 text-2xl font-bold">
-                        <Library size={22} />
-                        Library
-                    </h1>
-                    <Link href="/reports"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-sm font-bold hover:bg-white/10 transition">
-                        <BarChart3 size={14} />
-                        <span>レポート</span>
-                    </Link>
+                <h1 className="mt-3 flex items-center gap-2 text-lg font-black tracking-[0.08em]">
+                    <BarChart3 size={18} strokeWidth={1.5} />
+                    STATS
+                </h1>
+                <div className="grid grid-cols-3 mt-2 border-b border-white/[0.08]">
+                    {([['all', 'All'], ['year', 'Year'], ['month', 'Month']] as const).map(([t, label]) => (
+                        <button key={t} onClick={() => navigate(t)} className={`relative flex min-h-[48px] items-center justify-center text-[11px] tracking-[0.02em] transition ${tab === t ? 'text-white/95' : 'text-white/40 hover:text-white/70'}`}>
+                            {label}
+                            {tab === t && <span className="absolute inset-x-2 bottom-0 h-[2px] bg-white/90" />}
+                        </button>
+                    ))}
                 </div>
 
-                {loading ? (
+                {tab !== 'all' ? (
+                    <ReportTab type={tab} year={year} month={month} onNavigate={(t, y, m) => navigate(t, y, m)} />
+                ) : loading ? (
                     <div className="flex items-center justify-center py-16 text-gray-400">
                         <Loader2 size={20} className="animate-spin mr-2" />
                         <span className="text-sm">読み込み中…</span>
@@ -70,43 +82,43 @@ export default function LibraryPage() {
                     <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
                 ) : data ? (
                     <>
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                            <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3">
-                                <p className="text-[11px] text-gray-500">総再生数</p>
-                                <p className="text-2xl font-bold">{data.total.toLocaleString()}</p>
+                        <div className="mt-3 grid grid-cols-2 divide-x divide-white/[0.06] border-y border-white/[0.06]">
+                            <div className="px-2 py-2.5 text-center">
+                                <p className="text-[10px] text-white/40">総再生数</p>
+                                <p className="text-xl font-semibold tabular-nums">{data.total.toLocaleString()}</p>
                             </div>
-                            <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3">
-                                <p className="text-[11px] text-gray-500">1日平均</p>
-                                <p className="text-2xl font-bold">{data.dailyAverage}</p>
+                            <div className="px-2 py-2.5 text-center">
+                                <p className="text-[10px] text-white/40">1日平均</p>
+                                <p className="text-xl font-semibold tabular-nums">{data.dailyAverage}</p>
                             </div>
                         </div>
 
-                        <h2 className="mt-6 text-sm font-bold text-gray-300">年別の再生数</h2>
-                        <div className="mt-2 space-y-1">
+                        <h2 className="mt-6 text-sm font-bold text-gray-300">Year Plays</h2>
+                        <div className="mt-2">
                             {data.byYear.map((y: any) => (
-                                <div key={y.year} className="flex items-center gap-2 text-xs">
-                                    <span className="w-10 text-gray-400 shrink-0">{y.year}</span>
-                                    <div className="flex-1 h-4 rounded bg-white/5 overflow-hidden">
-                                        <div className="h-full bg-[#f5efe6]/70 rounded" style={{ width: `${(y.plays / maxYear) * 100}%` }} />
-                                    </div>
-                                    <span className="w-16 text-right text-gray-400 shrink-0">{y.plays.toLocaleString()}</span>
-                                </div>
+                                <button key={y.year} onClick={() => navigate('year', y.year)} className="flex w-full items-center gap-2 py-1 text-left text-xs tabular-nums hover:bg-white/[0.03] transition">
+                                    <span className="w-10 text-white/50 shrink-0">{y.year}</span>
+                                    <span className="flex-1 h-3 rounded-sm bg-white/5 overflow-hidden">
+                                        <span className={`block h-full rounded-sm ${y.plays === maxYear ? 'bg-amber-200/50' : y.year === currentYear ? 'bg-white/45' : 'bg-white/20'}`} style={{ width: `${(y.plays / maxYear) * 100}%` }} />
+                                    </span>
+                                    <span className="w-16 text-right text-white/50 shrink-0">{y.plays.toLocaleString()}</span>
+                                    <ChevronRight size={12} className="shrink-0 text-white/30" />
+                                </button>
                             ))}
                         </div>
 
-                        <h2 className="mt-6 text-sm font-bold text-gray-300">直近の再生</h2>
-                        <div className="mt-2 space-y-1.5">
+                        <h2 className="mt-6 text-sm font-bold text-gray-300">Recent Plays</h2>
+                        <div className="mt-1">
                             {data.recent.map((r: any, i: number) => (
-                                <div key={i} className="flex items-center gap-3 p-2 rounded-xl bg-white/[0.03] border border-white/10">
-                                    <span className="text-[11px] text-gray-500 w-20 shrink-0">{fmtTime(r.played_at)}</span>
+                                <div key={i} className="flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0">
+                                    <span className="text-[11px] text-white/40 tabular-nums w-20 shrink-0">{fmtTime(r.played_at)}</span>
                                     <span className="flex-1 min-w-0">
                                         <span className="block text-sm font-bold truncate">{r.track_title}</span>
                                         <span className="block text-xs text-gray-400 truncate">{r.artist_name}『{r.album_title}』</span>
                                     </span>
                                     {r.spotify_track_id ? (
-                                        <a href={`https://open.spotify.com/track/${r.spotify_track_id}`} target="_blank" rel="noreferrer"
-                                            className="text-gray-500 hover:text-gray-200 shrink-0">
-                                            <ExternalLink size={13} />
+                                        <a href={`https://open.spotify.com/track/${r.spotify_track_id}`} target="_blank" rel="noreferrer" className="text-white/35 hover:text-white/80 shrink-0">
+                                            <ExternalLink size={13} strokeWidth={1.5} />
                                         </a>
                                     ) : null}
                                 </div>
@@ -116,5 +128,13 @@ export default function LibraryPage() {
                 ) : null}
             </div>
         </main>
+    );
+}
+
+export default function LibraryPage() {
+    return (
+        <Suspense fallback={null}>
+            <StatsInner />
+        </Suspense>
     );
 }
