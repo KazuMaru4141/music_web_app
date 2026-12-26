@@ -13,7 +13,8 @@ export default function Home() {
     <main className="home-root min-h-screen bg-[#171310] text-white p-2 md:p-8">
       <nav className="home-nav flex flex-nowrap items-center justify-between gap-1.5 mb-2 overflow-x-auto md:gap-2">
         <span className="home-brand-logo hidden md:inline-flex shrink-0 mr-auto"><BrandLogo height={26} /></span>
-        <span className="home-brand-icon hidden shrink-0 mr-auto"><BrandIcon size={22} /></span>
+        <span className="home-brand-icon hidden shrink-0"><BrandIcon size={22} /></span>
+        <div id="np-stats-slot" className="home-stats-slot" />
         <Link href="/discover" className={NAV_PILL_CLASS} title="発掘（これから／インボックス／チェックリスト／周年）">
           <Compass size={16} />
           <span className="hidden md:inline">発掘</span>
