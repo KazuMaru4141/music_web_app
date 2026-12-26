@@ -143,9 +143,7 @@ export default function AnniversaryTab() {
 
             {!loading && !error && data && (
                 <>
-                    <p className="text-sm text-gray-400 mb-4 text-balance">
-                        ハート付きアルバムを持つアーティストの{year}年盤、全{data.total}枚
-                    </p>
+                    <p className="flex items-center gap-1 text-xs text-gray-400 mb-4 tabular-nums whitespace-nowrap"><Heart size={12} className="fill-current shrink-0" />ありアーティストの{year}年盤・全{data.total}枚</p>
 
                     <h2 className="font-black mb-2">掘る対象（{data.dig.length}枚）</h2>
                     <div className="mb-6">
