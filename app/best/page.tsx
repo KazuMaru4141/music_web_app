@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Trophy, ArrowLeft, Loader2, Download } from 'lucide-react';
+import { Trophy, ArrowLeft, Loader2, Download, Star } from 'lucide-react';
 
 // Annual-best candidates page.
 // Lists albums scored 60+ released in the eligibility window
@@ -120,28 +120,22 @@ export default function BestPage() {
     };
 
     return (
-        <main className="min-h-screen bg-[#171310] text-[#f5efe6] p-4 min-[560px]:p-6"
-            style={{
-                backgroundImage: 'radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px)',
-                backgroundSize: '18px 18px',
-                fontFamily: "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif",
-            }}>
-            <style>{`@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');`}</style>
+<main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
             <div className="max-w-3xl mx-auto">
-                <Link href="/" className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-gray-200 transition">
-                    <ArrowLeft size={14} />
-                    <span>NowPlaying に戻る</span>
+                <Link href="/" className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition">
+                    <ArrowLeft size={14} strokeWidth={1.5} /> Back
                 </Link>
 
-                <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
-                    <h1 className="flex items-center gap-2 text-2xl font-bold">
-                        <Trophy size={22} />
-                        年間ベスト候補
+                <div className="mt-3 flex items-center gap-2">
+                    <h1 className="flex items-center gap-2 text-lg font-black tracking-[0.08em]">
+                        <Trophy size={18} strokeWidth={1.5} />
+                        AOTY
                     </h1>
+                    <span className="flex-1" />
                     <select
                         value={year}
                         onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                        className="bg-white/5 border-2 border-[#f5efe6]/30 rounded-full px-3 py-1.5 text-sm font-bold text-[#f5efe6] focus:outline-none"
+                        className="h-8 bg-white/[0.04] border border-white/[0.12] rounded-full px-2.5 text-xs text-white/85 focus:outline-none shrink-0"
                     >
                         {years.map((y) => (
                             <option key={y} value={y} className="bg-[#26221e]">{y}年</option>
@@ -150,17 +144,16 @@ export default function BestPage() {
                     <button
                         onClick={downloadMarkdown}
                         disabled={albums.length === 0}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-sm font-bold hover:bg-white/10 transition disabled:opacity-40"
+                        className="flex h-8 items-center gap-1 px-2.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/85 whitespace-nowrap shrink-0 hover:bg-white/[0.08] transition disabled:opacity-40"
                         title="note用Markdownをダウンロード"
                     >
-                        <Download size={14} />
-                        <span>note書き出し</span>
+                        <Download size={13} strokeWidth={1.5} />
+                        <span>note</span>
                     </button>
                 </div>
                 {range && (
-                    <p className="mt-1 text-xs text-gray-500">
-                        対象期間: {range.from} 〜 {range.to} ／ スコア60点以上・アルバムのみ
-                        {albums.length > 0 ? ` ／ ${albums.length}枚` : ''}
+                    <p className="mt-1 text-xs text-white/45 tabular-nums whitespace-nowrap">
+                        {range.from.slice(0, 4)}/{range.from.slice(5, 7)}〜{range.to.slice(0, 4)}/{range.to.slice(5, 7)} · 60点以上{albums.length > 0 ? ` · ${albums.length}枚` : ''}
                     </p>
                 )}
 
@@ -174,27 +167,27 @@ export default function BestPage() {
                 ) : albums.length === 0 ? (
                     <p className="mt-8 text-sm text-gray-500">この期間の候補はまだありません。</p>
                 ) : (
-                    <div className="mt-4 space-y-1.5">
+                    <div className="mt-3">
                         {albums.map((a, i) => (
                             <button
                                 key={a.id}
                                 onClick={() => openAlbum(a)}
                                 disabled={openingId !== null}
-                                className="w-full flex items-center gap-3 p-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] active:scale-[0.99] transition text-left disabled:opacity-60"
+                                className="w-full flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition text-left disabled:opacity-60"
                             >
-                                <span className="w-7 text-right text-sm font-bold text-gray-400 shrink-0">{i + 1}</span>
-                                <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-[#f5efe6] p-[2px]">
+                                <span className={`w-5 text-center text-sm tabular-nums shrink-0 ${i === 0 ? 'text-amber-200/90 font-semibold' : i < 3 ? 'text-white/90 font-semibold' : 'text-white/40'}`}>{i + 1}</span>
+                                <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/15">
                                     {a.image ? (
                                         <Image src={a.image} alt={a.name} fill className="object-cover rounded-[4px]" />
                                     ) : null}
                                 </span>
                                 <span className="flex-1 min-w-0">
                                     <span className="block text-sm font-bold truncate">{a.name}</span>
-                                    <span className="block text-xs text-gray-400 truncate">{a.artist}</span>
+                                    <span className="flex items-baseline gap-1 text-xs text-gray-400"><span className="min-w-0 truncate">{a.artist}</span>{a.release_date ? <span className="shrink-0 text-[11px] text-white/40 tabular-nums">· {a.release_date}</span> : null}</span>
                                 </span>
-                                <span className="text-[11px] text-gray-500 shrink-0">{a.release_date}</span>
-                                <span className="px-2 py-0.5 rounded-full bg-[#f5efe6] text-[#26221e] text-xs font-bold shrink-0">
-                                    ★ {a.score}
+                                <span className="flex items-center gap-1 shrink-0 text-sm font-semibold tabular-nums text-white/90">
+                                    <Star size={12} strokeWidth={1.5} className="text-amber-200/70" fill="currentColor" fillOpacity={0.3} />
+                                    {Number(a.score).toFixed(2)}
                                 </span>
                                 {openingId === a.id && <Loader2 size={14} className="animate-spin shrink-0" />}
                             </button>
