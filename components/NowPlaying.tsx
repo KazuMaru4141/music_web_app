@@ -955,10 +955,11 @@ export default function NowPlaying() {
                     .np-controls button[aria-label="previous"], .np-controls button[aria-label="next"] { padding: 6px !important; }
                     .np-controls .glass-play { width: 44px !important; height: 44px !important; }
                     .np-rating { order: 3 !important; flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; min-width: 0; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
-                    .np-rating > div { gap: 2px; flex-wrap: nowrap; align-items: center; }
+                    .np-rating > div { gap: 2px !important; flex-wrap: nowrap !important; align-items: center; }
+                    .np-rating > div > * { margin-left: 0 !important; margin-right: 0 !important; }
                     .np-rating > div > * + * { margin-left: 0 !important; }
-                    .np-rating svg { width: 24px; height: 24px; }
-                    .np-star { font-size: 24px !important; line-height: 1; width: 28px !important; min-width: 0 !important; height: 40px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+                    .np-rating svg { width: 26px !important; height: 40px !important; flex: 0 0 30px; padding: 7px 2px; box-sizing: border-box; }
+                    .np-star { font-size: 24px !important; line-height: 1; width: 30px !important; flex: 0 0 30px; min-width: 0 !important; height: 40px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
                     .np-rating-hint { display: none !important; }
                     .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
                     .np-deck-btns > div { display: contents !important; }
