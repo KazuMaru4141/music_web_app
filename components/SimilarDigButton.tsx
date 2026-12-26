@@ -27,8 +27,8 @@ export default function SimilarDigButton({
             if (!artistId && !artistName) {
                 const res = await fetch('/api/player/now-playing');
                 const data = await res.json();
-                const id = data?.track?.artist_id || data?.artistId;
-                const name = data?.track?.artist || data?.artistName;
+                const id = data?.artist_id || data?.track?.artist_id || data?.artistId;
+                const name = data?.artist || data?.track?.artist || data?.artistName;
                 if (!id && !name) throw new Error('再生中の曲がありません');
                 seed = { artistId: id, artistName: name };
             }
