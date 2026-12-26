@@ -8,6 +8,7 @@ import {
     ArrowLeft, Crown, ExternalLink, Heart, Loader2, Play, User, Volume2, VolumeX,
 } from 'lucide-react';
 import ArtistTankButton from '@/components/ArtistTankButton';
+import SimilarDigButton from '@/components/SimilarDigButton';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import BestRankBadge from '@/components/BestRankBadge';
@@ -244,27 +245,30 @@ export default function ArtistPage() {
                             </div>
 
                             {/* Action buttons */}
-                            <div className="flex items-center space-x-2 mt-4">
+                            <div className="flex flex-wrap items-center gap-1.5 mt-4">
                                 <a
                                     href={artist.spotify_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex h-8 items-center space-x-1.5 px-3 rounded-full bg-white/[0.05] border border-white/[0.12] text-xs text-white/80 hover:bg-white/[0.09] transition"
+                                    title="Spotifyで開く"
+                                    aria-label="Spotifyで開く"
+                                    className="flex h-8 items-center space-x-1.5 px-2.5 rounded-full bg-white/[0.05] border border-white/[0.12] text-xs text-white/80 hover:bg-white/[0.09] transition"
                                 >
                                     <ExternalLink size={13} />
-                                    <span>Spotifyで開く</span>
+                                    <span>Spotify</span>
                                 </a>
                                 <button
                                     onClick={toggleMute}
                                     disabled={muteBusy}
-                                    className={`flex h-8 items-center space-x-1.5 px-3 rounded-full border text-xs transition disabled:opacity-50 ${muted
+                                    className={`flex h-8 items-center space-x-1.5 px-2.5 rounded-full border text-xs transition disabled:opacity-50 ${muted
                                         ? 'acc-active'
                                         : 'bg-white/[0.05] border-white/[0.12] text-white/80 hover:bg-white/[0.09]'
                                         }`}
                                 >
                                     {muteBusy ? <Loader2 size={13} className="animate-spin" /> : muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                                    <span>{muted ? 'ミュート中' : 'ミュートする'}</span>
+                                    <span>{muted ? 'ミュート中' : 'ミュート'}</span>
                                 </button>
+                                <SimilarDigButton artistId={artist.id} artistName={artist.name} />
                                 <ArtistTankButton
                                     artistId={artist.id}
                                     className="flex items-center justify-center w-8 h-8 rounded-full border bg-white/[0.05] text-white/60 border-white/[0.12] hover:text-white touch-manipulation active:scale-90 transition shrink-0"

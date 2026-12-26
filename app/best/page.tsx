@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Trophy, ArrowLeft, Loader2, Download, Star } from 'lucide-react';
+import SimilarDigButton from '@/components/SimilarDigButton';
 
 // Annual-best candidates page.
 // Lists albums scored 60+ released in the eligibility window
@@ -189,6 +190,7 @@ export default function BestPage() {
                                     <Star size={12} strokeWidth={1.5} className="text-amber-200/70" fill="currentColor" fillOpacity={0.3} />
                                     {Number(a.score).toFixed(2)}
                                 </span>
+                                <SimilarDigButton artistName={a.artist} variant="icon" />
                                 {openingId === a.id && <Loader2 size={14} className="animate-spin shrink-0" />}
                             </button>
                         ))}
