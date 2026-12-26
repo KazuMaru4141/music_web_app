@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown, Ban, Flame } from 'lucide-react';
+import { Loader2, Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown, Ban, Flame } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
 import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
@@ -830,9 +830,61 @@ export default function NowPlaying() {
 
     if (loading) {
         return (
-            <div className="p-6 bg-gray-900 rounded-xl animate-pulse">
-                <div className="h-4 bg-gray-700 w-1/4 mb-4 rounded"></div>
-                <div className="h-64 bg-gray-800 rounded-lg mb-4"></div>
+            <div aria-label="loading" className="p-3 min-[560px]:p-6 bg-[#1c1714] rounded-2xl min-[560px]:rounded-3xl border border-white/[0.08] max-w-lg min-[560px]:max-w-5xl mx-auto w-full">
+                <style>{`@keyframes np-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
+                <div className="flex items-center gap-2 text-[11px] text-white/60 tracking-[0.06em]">
+                    <Loader2 size={13} strokeWidth={1.5} className="animate-spin text-white/50" /> Syncing Playback
+                </div>
+                <div className="mt-2 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
+                    <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'np-slide 1.6s ease-in-out infinite alternate' }} />
+                </div>
+                <div className="animate-pulse">
+                    <div className="mt-4 flex gap-3">
+                        <span className="relative h-24 w-24 shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.05]">
+                            <span className="absolute -bottom-2 -right-2 h-10 w-10 rounded-full border border-white/[0.08] bg-white/[0.06]" />
+                        </span>
+                        <span className="min-w-0 flex-1 space-y-2 pt-1">
+                            <span className="block h-5 w-4/5 rounded bg-white/[0.07]" />
+                            <span className="block h-4 w-2/5 rounded bg-white/[0.05]" />
+                            <span className="block h-3 w-3/5 rounded bg-white/[0.04]" />
+                            <span className="flex gap-1.5 pt-1">
+                                <span className="h-5 w-16 rounded-full border border-white/[0.07] bg-white/[0.03]" />
+                                <span className="h-5 w-20 rounded-full border border-white/[0.07] bg-white/[0.03]" />
+                            </span>
+                        </span>
+                    </div>
+                    <div className="mt-6 flex justify-center gap-3">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                            <span key={i} className="h-8 w-8 rounded-full bg-white/[0.05]" />
+                        ))}
+                    </div>
+                    <div className="mt-4 flex justify-center gap-2.5">
+                        {Array.from({ length: 6 }).map((_, i) => (
+                            <span key={i} className="h-12 w-12 rounded-full border border-white/[0.07] bg-white/[0.03]" />
+                        ))}
+                    </div>
+                    <div className="mt-6 h-[3px] rounded-full bg-white/[0.08]" />
+                    <div className="mt-5 flex items-center justify-center gap-6">
+                        <span className="h-8 w-8 rounded-full bg-white/[0.04]" />
+                        <span className="h-16 w-16 rounded-full border border-white/[0.08] bg-white/[0.05]" />
+                        <span className="h-8 w-8 rounded-full bg-white/[0.04]" />
+                    </div>
+                    <div className="mt-5 border-t border-white/[0.06]">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                            <div key={i} className="flex items-center gap-3 py-3.5 border-b border-white/[0.06]">
+                                <span className="h-3 w-4 rounded bg-white/[0.05]" />
+                                <span className="h-3.5 flex-1 max-w-[55%] rounded bg-white/[0.06]" />
+                                <span className="ml-auto h-3 w-14 rounded bg-white/[0.04]" />
+                            </div>
+                        ))}
+                    </div>
+                    <div className="mt-4 flex items-center gap-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-3.5">
+                        <span className="h-3.5 w-14 rounded bg-white/[0.06]" />
+                        <span className="h-3.5 w-14 rounded bg-white/[0.05]" />
+                        <span className="h-3.5 w-20 rounded bg-white/[0.04]" />
+                        <span className="ml-auto h-6 w-24 rounded-full bg-white/[0.05]" />
+                    </div>
+                </div>
             </div>
         );
     }
