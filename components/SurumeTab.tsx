@@ -69,15 +69,13 @@ export default function SurumeTab() {
     if (albums.length === 0) return <p className="text-sm text-gray-300">候補はなかったよ</p>;
 
     return (
-        <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-                <p className="flex-1 text-xs text-gray-400">
-                    よく聴いてるのにスコア60未満の盤。全曲採点済みは自動で消えるよ。
-                </p>
+        <div className="">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+                <p className="w-full text-xs text-gray-400">高再生・スコア60未満（全曲採点で自動除外）</p>
                 <select
                     value={releaseYear ?? ''}
                     onChange={(e) => setReleaseYear(e.target.value ? Number(e.target.value) : null)}
-                    className="px-2 py-1 rounded-full border border-white/20 bg-white/5 text-[11px] font-bold"
+                    className="px-2 py-1 rounded-full border border-white/10 bg-white/[0.04] text-[11px] text-white/70"
                 >
                     <option value="">発売年</option>
                     {Array.from({ length: 2027 - 1960 + 1 }, (_, i) => 2027 - i).map((y) => (
@@ -92,8 +90,8 @@ export default function SurumeTab() {
                         onClick={() => setPeriod(v)}
                         className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${
                             period === v
-                                ? 'bg-[#f5efe6] text-[#26221e] border-[#f5efe6]'
-                                : 'border-white/20 bg-white/5 hover:bg-white/10'
+                                ? 'bg-white/10 text-white/95 border-white/50'
+                                : 'border-white/10 bg-white/[0.04] text-white/55 hover:bg-white/[0.08]'
                         }`}
                     >
                         {v === 'all' ? '全期間' : '直近1年'}
@@ -101,12 +99,12 @@ export default function SurumeTab() {
                 ))}
             </div>
             {albums.map((a) => (
-                <div key={a.id} className="flex items-center gap-3 p-3 rounded-2xl border bg-white/[0.03] border-white/10">
+                <div key={a.id} className="flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0">
                     {a.image_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={a.image_url} alt={a.title} className="shrink-0 w-12 h-12 rounded-lg object-cover" />
+                        <img src={a.image_url} alt={a.title} className="shrink-0 w-12 h-12 rounded-md border border-white/15 object-cover" />
                     ) : (
-                        <div className="shrink-0 w-12 h-12 rounded-lg bg-white/10" />
+                        <div className="shrink-0 w-12 h-12 rounded-md border border-white/15 bg-white/10" />
                     )}
                     <div className="min-w-0 flex-1">
                         <a href={a.url} target="_blank" rel="noreferrer" className="font-bold truncate block hover:underline">
@@ -120,20 +118,20 @@ export default function SurumeTab() {
                             )}
                             {a.release_date && <span className="text-gray-500"> ・ {a.release_date.slice(0, 4)}</span>}
                         </div>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                            <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                        <div className="flex flex-wrap gap-x-2 mt-1">
+                            <span className="text-[11px] text-white/55 tabular-nums">
                                 ★ {a.score == null ? '未評価' : Number(a.score).toFixed(1)}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                            <span className="text-[11px] text-white/55 tabular-nums">
                                 {a.plays}回再生
                             </span>
                             {a.total_tracks != null && (
-                                <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                                <span className="text-[11px] text-white/55 tabular-nums">
                                     採点 {a.rated_count}/{a.total_tracks}曲
                                 </span>
                             )}
                             {a.last_played && (
-                                <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[10px] font-bold">
+                                <span className="text-[11px] text-white/55 tabular-nums">
                                     最終 {a.last_played.slice(0, 10)}
                                 </span>
                             )}
