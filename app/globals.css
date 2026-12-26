@@ -61,13 +61,13 @@ body {
 
 /* Phone landscape only: one-screen compact home layout */
 @media (orientation: landscape) and (max-height: 500px) {
-  body { background: #171310; }
-  .home-root { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important; }
-  .home-nav { height: 36px; margin-bottom: 4px !important; align-items: center; overflow: visible !important; }
+  html, body { background: #171310; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .home-root { height: 100dvh; min-height: 0 !important; position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column; padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important; }
+  .home-nav { height: 36px; flex-shrink: 0; position: relative; margin-bottom: 4px !important; align-items: center; overflow: visible !important; }
   .home-nav a { padding: 6px !important; }
   .home-nav a span { display: none !important; }
   .home-brand-logo { display: none !important; }
   .home-brand-icon { display: inline-flex !important; }
-  .home-section { flex: 1; min-height: 0; }
+  .home-section { flex: 1; min-height: 0; overflow: hidden; }
   .home-np { height: 100%; min-height: 0; }
 }
