@@ -168,38 +168,27 @@ export default function InboxTab() {
         <div
             key={r.id}
             onClick={() => openAlbum(r)}
-            className="w-full flex items-center gap-3 p-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] active:scale-[0.99] transition text-left cursor-pointer"
+            className="w-full flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition text-left cursor-pointer"
         >
             {r.type === 'album' && (
-                <input
-                    type="checkbox"
-                    checked={selected.has(r.id)}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => toggleSelected(r.id)}
-                    className="w-4 h-4 shrink-0 accent-emerald-500"
-                    title="まとめてTankへ"
-                />
+                <button type="button" aria-label="まとめてTankへ" onClick={(e) => { e.stopPropagation(); toggleSelected(r.id); }} className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition ${selected.has(r.id) ? 'border-white/70 bg-white/15 text-white' : 'border-white/25 bg-transparent text-transparent'}`}><Check size={12} strokeWidth={2} /></button>
             )}
-            <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-[#f5efe6] p-[2px]">
+            <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/15">
                 {r.image ? <Image src={r.image} alt={r.name} fill className="object-cover rounded-[4px]" /> : null}
             </span>
             <span className="flex-1 min-w-0">
                 <span className="block text-sm font-bold truncate">{r.name}</span>
-                <span className="block text-xs text-gray-400 truncate">{r.artist}</span>
+                <span className="block text-xs text-gray-400 truncate">{r.artist}{r.release_date ? <span className="text-white/35 tabular-nums"> ・ {r.release_date.slice(5).replace('-', '/')}</span> : null}{r.in_tank ? <span className="ml-2 rounded-full border border-emerald-200/20 bg-emerald-950/60 px-1.5 py-px text-[10px] text-emerald-200/80">Tank済み</span> : null}</span>
             </span>
             {isPreRelease(r) && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-[#26221e] text-[11px] font-bold shrink-0">発売前</span>
+                <span className="px-2 py-0.5 rounded-full border border-amber-200/25 bg-amber-950/50 text-amber-200/85 text-[11px] shrink-0">発売前</span>
             )}
-            {r.in_tank && (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold shrink-0">Tank済み</span>
-            )}
-            <span className="text-[11px] text-gray-500 shrink-0">{r.release_date}</span>
-            <span className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                    <span className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                 {r.type === 'album' && !r.in_tank && (
                     <button
                         onClick={() => onTank(r)}
                         disabled={tankBusyId !== null}
-                        className="p-1.5 rounded-full border border-white/20 hover:bg-white/10 transition disabled:opacity-40"
+                        className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition disabled:opacity-40"
                         title="人気上位3曲をAlbumTankへ"
                     >
                         {tankBusyId === r.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -207,14 +196,14 @@ export default function InboxTab() {
                 )}
                 <button
                     onClick={() => onDismiss(r)}
-                    className="p-1.5 rounded-full border border-white/20 hover:bg-white/10 transition"
+                    className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
                     title="興味なし"
                 >
                     <EyeOff size={14} />
                 </button>
                 <button
                     onClick={() => onMute(r)}
-                    className="p-1.5 rounded-full border border-white/20 hover:bg-white/10 transition"
+                    className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
                     title="このアーティストを今後出さない"
                 >
                     <VolumeX size={14} />
@@ -236,7 +225,7 @@ export default function InboxTab() {
                         <button
                             onClick={onBulkTank}
                             disabled={bulkBusy}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-sm font-bold hover:bg-white/10 transition disabled:opacity-40"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-sm font-bold hover:bg-white/10 transition disabled:opacity-40"
                         >
                             {bulkBusy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                             <span>選択した{selected.size}枚をTankへ</span>
