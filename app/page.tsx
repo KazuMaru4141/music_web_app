@@ -3,6 +3,7 @@ import { Compass, Trophy, Crown, BarChart3, Disc3 } from 'lucide-react';
 import NowPlaying from '@/components/NowPlaying';
 import SidePanels from '@/components/SidePanels';
 import { BrandLogo, BrandIcon } from '@/components/Brand';
+import SimilarDigButton from '@/components/SimilarDigButton';
 
 const NAV_ITEM_CLASS =
   'group flex min-h-[44px] md:min-h-[48px] flex-col items-center justify-center gap-0.5 transition hover:bg-white/[0.04] active:bg-white/[0.06]';
@@ -41,7 +42,8 @@ export default function Home() {
         <div className="home-np min-w-0 flex-1 xl:max-w-3xl"><NowPlaying /></div>
         <SidePanels />
       </section>
-      <div className="flex justify-end mt-1.5 md:mt-2 xl:max-w-3xl">
+      <div className="flex justify-end gap-2 mt-1.5 md:mt-2 xl:max-w-3xl">
+        <SimilarDigButton />
         <Link href="/ipod" title="iPod風画面" aria-label="iPod"
           className="flex h-8 items-center gap-1.5 px-3 rounded-md bg-white/[0.04] border border-white/10 text-white/60 hover:text-white/95 hover:border-white/25 transition">
           <Disc3 size={14} strokeWidth={1.5} />
