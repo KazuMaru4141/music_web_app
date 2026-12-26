@@ -207,7 +207,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     const pastThird = percent >= 100 / 3;
 
     return (
-        <div className="px-1 py-1">
+        <div className="np-progress-inner px-1 py-1">
             <div className="relative h-3 rich-track rounded-full overflow-hidden">
                 <div
                     className={`h-full rounded-full transition-[width] duration-300 acc-bar ${pastThird ? 'acc-bar-hot' : ''}`}
@@ -216,7 +216,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
                 {/* 1/3 marker */}
                 <div className="absolute top-0 bottom-0 w-px bg-white/50" style={{ left: '33.333%' }} />
             </div>
-            <div className="flex justify-between mt-1">
+            <div className="np-progress-times flex justify-between mt-1">
                 <span className={`text-[11px] font-mono ${pastThird ? 'acc-text font-bold' : 'text-gray-400'}`}>{formatTime(displayMs)}</span>
                 <span className="text-[11px] text-gray-500 font-mono">{durationMs > 0 ? formatTime(durationMs) : '--:--'}</span>
             </div>
@@ -932,17 +932,38 @@ export default function NowPlaying() {
                 .track-action-btn::before { content: ""; position: absolute; inset: -6px 0; }
                 .tap-y { position: relative; }
                 .tap-y::after { content: ""; position: absolute; inset: -4px 0; }
-                /* Phone landscape (short height): jacket+stars left, list right */
-                @media (orientation: landscape) and (min-aspect-ratio: 19/10) {
-                    .np-root { grid-template-columns: 320px minmax(0,1fr) !important; padding: 10px !important; gap: 10px !important; max-width: none !important; }
-                    .np-header { grid-column: 1 !important; grid-row: 1 !important; }
-                    .np-jacket { width: 72px !important; height: 72px !important; }
-                    .np-deck { grid-column: 1 !important; grid-row: 2 !important; padding: 8px !important; gap: 6px !important; }
+                .np-stats-compact { display: none; }
+                /* Phone landscape only: one-screen compact layout */
+                @media (orientation: landscape) and (max-height: 500px) {
+                    .np-root { height: 100%; grid-template-columns: 48% 52% !important; grid-template-rows: auto minmax(0,1fr) !important; padding: 8px !important; gap: 8px !important; max-width: none !important; overflow: hidden; }
+                    .np-header { grid-column: 1 !important; grid-row: 1 !important; min-height: 0; }
+                    .np-jacket { width: 76px !important; height: 76px !important; }
+                    .np-deck { grid-column: 1 !important; grid-row: 2 !important; padding: 8px !important; gap: 8px !important; flex-direction: row !important; flex-wrap: wrap; align-content: flex-start; min-height: 0; }
                     .np-spacer { display: none !important; }
-                    .np-list { grid-column: 2 !important; grid-row: 1 / span 2 !important; }
-                    .np-list-scroll { max-height: calc(100dvh - 130px) !important; }
-                    .np-stats { grid-column: 1 / span 2 !important; grid-row: 3 !important; padding: 6px 10px !important; }
-                    .np-star { font-size: 34px !important; }
+                    .np-progress { order: 1 !important; flex: 1 1 100%; margin-top: 0 !important; }
+                    .np-progress-inner { display: flex; align-items: center; gap: 8px; padding: 0 !important; }
+                    .np-progress-inner .rich-track { flex: 1; order: 2; }
+                    .np-progress-times { display: contents; }
+                    .np-progress-times span:first-child { order: 1; }
+                    .np-progress-times span:last-child { order: 3; }
+                    .np-controls { order: 2 !important; margin-top: 0 !important; padding: 0 !important; }
+                    .np-controls button[aria-label="previous"], .np-controls button[aria-label="next"] { padding: 6px !important; }
+                    .np-controls .glass-play { width: 44px !important; height: 44px !important; }
+                    .np-rating { order: 3 !important; flex: 1; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
+                    .np-star { font-size: 30px !important; }
+                    .np-rating-hint { display: none !important; }
+                    .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
+                    .np-deck-btns > div { display: contents !important; }
+                    .np-deck-btns button { width: 38px !important; height: 38px !important; padding: 0 !important; flex-shrink: 0; }
+                    .np-deck-btns button span { display: none !important; }
+                    .np-list { grid-column: 2 !important; grid-row: 1 / span 2 !important; min-height: 0; height: 100%; margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+                    .np-list-scroll { height: 100% !important; max-height: none !important; }
+                    .np-list-scroll > div { height: 40px !important; }
+                    .np-stats { display: none !important; }
+                    .np-stats-compact { display: flex; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 40; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,0.75); white-space: nowrap; }
+                    .np-stats-compact span, .np-stats-compact button { display: inline-flex; align-items: center; gap: 3px; }
+                    .np-stats-compact button { color: var(--acc-a); font-weight: 700; }
+                    @media (max-width: 760px) { .np-stats-total { display: none !important; } .np-stats-compact { gap: 7px; } }
                 }
             `}</style>
 
@@ -1022,7 +1043,7 @@ export default function NowPlaying() {
                 Shrinks when the panel is short (few-track albums). */}
             <div className="np-spacer hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
             {/* ===== CENTER SECTION: Rating UI (Deck) ===== */}
-            <div className="flex flex-col items-center mt-4 min-[560px]:mt-0 py-0 min-[560px]:py-2 min-[560px]:order-3 min-[560px]:flex-1">
+            <div className="np-rating flex flex-col items-center mt-4 min-[560px]:mt-0 py-0 min-[560px]:py-2 min-[560px]:order-3 min-[560px]:flex-1">
                 <div className="flex items-center justify-center space-x-2 min-[560px]:space-x-3">
                     {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -1041,7 +1062,7 @@ export default function NowPlaying() {
                     )}
                 </div>
                 {(rating === 5 || rating === 6) && (
-                    <p className="mt-1 text-[11px] text-amber-400/80">
+                    <p className="np-rating-hint mt-1 text-[11px] text-amber-400/80">
                         {rating === 5 ? 'もう一度 ★5 をタップで伝説（★6）' : '伝説（★6）— ★5 をタップで戻す'}
                     </p>
                 )}
@@ -1050,7 +1071,7 @@ export default function NowPlaying() {
                     actions) so the narrow deck column never wraps with an
                     orphan button. In 1-column mode the row wrappers are
                     `contents` and everything flows as one wrapping row. */}
-                <div className="mt-3 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
+                <div className="np-deck-btns mt-3 min-[560px]:mt-auto min-[560px]:pt-4 flex flex-wrap items-center justify-center gap-2 min-[560px]:flex-col">
                 <div className="contents min-[560px]:flex min-[560px]:items-center min-[560px]:justify-center min-[560px]:gap-2">
                     <button
                         onClick={() => setAutoNext(!autoNext)}
@@ -1058,7 +1079,7 @@ export default function NowPlaying() {
                             ? 'acc-active'
                             : 'glass-btn'
                             }`}
-                        title="Rate & Next（評価したら自動で次の曲へ）"
+                        title="Rate & Next" aria-label="Rate & Next"
                     >
                         <ChevronsRight size={16} />
                         <span className="hidden min-[560px]:inline">Rate & Next</span>
@@ -1104,7 +1125,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
-            <div className="mt-4 min-[560px]:mt-0 min-[560px]:order-1">
+            <div className="np-progress mt-4 min-[560px]:mt-0 min-[560px]:order-1">
                 <TrackProgress
                     trackId={track.id}
                     progressMs={track.progress_ms || 0}
@@ -1114,7 +1135,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== BOTTOM SECTION: Centered Playback Controls (Deck) ===== */}
-            <div className="flex items-center justify-center mt-2 min-[560px]:mt-0 p-1 min-[560px]:order-2">
+            <div className="np-controls flex items-center justify-center mt-2 min-[560px]:mt-0 p-1 min-[560px]:order-2">
                 {/* Playback Controls - Centered */}
                 <div className="flex items-center space-x-4">
                     <button onClick={() => handleControl('previous')} disabled={controlLoading} className="p-2.5 text-gray-400 hover:text-white transition disabled:opacity-40 touch-manipulation" aria-label="previous">
@@ -1195,6 +1216,17 @@ export default function NowPlaying() {
                         ))}
                     </div>
                 )}
+            </div>
+
+            {/* Compact stats for phone landscape header center */}
+            <div className="np-stats-compact">
+                <span><User size={11} />{track.stats?.artist || 0}</span>
+                <span><Disc3 size={11} />{track.stats?.album || 0}</span>
+                <span><Music size={11} />{track.stats?.track || 0}</span>
+                <span className="np-stats-total"><Hash size={11} />{track.stats?.total || 0}</span>
+                <button onClick={() => { const v = period === 'today' ? 'month' : 'today'; setPeriod(v); localStorage.setItem('np-period', v); }} title="表示期間を切り替え（今日 / 今月）">
+                    <CalendarDays size={11} />{period === 'today' ? '今日' : '今月'} {period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}
+                </button>
             </div>
 
             {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
