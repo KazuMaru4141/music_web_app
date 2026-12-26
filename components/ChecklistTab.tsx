@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import { Check, Copy, Minus, SkipForward, ThumbsDown, ThumbsUp, Upload } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // Friday new-release checklist page.
@@ -31,35 +32,41 @@ type WeekInfo = { week: string; total: number; done: number};
 
 const CSS = `
 :root{--bg:#f7f3ec;--card:#fffdf8;--ink:#1e1b16;--ink2:#5c564c;--line:#ddd3c2;--accent:#c2410c;--accent-soft:#fde8dc;--good:#15803d;--good-bg:#dcfce7;--ok:#b45309;--ok-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;--skip:#6d28d9;--skip-bg:#ede9fe}
-@media (prefers-color-scheme: dark){:root{--bg:#171512;--card:#23201b;--ink:#f0eadf;--ink2:#b8b0a1;--line:#3a352c;--accent:#fb923c;--accent-soft:#3b2417;--good:#4ade80;--good-bg:#143321;--ok:#fbbf24;--ok-bg:#3a2b10;--bad:#f87171;--bad-bg:#3d1a1a;--skip:#a78bfa;--skip-bg:#2a2145}}
+@media (prefers-color-scheme: dark){:root{--bg:#171512;--card:#23201b;--ink:#f0eadf;--ink2:#b8b0a1;--line:#3a352c;--accent:#d97742;--accent-soft:rgba(217,119,66,.14);--good:#7fb069;--good-bg:rgba(127,176,105,.14);--ok:#c9a227;--ok-bg:rgba(201,162,39,.13);--bad:#c1666b;--bad-bg:rgba(193,102,107,.13);--skip:#9b8ec4;--skip-bg:rgba(155,142,196,.13)}}
 .ck-wrap{max-width:880px;margin:0 auto;padding:20px 14px 80px;background:var(--bg);color:var(--ink);min-height:100vh;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.55}
 .ck-wrap.ck-embedded{min-height:0;padding:0 0 40px;background:transparent}
 .ck-kicker{font-size:11px;font-weight:700;letter-spacing:.15em;color:var(--accent)}
 .ck-wrap h1{font-size:26px;margin:4px 0 2px}
 .ck-sub{font-size:13px;color:var(--ink2)}
-.ck-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
-.ck-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font:inherit}
-.ck-btn-main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.ck-select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
-.ck-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-.ck-stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--ink2)}
-.ck-stat b{display:block;font-size:18px;color:var(--ink)}
+.ck-actions{display:flex;flex-wrap:nowrap;gap:6px;margin:10px 0;align-items:center}
+.ck-btn{display:inline-flex;align-items:center;gap:4px;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font-size:12px;font-weight:600;cursor:pointer;font:inherit;white-space:nowrap;flex-shrink:0}
+.ck-btn-main{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:var(--ink);font-weight:700}
+.ck-select{flex:1;min-width:0;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font-size:12px;font-weight:600}
+.ck-stats{margin:8px 0 4px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ck-progress-row{display:flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ck-bar{flex:1;height:4px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+.ck-bar-fill{height:100%;background:var(--accent);border-radius:999px}
+.ck-stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+.ck-stat{text-align:center;font-size:10px;color:var(--ink2);white-space:nowrap}
+.ck-stat b{display:block;font-size:12px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .ck-stat.good b{color:var(--good)}.ck-stat.ok b{color:var(--ok)}.ck-stat.bad b{color:var(--bad)}.ck-stat.skip b{color:var(--skip)}
-.ck-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
-.ck-fbtn{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.ck-filters{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0 4px}
+.ck-fbtn{height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:0 10px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
 .ck-fbtn.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .ck-wrap h2{font-size:16px;margin:26px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--accent-soft)}
-.ck-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0}
-.ck-card.spot{border-color:var(--accent)}
+.ck-card{border-bottom:1px solid var(--line);padding:10px 2px;margin:0}
+.ck-card.spot{box-shadow:inset 2px 0 0 var(--accent)}
 .ck-card.heard{opacity:.82}
 .ck-card.skipped{opacity:.6;border-style:dashed}
 .ck-title{font-weight:700;font-size:15px}
-.ck-badge{display:inline-block;font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.ck-badge{display:inline-block;font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);border-radius:999px;padding:0 6px;margin-left:6px;vertical-align:2px}
 .ck-note{font-size:13px;color:var(--ink2);margin-top:2px}
 .ck-link{font-size:12px;color:var(--accent);font-weight:600}
-.ck-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
-.ck-chip{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px;cursor:pointer}
-.ck-chip.heard.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ck-row{display:flex;flex-wrap:nowrap;gap:4px;margin-top:8px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.ck-row::-webkit-scrollbar{display:none}
+.ck-link-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.ck-chip{height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:0 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.ck-chip.heard.on{background:rgba(255,255,255,.10);color:var(--ink);border-color:rgba(255,255,255,.45)}
 .ck-chip.good.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}
 .ck-chip.ok.on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
 .ck-chip.bad.on{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
@@ -67,7 +74,17 @@ const CSS = `
 .ck-chip.tank{border-color:var(--accent);color:var(--accent);font-weight:700}
 .ck-chip.tank.done{background:var(--accent-soft)}
 .ck-chip:disabled{opacity:.55}
-.ck-memo{flex:1 1 160px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:6px 10px;font-size:13px}
+.ck-memo{width:100%;height:28px;margin-top:6px;border:1px solid rgba(255,255,255,.10);border-radius:6px;background:rgba(255,255,255,.03);color:rgba(255,255,255,.85);padding:0 10px;font-size:12px}
+.ck-memo::placeholder{color:rgba(255,255,255,.30)}
+.ck-op-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.ck-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex-shrink:0;border:1px solid var(--line);background:var(--card);color:rgba(255,255,255,.45);border-radius:8px;cursor:pointer}
+.ck-icon-btn:hover{color:rgba(255,255,255,.8)}
+.ck-icon-btn.heard.on{background:rgba(255,255,255,.10);color:var(--ink);border-color:rgba(255,255,255,.45)}
+.ck-icon-btn.good.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}
+.ck-icon-btn.ok.on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.ck-icon-btn.bad.on{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
+.ck-icon-btn.skip.on{background:var(--skip-bg);color:var(--skip);border-color:var(--skip)}
+.ck-spotify-btn:hover{color:#7fb069}
 .ck-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:all.25s;z-index:10}
 .ck-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 `;
@@ -250,23 +267,25 @@ return (
 <option key={w.week} value={w.week}>{fmtWeek(w.week)}（{w.done}/{w.total}）</option>
 ))}
 </select>
-<button className="ck-btn ck-btn-main" onClick={onCopy}>評価結果をコピー</button>
-<button className="ck-btn" onClick={() => importRef.current?.click()}>HTML版の状態JSONを取り込む</button>
+<button className="ck-btn ck-btn-main" onClick={onCopy}><Copy size={13} strokeWidth={1.5} />Copy</button>
+<button className="ck-btn" onClick={() => importRef.current?.click()}><Upload size={13} strokeWidth={1.5} />Import</button>
 <input ref={importRef} type="file" accept=".json,application/json" style={{ display: 'none'}}
 onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = '';}} />
 </div>
 
 <div className="ck-stats">
-<div className="ck-stat">消化（既聴＋スキップ）<b>{stats.done} / {stats.total}（{stats.pct}%）</b></div>
-<div className="ck-stat">未聴<b>{stats.total - stats.done}</b></div>
-<div className="ck-stat good">いい感じ<b>{stats.good}</b></div>
-<div className="ck-stat ok">まあまあ<b>{stats.ok}</b></div>
-<div className="ck-stat bad">いまいち<b>{stats.bad}</b></div>
-<div className="ck-stat skip">スキップ<b>{stats.skip}</b></div>
+<div className="ck-progress-row"><span>Done {stats.done} / {stats.total}（{stats.pct}%）</span><span className="ck-bar"><span className="ck-bar-fill" style={{ display: 'block', width: `${stats.pct}%` }} /></span></div>
+<div className="ck-stat-grid">
+<div className="ck-stat">Left<b>{stats.total - stats.done}</b></div>
+<div className="ck-stat good">Good<b>{stats.good}</b></div>
+<div className="ck-stat ok">Fair<b>{stats.ok}</b></div>
+<div className="ck-stat bad">Weak<b>{stats.bad}</b></div>
+<div className="ck-stat skip">Skip<b>{stats.skip}</b></div>
+</div>
 </div>
 
 <div className="ck-filters">
-{([['all', 'すべて'], ['heard', '既聴'], ['unheard', '未聴'], ['skip', 'スキップ']] as const).map(([f, label]) => (
+{([['all', 'All'], ['heard', 'Played'], ['unheard', 'Left'], ['skip', 'Skip']] as const).map(([f, label]) => (
 <button key={f} className={`ck-fbtn${filter === f? ' on': ''}`} onClick={() => setFilter(f)}>{label}</button>
 ))}
 </div>
@@ -279,27 +298,27 @@ return (
 <h2>{p}</h2>
 {list.map((it) => (
 <div key={it.id} className={`ck-card${it.spotlight? ' spot': ''}${it.heard &&!it.skip? ' heard': ''}${it.skip? ' skipped': ''}`}>
-<div className="ck-title">{it.artist}『{it.title}』{it.spotlight && <span className="ck-badge">注目</span>}</div>
+<div className="ck-title">{it.artist}『{it.title}』{it.spotlight && <span className="ck-badge">Pick</span>}</div>
 {it.note && <div className="ck-note">{it.note}</div>}
-<div>
-{it.spotify_album_id
-? <a className="ck-link" href={`https://open.spotify.com/album/${it.spotify_album_id}`} target="_blank" rel="noopener">Spotifyで開く</a>
-: <a className="ck-link" href={`https://open.spotify.com/search/${encodeURIComponent(`${it.artist} ${it.title}`)}`} target="_blank" rel="noopener">Spotify検索</a>}
+<div className="ck-op-row">
+<div className="flex items-center gap-1">
+<button className={`ck-icon-btn heard${it.heard? ' on': ''}`} onClick={() => onHeard(it)} title="既聴" aria-label="既聴"><Check size={15} strokeWidth={1.5} /></button>
+<button className={`ck-icon-btn good${it.rating === 'good'? ' on': ''}`} onClick={() => onRate(it, 'good')} title="いい感じ" aria-label="いい感じ"><ThumbsUp size={15} strokeWidth={1.5} /></button>
+<button className={`ck-icon-btn ok${it.rating === 'ok'? ' on': ''}`} onClick={() => onRate(it, 'ok')} title="まあまあ" aria-label="まあまあ"><Minus size={15} strokeWidth={1.5} /></button>
+<button className={`ck-icon-btn bad${it.rating === 'bad'? ' on': ''}`} onClick={() => onRate(it, 'bad')} title="いまいち" aria-label="いまいち"><ThumbsDown size={15} strokeWidth={1.5} /></button>
+<button className={`ck-icon-btn skip${it.skip? ' on': ''}`} onClick={() => onSkip(it)} title="スキップ" aria-label="スキップ"><SkipForward size={15} strokeWidth={1.5} /></button>
 </div>
-<div className="ck-row">
-<button className={`ck-chip heard${it.heard? ' on': ''}`} onClick={() => onHeard(it)}>{it.heard? '✓ 既聴': '既聴'}</button>
-<button className={`ck-chip good${it.rating === 'good'? ' on': ''}`} onClick={() => onRate(it, 'good')}>いい感じ</button>
-<button className={`ck-chip ok${it.rating === 'ok'? ' on': ''}`} onClick={() => onRate(it, 'ok')}>まあまあ</button>
-<button className={`ck-chip bad${it.rating === 'bad'? ' on': ''}`} onClick={() => onRate(it, 'bad')}>いまいち</button>
-<button className={`ck-chip skip${it.skip? ' on': ''}`} onClick={() => onSkip(it)}>{it.skip? '✓ スキップ中': 'スキップ／未配信'}</button>
+<div className="flex items-center gap-1.5 shrink-0">
+<a className="ck-icon-btn ck-spotify-btn" href={it.spotify_album_id? `https://open.spotify.com/album/${it.spotify_album_id}`: `https://open.spotify.com/search/${encodeURIComponent(`${it.artist} ${it.title}`)}`} target="_blank" rel="noopener" title="Spotifyで開く" aria-label="Spotifyで開く"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M4 9c5-1.6 11-1.4 16 1" /><path d="M5 13c4.2-1.3 9.2-1.1 13.5.8" /><path d="M6 16.6c3.4-1 7.4-.9 11 .6" /></svg></a>
 {it.spotify_album_id && (
 <button className={`ck-chip tank${it.tank? ' done': ''}`} disabled={tankBusy === it.id} onClick={() => onTank(it)}>
-{tankBusy === it.id? '追加中…': it.tank? `✓ Tank追加済み${it.tank_added? `（${it.tank_added}曲）`: ''}`: 'Tankに追加'}
+{tankBusy === it.id? '追加中…': it.tank? `✓ Tank済み${it.tank_added? `（${it.tank_added}曲）`: ''}`: '+ Tank'}
 </button>
 )}
-<input className="ck-memo" placeholder="メモ" defaultValue={it.memo} key={`${it.id}-${it.memo}`}
-onBlur={(e) => { if (e.target.value!== it.memo) patch(it, { memo: e.target.value});}} />
 </div>
+</div>
+<input className="ck-memo" placeholder="Note..." defaultValue={it.memo} key={`${it.id}-${it.memo}`}
+onBlur={(e) => { if (e.target.value!== it.memo) patch(it, { memo: e.target.value});}} />
 </div>
 ))}
 </div>

@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Cake, CalendarDays, Disc3, Fish, Inbox, ListChecks } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Disc3, Hourglass, Inbox, ListChecks, TrendingUp } from 'lucide-react';
 import AnniversaryTab from '@/components/AnniversaryTab';
 import InboxTab from '@/components/InboxTab';
 import UpcomingTab from '@/components/UpcomingTab';
@@ -18,12 +18,12 @@ import LabelTab from '@/components/LabelTab';
 // checklist tabs land in later stages (checklist links out for now).
 
 const TABS = [
-    { key: 'upcoming', label: 'これから', icon: CalendarDays },
-    { key: 'inbox', label: 'インボックス', icon: Inbox },
-    { key: 'checklist', label: 'チェックリスト', icon: ListChecks },
-    { key: 'anniversary', label: '周年', icon: Cake },
-    { key: 'surume', label: 'スルメ', icon: Fish },
-    { key: 'label', label: 'レーベル', icon: Disc3 },
+    { key: 'upcoming', label: 'Drops', icon: CalendarClock },
+    { key: 'inbox', label: 'Inbox', icon: Inbox },
+    { key: 'checklist', label: 'Check', icon: ListChecks },
+    { key: 'anniversary', label: 'Anniv', icon: Hourglass },
+    { key: 'surume', label: 'Grower', icon: TrendingUp },
+    { key: 'label', label: 'Label', icon: Disc3 },
 ] as const;
 
 type TabKey = (typeof TABS)[number]['key'];
@@ -40,26 +40,25 @@ function DiscoverInner() {
             <div className="flex items-center gap-2 mb-4">
                 <Link
                     href="/"
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold hover:bg-white/10 transition"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition"
                 >
-                    <ArrowLeft size={14} /> 戻る
+                    <ArrowLeft size={14} strokeWidth={1.5} /> Back
                 </Link>
-                <h1 className="text-lg font-black">発掘</h1>
+                <h1 className="text-lg font-black tracking-[0.08em]">DIG</h1>
             </div>
 
-            <div className="flex gap-1.5 mb-4 overflow-x-auto">
+            <div className="grid grid-cols-6 mb-4 border-b border-white/[0.08]">
                 {TABS.map(({ key, label, icon: Icon }) => (
                     <button
                         key={key}
                         onClick={() => setTab(key)}
-                        className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full border-2 text-xs font-bold whitespace-nowrap transition ${
-                            tab === key
-                                ? 'bg-[#f5efe6] text-[#26221e] border-[#f5efe6]'
-                                : 'border-[#f5efe6]/30 bg-white/5 hover:bg-white/10'
+                        className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 py-2 text-[11px] tracking-[0.02em] whitespace-nowrap transition min-[640px]:flex-row min-[640px]:gap-1.5 ${
+                            tab === key ? 'text-white/95' : 'text-white/40 hover:text-white/70'
                         }`}
                     >
-                        <Icon size={14} />
+                        <Icon size={18} strokeWidth={1.5} />
                         {label}
+                        {tab === key && <span className="absolute inset-x-2 bottom-0 h-[2px] bg-white/90" />}
                     </button>
                 ))}
             </div>
