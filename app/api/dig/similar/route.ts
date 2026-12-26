@@ -7,7 +7,7 @@ import { supabase, normalizeAlbumTitle } from '@/lib/supabase';
 // album with zero rated tracks (2 per album, 30 total) -> replace the
 // "Similar Dig" playlist. Muted artists and rated tracks excluded.
 
-const PLAYLIST_NAME = 'Similar Dig';
+const PLAYLIST_NAME = 'Branch';
 const MIN_DURATION_MS = 60_000;
 const MAX_TRACKS = 30;
 const MARKET = 'JP';
