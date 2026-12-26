@@ -44,7 +44,7 @@ function DiscoverInner() {
                 >
                     <ArrowLeft size={14} strokeWidth={1.5} /> Back
                 </Link>
-                <h1 className="text-lg font-black tracking-[0.08em]">DIG</h1>
+                <h1 className="text-lg font-black tracking-[0.08em]">DIVE</h1>
             </div>
 
             <div className="grid grid-cols-6 mb-4 border-b border-white/[0.08]">
