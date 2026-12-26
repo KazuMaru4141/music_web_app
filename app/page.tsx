@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Compass, Trophy, Award, Library, Disc3 } from 'lucide-react';
 import NowPlaying from '@/components/NowPlaying';
 import SidePanels from '@/components/SidePanels';
-import { BrandLogo } from '@/components/Brand';
+import { BrandLogo, BrandIcon } from '@/components/Brand';
 
 const NAV_PILL_CLASS =
   'inline-flex shrink-0 items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold whitespace-nowrap text-[#f5efe6] hover:bg-white/10 transition [&_svg]:h-3.5 [&_svg]:w-3.5 md:gap-1.5 md:px-3 md:text-sm md:[&_svg]:h-4 md:[&_svg]:w-4';
@@ -10,9 +10,10 @@ const NAV_PILL_CLASS =
 export default function Home() {
 
   return (
-    <main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
-      <nav className="flex flex-nowrap items-center justify-between gap-1.5 mb-2 overflow-x-auto md:gap-2">
-        <span className="hidden md:inline-flex shrink-0 mr-auto"><BrandLogo height={26} /></span>
+    <main className="home-root min-h-screen bg-[#171310] text-white p-2 md:p-8">
+      <nav className="home-nav flex flex-nowrap items-center justify-between gap-1.5 mb-2 overflow-x-auto md:gap-2">
+        <span className="home-brand-logo hidden md:inline-flex shrink-0 mr-auto"><BrandLogo height={26} /></span>
+        <span className="home-brand-icon hidden shrink-0 mr-auto"><BrandIcon size={22} /></span>
         <Link href="/discover" className={NAV_PILL_CLASS} title="発掘（これから／インボックス／チェックリスト／周年）">
           <Compass size={16} />
           <span className="hidden md:inline">発掘</span>
@@ -34,8 +35,8 @@ export default function Home() {
           <span className="hidden md:inline">レポート</span>
         </Link>
       </nav>
-      <section className="flex items-start gap-3">
-        <div className="min-w-0 flex-1 xl:max-w-3xl"><NowPlaying /></div>
+      <section className="home-section flex items-start gap-3">
+        <div className="home-np min-w-0 flex-1 xl:max-w-3xl"><NowPlaying /></div>
         <SidePanels />
       </section>
     </main>
