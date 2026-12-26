@@ -199,16 +199,22 @@ export async function GET(req: NextRequest) {
         }
 
         const topArtistsRaw = [...artistMap.values()].sort((x, y) => y.plays - x.plays).slice(0, 10);
-        const { data: artistRows } = await supabaseAdmin
-            .from('artists')
-            .select('id, name, image_url')
-            .in('name', topArtistsRaw.map((a) => a.name));
+        // Case-insensitive name match: plays may carry e.g. "Children of
+        // Bodom" while artists has "Children Of Bodom", so exact .in()
+        // missed those rows entirely.
+        const normName = (n: string) => n.trim().toLowerCase();
+        const artistRowResults = await Promise.all(
+            topArtistsRaw.map((a) =>
+                supabaseAdmin.from('artists').select('id, name, image_url').ilike('name', a.name.trim()).limit(1)
+            )
+        );
+        const artistRows = artistRowResults.flatMap((r: any) => r.data || []);
         const artistImages = new Map<string, string | null>(
-            (artistRows || []).map((r: any) => [r.name, r.image_url])
+            artistRows.map((r: any) => [normName(r.name), r.image_url])
         );
         // Fallback: artists.image_url is often null; fetch from Spotify by
         // artist id like the awards API does (best effort).
-        const missing = (artistRows || []).filter((r: any) => !r.image_url && r.id);
+        const missing = artistRows.filter((r: any) => !r.image_url && r.id);
         if (missing.length > 0) {
             const accessToken = await getValidAccessToken().catch(() => null);
             if (accessToken) spotifyApi.setAccessToken(accessToken);
@@ -216,11 +222,11 @@ export async function GET(req: NextRequest) {
                 try {
                     const res: any = await spotifyApi.getArtist(r.id);
                     const url = res?.body?.images?.[0]?.url;
-                    if (url) artistImages.set(r.name, url);
+                    if (url) artistImages.set(normName(r.name), url);
                 } catch { /* ignore */ }
             }));
         }
-        const topArtists = topArtistsRaw.map((a) => ({ ...a, image: artistImages.get(a.name) ?? null }));
+        const topArtists = topArtistsRaw.map((a) => ({ ...a, image: artistImages.get(normName(a.name)) ?? null }));
 
         const ratioRow = (ratioRes.data || [])[0] || {};
         const distinctTracks = Number(ratioRow.distinct_tracks || 0);
