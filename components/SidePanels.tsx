@@ -92,10 +92,10 @@ export default function SidePanels() {
   return (
     <div className="sticky top-2 hidden h-[calc(100vh-5rem)] min-w-0 flex-1 gap-3 xl:flex">
       <style>{`
-        .glass-panel { background: linear-gradient(155deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.02)); backdrop-filter: blur(20px) saturate(1.7) brightness(1.1); -webkit-backdrop-filter: blur(20px) saturate(1.7) brightness(1.1); border: 1px solid rgba(255,255,255,0.32) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 14px 36px rgba(0,0,0,0.4); }
-        .glass-chip { background: linear-gradient(155deg, rgba(255,255,255,0.30), rgba(255,255,255,0.10)); border: 1px solid rgba(255,255,255,0.42); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55); }
-        .glass-chip:hover { background: linear-gradient(155deg, rgba(255,255,255,0.42), rgba(255,255,255,0.16)); }
-        .glass-row:hover { background: linear-gradient(120deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+        .glass-panel { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.10) !important; box-shadow: none; }
+        .glass-chip { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); box-shadow: none; }
+        .glass-chip:hover { background: rgba(255,255,255,0.09); }
+        .glass-row { border-bottom: 1px solid rgba(255,255,255,0.06); } .glass-row:last-child { border-bottom: none; } .glass-row:hover { background: rgba(255,255,255,0.05); }
       `}</style>
       <section className="flex min-w-0 flex-1 flex-col rounded-2xl glass-panel p-3">
         <div className="mb-2 flex flex-wrap gap-1.5">
@@ -104,14 +104,14 @@ export default function SidePanels() {
           ))}
           <span className="ml-auto text-xs opacity-60">{total}曲</span>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void loadMore(); }}>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1 custom-scrollbar" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void loadMore(); }}>
           {tracks.map((t, i) => row(t, i, false, pl.name !== 'AlbumTank', true))}
           {tracks.length < total && <button onClick={() => void loadMore()} className="w-full rounded-lg glass-chip py-2 text-sm font-bold">{loadingMore ? '読み込み中…' : `もっと見る（${tracks.length}/${total}）`}</button>}
         </div>
       </section>
       <section className="flex w-72 shrink-0 flex-col rounded-2xl glass-panel p-3">
         <h2 className="mb-2 text-sm font-bold">次に再生</h2>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1 custom-scrollbar">
           {current && row(current, -1, true)}
           {queue.map((t, i) => row(t, i))}
           {!current && queue.length === 0 && <p className="text-sm opacity-60">キューは空だよ</p>}
