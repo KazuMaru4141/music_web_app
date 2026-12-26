@@ -13,7 +13,7 @@ const NAV_LABEL_CLASS =
 export default function Home() {
 
   return (
-    <main className="home-root min-h-screen bg-[#171310] text-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-8">
+    <main className="home-root min-h-[100dvh] bg-[#171310] text-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-8">
       <div className="home-nav flex flex-nowrap items-center gap-1.5 md:gap-2">
         <span className="home-brand-logo hidden md:inline-flex shrink-0 mr-auto"><BrandLogo height={26} /></span>
         <span className="home-brand-icon hidden shrink-0"><BrandIcon size={22} /></span>
