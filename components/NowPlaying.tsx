@@ -937,7 +937,7 @@ export default function NowPlaying() {
                 @media (orientation: landscape) and (max-height: 500px) {
                     .np-root { height: 100%; grid-template-columns: 48% 52% !important; grid-template-rows: auto minmax(0,1fr) !important; padding: 8px !important; gap: 8px !important; max-width: none !important; overflow: hidden; }
                     .np-header { grid-column: 1 !important; grid-row: 1 !important; min-height: 0; }
-                    .np-jacket { width: 76px !important; height: 76px !important; }
+                    .np-jacket { width: 72px !important; height: 72px !important; }
                     .np-deck { grid-column: 1 !important; grid-row: 2 !important; padding: 8px !important; gap: 8px !important; flex-direction: row !important; flex-wrap: wrap; align-content: flex-start; min-height: 0; }
                     .np-spacer { display: none !important; }
                     .np-progress { order: 1 !important; flex: 1 1 100%; margin-top: 0 !important; }
@@ -946,15 +946,21 @@ export default function NowPlaying() {
                     .np-progress-times { display: contents; }
                     .np-progress-times span:first-child { order: 1; }
                     .np-progress-times span:last-child { order: 3; }
-                    .np-controls { order: 2 !important; margin-top: 0 !important; padding: 0 !important; }
+                    .np-controls { order: 2 !important; margin-top: 0 !important; padding: 0 !important; flex-shrink: 0; }
+                    .np-controls > div { display: flex; align-items: center; gap: 4px; }
+                    .np-controls > div > * + * { margin-left: 0 !important; }
                     .np-controls button[aria-label="previous"], .np-controls button[aria-label="next"] { padding: 6px !important; }
                     .np-controls .glass-play { width: 44px !important; height: 44px !important; }
-                    .np-rating { order: 3 !important; flex: 1; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
-                    .np-star { font-size: 30px !important; }
+                    .np-rating { order: 3 !important; flex: 1 1 auto; min-width: 0; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
+                    .np-rating > div { gap: 4px; flex-wrap: nowrap; }
+                    .np-rating > div > * + * { margin-left: 0 !important; }
+                    .np-rating svg { width: 24px; height: 24px; }
+                    .np-star { font-size: 26px !important; line-height: 1; padding: 2px; }
                     .np-rating-hint { display: none !important; }
                     .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
                     .np-deck-btns > div { display: contents !important; }
-                    .np-deck-btns button { width: 38px !important; height: 38px !important; padding: 0 !important; flex-shrink: 0; }
+                    .np-deck-btns button { width: 38px !important; height: 38px !important; min-width: 38px; padding: 0 !important; margin: 0 !important; flex: 0 0 38px; position: relative; box-sizing: border-box; }
+                    .np-deck-btns .tap-y::after { display: none !important; }
                     .np-deck-btns button span { display: none !important; }
                     .np-list { grid-column: 2 !important; grid-row: 1 / span 2 !important; min-height: 0; height: 100%; margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
                     .np-list-scroll { height: 100% !important; max-height: none !important; }
