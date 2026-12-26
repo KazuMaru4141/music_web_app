@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Play, Pause, SkipBack, SkipForward, ListPlus, CheckCircle2, ChevronsRight, User, Disc3, Music, Hash, CalendarDays, Heart, ArrowLeftRight, Crown, Ban, Flame } from 'lucide-react';
@@ -237,6 +238,8 @@ export default function NowPlaying() {
 
     // Hand mode for tablet layout (deck column side), persisted
     const [hand, setHand] = useState<'right' | 'left'>('right');
+    const [statsSlot, setStatsSlot] = useState<HTMLElement | null>(null);
+    useEffect(() => { setStatsSlot(document.getElementById('np-stats-slot')); }, []);
     useEffect(() => {
         const saved = localStorage.getItem('np-hand');
         if (saved === 'left' || saved === 'right') setHand(saved);
@@ -946,16 +949,16 @@ export default function NowPlaying() {
                     .np-progress-times { display: contents; }
                     .np-progress-times span:first-child { order: 1; }
                     .np-progress-times span:last-child { order: 3; }
-                    .np-controls { order: 2 !important; margin-top: 0 !important; padding: 0 !important; flex-shrink: 0; }
+                    .np-controls { order: 2 !important; margin-top: 0 !important; padding: 0 !important; flex: 0 0 auto !important; width: auto !important; }
                     .np-controls > div { display: flex; align-items: center; gap: 4px; }
                     .np-controls > div > * + * { margin-left: 0 !important; }
                     .np-controls button[aria-label="previous"], .np-controls button[aria-label="next"] { padding: 6px !important; }
                     .np-controls .glass-play { width: 44px !important; height: 44px !important; }
-                    .np-rating { order: 3 !important; flex: 0 0 auto; margin-left: auto; min-width: 0; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
+                    .np-rating { order: 3 !important; flex: 0 0 auto !important; width: auto !important; margin-left: auto !important; min-width: 0; margin-top: 0 !important; padding: 0 !important; justify-content: center; }
                     .np-rating > div { gap: 2px; flex-wrap: nowrap; align-items: center; }
                     .np-rating > div > * + * { margin-left: 0 !important; }
                     .np-rating svg { width: 24px; height: 24px; }
-                    .np-star { font-size: 24px !important; line-height: 1; height: 40px; padding: 0 2px; display: inline-flex; align-items: center; }
+                    .np-star { font-size: 24px !important; line-height: 1; width: 28px !important; min-width: 0 !important; height: 40px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
                     .np-rating-hint { display: none !important; }
                     .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
                     .np-deck-btns > div { display: contents !important; }
@@ -966,7 +969,7 @@ export default function NowPlaying() {
                     .np-list-scroll { height: 100% !important; max-height: none !important; }
                     .np-list-scroll > div { height: 40px !important; }
                     .np-stats { display: none !important; }
-                    .np-stats-compact { display: flex; position: absolute; top: -32px; left: 50%; transform: translateX(-50%); z-index: 5; height: 28px; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,0.75); white-space: nowrap; }
+                    .np-stats-compact { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; height: 28px; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,0.75); white-space: nowrap; }
                     .np-stats-compact span, .np-stats-compact button { display: inline-flex; align-items: center; gap: 3px; }
                     .np-stats-compact button { color: var(--acc-a); font-weight: 700; }
                     @media (max-width: 760px) { .np-stats-total { display: none !important; } .np-stats-compact { gap: 7px; } }
@@ -1225,6 +1228,7 @@ export default function NowPlaying() {
             </div>
 
             {/* Compact stats for phone landscape header center */}
+            {statsSlot && createPortal(
             <div className="np-stats-compact">
                 <span><User size={11} />{track.stats?.artist || 0}</span>
                 <span><Disc3 size={11} />{track.stats?.album || 0}</span>
@@ -1233,7 +1237,7 @@ export default function NowPlaying() {
                 <button onClick={() => { const v = period === 'today' ? 'month' : 'today'; setPeriod(v); localStorage.setItem('np-period', v); }} title="表示期間を切り替え（今日 / 今月）">
                     <CalendarDays size={11} />{period === 'today' ? '今日' : '今月'} {period === 'today' ? (track.stats?.today || 0) : (track.stats?.month ?? track.stats?.today ?? 0)}
                 </button>
-            </div>
+            </div>, statsSlot)}
 
             {/* ===== STATS SECTION: Playback Counts with Icons ===== */}
             <div className={`flex items-center justify-between bg-black/30 p-3 rounded-lg mt-3 min-[560px]:mt-0 np-stats min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0`}>
