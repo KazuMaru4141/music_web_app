@@ -160,11 +160,35 @@ export default function ArtistPage() {
 
     if (loading) {
         return (
-            <main className="min-h-screen bg-black text-white p-4">
-                <div className="max-w-3xl mx-auto animate-pulse">
-                    <div className="h-48 bg-gray-800 rounded-2xl mb-4" />
-                    <div className="h-4 bg-gray-800 w-1/3 rounded mb-2" />
-                    <div className="h-4 bg-gray-800 w-1/2 rounded" />
+            <main className="min-h-screen bg-[#171310] text-white p-4">
+                <div className="max-w-3xl mx-auto" aria-label="loading">
+                    <style>{`@keyframes ar-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
+                    <div className="flex items-center gap-2 text-xs text-white/60 tracking-[0.06em]">
+                        <Loader2 size={13} strokeWidth={1.5} className="animate-spin text-white/50" /> Loading Artist
+                    </div>
+                    <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
+                        <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'ar-slide 1.6s ease-in-out infinite alternate' }} />
+                    </div>
+                    <div className="animate-pulse">
+                        <div className="mt-4 h-48 rounded-2xl border border-white/[0.06] bg-white/[0.04]" />
+                        <div className="mt-3 grid grid-cols-2 min-[560px]:grid-cols-4 border-y border-white/[0.06] divide-x divide-white/[0.06]">
+                            {Array.from({ length: 4 }).map((_, i) => (
+                                <div key={i} className="px-3 py-3 space-y-2">
+                                    <span className="block h-2.5 w-1/2 rounded bg-white/[0.05]" />
+                                    <span className="block h-5 w-2/3 rounded bg-white/[0.07]" />
+                                </div>
+                            ))}
+                        </div>
+                        <div className="mt-6">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3 py-3 border-b border-white/[0.06]">
+                                    <span className="h-3 w-4 rounded bg-white/[0.05]" />
+                                    <span className="h-3.5 w-2/5 rounded bg-white/[0.06]" />
+                                    <span className="ml-auto h-3 w-14 rounded bg-white/[0.04]" />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             </main>
         );
@@ -172,10 +196,10 @@ export default function ArtistPage() {
 
     if (error || !data) {
         return (
-            <main className="min-h-screen bg-black text-white p-4">
+            <main className="min-h-screen bg-[#171310] text-white p-4">
                 <div className="max-w-3xl mx-auto text-center py-16">
                     <p className="text-gray-400 mb-4">{error || 'アーティストが見つかりません'}</p>
-                    <Link href={backHref} className="text-pink-400 underline underline-offset-2">NowPlayingに戻る</Link>
+                    <Link href={backHref} className="text-white/60 underline underline-offset-2">NowPlayingに戻る</Link>
                 </div>
             </main>
         );
@@ -187,9 +211,9 @@ export default function ArtistPage() {
         : '—';
 
     return (
-        <main className="min-h-screen bg-black text-white pb-10">
+        <main className="min-h-screen bg-[#171310] text-white pb-10">
             {toast && (
-                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-pink-500 text-white px-4 py-2 rounded-full shadow-lg z-50 text-sm max-w-[90vw] truncate">
+                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#26201b] border border-white/15 text-white px-4 py-2 rounded-full shadow-lg z-50 text-sm max-w-[90vw] truncate">
                     {toast}
                 </div>
             )}
@@ -200,20 +224,20 @@ export default function ArtistPage() {
                     {artist.image && (
                         <Image src={artist.image} alt={artist.name} fill className="object-cover object-top opacity-60" priority />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/55 to-black" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-[#171310]/55 to-[#171310]" />
                     <div className="relative px-4 pt-4 pb-6">
-                        <Link href={backHref} className="inline-flex items-center space-x-1 text-xs text-gray-300 hover:text-white bg-black/40 border border-white/15 rounded-full px-3 py-1.5">
+                        <Link href={backHref} className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-white/[0.12] bg-[#171310]/60 text-xs text-white/70 hover:bg-white/[0.08] transition">
                             <ArrowLeft size={12} />
-                            <span>NowPlaying</span>
+                            <span>Back</span>
                         </Link>
                         <div className="mt-10 min-[560px]:mt-16">
                             <h1 className="text-3xl min-[560px]:text-5xl font-black tracking-tight drop-shadow-lg">{artist.name}</h1>
                             <div className="flex flex-wrap items-center gap-1.5 mt-3">
-                                <span className="px-2 py-0.5 bg-white/10 text-gray-200 text-[11px] rounded-full border border-white/15">
+                                <span className="px-2 py-0.5 bg-white/[0.05] text-white/70 text-[11px] rounded-full border border-white/[0.12] tabular-nums">
                                     フォロワー {artist.followers.toLocaleString('ja-JP')}
                                 </span>
                                 {(artist.genres || []).slice(0, 4).map((g: string) => (
-                                    <span key={g} className="px-2 py-0.5 bg-white/10 text-gray-200 text-[11px] rounded-full border border-white/15 capitalize">
+                                    <span key={g} className="px-2 py-0.5 bg-white/[0.05] text-white/70 text-[11px] rounded-full border border-white/[0.12] tabular-nums capitalize">
                                         {g}
                                     </span>
                                 ))}
@@ -225,7 +249,7 @@ export default function ArtistPage() {
                                     href={artist.spotify_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex items-center space-x-1.5 px-3.5 py-2 rounded-full bg-white/10 border border-white/20 text-xs font-semibold hover:bg-white/20 transition"
+                                    className="flex h-8 items-center space-x-1.5 px-3 rounded-full bg-white/[0.05] border border-white/[0.12] text-xs text-white/80 hover:bg-white/[0.09] transition"
                                 >
                                     <ExternalLink size={13} />
                                     <span>Spotifyで開く</span>
@@ -233,9 +257,9 @@ export default function ArtistPage() {
                                 <button
                                     onClick={toggleMute}
                                     disabled={muteBusy}
-                                    className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold transition disabled:opacity-50 ${muted
+                                    className={`flex h-8 items-center space-x-1.5 px-3 rounded-full border text-xs transition disabled:opacity-50 ${muted
                                         ? 'acc-active'
-                                        : 'bg-white/10 border-white/20 hover:bg-white/20'
+                                        : 'bg-white/[0.05] border-white/[0.12] text-white/80 hover:bg-white/[0.09]'
                                         }`}
                                 >
                                     {muteBusy ? <Loader2 size={13} className="animate-spin" /> : muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
@@ -243,7 +267,7 @@ export default function ArtistPage() {
                                 </button>
                                 <ArtistTankButton
                                     artistId={artist.id}
-                                    className="flex items-center justify-center w-9 h-9 rounded-full border-2 bg-white/5 text-gray-300 border-white/25 hover:text-white touch-manipulation active:scale-90 transition shrink-0"
+                                    className="flex items-center justify-center w-8 h-8 rounded-full border bg-white/[0.05] text-white/60 border-white/[0.12] hover:text-white touch-manipulation active:scale-90 transition shrink-0"
                                 />
                             </div>
                         </div>
@@ -252,12 +276,12 @@ export default function ArtistPage() {
 
                 <div className="px-4">
                     {/* ===== Own stats ===== */}
-                    <div className="grid grid-cols-2 min-[560px]:grid-cols-4 gap-2 mt-2">
-                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                    <div className="grid grid-cols-2 min-[560px]:grid-cols-4 mt-2 border-y border-white/[0.06] divide-x divide-white/[0.06] tabular-nums">
+                        <div className="px-3 py-2.5">
                             <p className="text-[10px] text-gray-400 uppercase tracking-wider">総再生回数</p>
                             <p className="text-xl font-bold mt-1">{stats.total_plays.toLocaleString('ja-JP')}</p>
                         </div>
-                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                        <div className="px-3 py-2.5">
                             <p className="text-[10px] text-gray-400 uppercase tracking-wider">評価済みアルバム</p>
                             <p className="text-xl font-bold mt-1">
                                 {stats.rated_albums}<span className="text-sm text-gray-400"> / {stats.total_albums}</span>
@@ -266,14 +290,14 @@ export default function ArtistPage() {
                                 <p className="text-[11px] text-gray-400">平均 ★ {stats.avg_score}</p>
                             )}
                         </div>
-                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                        <div className="px-3 py-2.5">
                             <p className="text-[10px] text-gray-400 uppercase tracking-wider">ハート</p>
                             <p className="text-xl font-bold mt-1 flex items-center space-x-1">
-                                <Heart size={16} className="text-pink-500" fill="currentColor" />
+                                <Heart size={15} strokeWidth={1.5} className="text-rose-200/70" />
                                 <span>{stats.hearts}</span>
                             </p>
                         </div>
-                        <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                        <div className="px-3 py-2.5">
                             <p className="text-[10px] text-gray-400 uppercase tracking-wider">最終再生日</p>
                             <p className="text-xl font-bold mt-1">{lastPlayed}</p>
                         </div>
@@ -282,17 +306,17 @@ export default function ArtistPage() {
                     {/* ===== Top tracks ===== */}
                     {top_tracks && top_tracks.length > 0 && (
                         <section className="mt-8">
-                            <h2 className="text-sm font-bold text-gray-200 mb-2">人気曲</h2>
-                            <div className="space-y-1">
+                            <h2 className="text-sm font-bold tracking-[0.04em] text-white/90 mb-2">Top Tracks</h2>
+                            <div>
                                 {top_tracks.map((t: any, i: number) => (
-                                    <div key={t.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-white/5 transition">
+                                    <div key={t.id} className="flex items-center justify-between py-2 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition">
                                         <button onClick={() => playTrack(t)} className="flex items-center space-x-2 truncate mr-2 text-left flex-1 min-w-0">
-                                            <span className="text-xs text-gray-500 font-mono w-5 shrink-0">{i + 1}</span>
+                                            <span className={`text-xs tabular-nums w-5 shrink-0 text-center ${i === 0 ? 'text-amber-200/90 font-semibold' : i < 3 ? 'text-white/90 font-semibold' : 'text-white/40'}`}>{i + 1}</span>
                                             <span className="min-w-0">
                                                 <span className="text-sm text-gray-200 truncate flex items-center space-x-1.5">
                                                     {playingId === t.id
                                                         ? <Loader2 size={12} className="animate-spin shrink-0" />
-                                                        : <Play size={12} className="text-gray-500 shrink-0" />}
+                                                        : <Play size={12} className="text-white/45 shrink-0" />}
                                                     <span className="truncate">{t.name}</span>
                                                 </span>
                                                 <span className="text-[10px] text-gray-500 truncate block">{t.album_name}</span>
@@ -314,15 +338,15 @@ export default function ArtistPage() {
                     {/* ===== Discography ===== */}
                     {data.discography && data.discography.length > 0 && (
                         <section className="mt-8">
-                            <h2 className="text-sm font-bold text-gray-200 mb-2">ディスコグラフィ</h2>
+                            <h2 className="text-sm font-bold tracking-[0.04em] text-white/90 mb-2">Discography</h2>
                             <div className="flex flex-wrap items-center gap-1.5 mb-3">
                                 {(['all', 'album', 'single', 'compilation'] as GroupFilter[]).map((g) => (
                                     <button
                                         key={g}
                                         onClick={() => setGroup(g)}
                                         className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition ${group === g
-                                            ? 'acc-active'
-                                            : 'bg-white/5 border-white/10 text-gray-400 hover:text-gray-200'
+                                            ? 'bg-white/10 border-white/45 text-white/95'
+                                            : 'bg-white/[0.03] border-white/10 text-white/45 hover:text-white/75'
                                             }`}
                                     >
                                         {g === 'all' ? 'すべて' : GROUP_LABELS[g]}
@@ -338,8 +362,8 @@ export default function ArtistPage() {
                                         key={s}
                                         onClick={() => setSort(s)}
                                         className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition ${sort === s
-                                            ? 'bg-pink-500/20 text-pink-300 border-pink-500/50'
-                                            : 'bg-white/5 border-white/10 text-gray-400 hover:text-gray-200'
+                                            ? 'bg-white/10 border-white/45 text-white/95'
+                                            : 'bg-white/[0.03] border-white/10 text-white/45 hover:text-white/75'
                                             }`}
                                     >
                                         {label}
@@ -350,7 +374,7 @@ export default function ArtistPage() {
                             <div className="grid grid-cols-3 min-[560px]:grid-cols-4 gap-3">
                                 {discography.map((a: any) => (
                                     <div key={a.id} onClick={() => openAlbum(a)} className="text-left group min-w-0 cursor-pointer">
-                                        <div className="relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-gray-800">
+                                        <div className="relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-white/[0.05]">
                                             {a.image && (
                                                 // eslint-disable-next-line @next/next/no-img-element
                                                 <img src={a.image} alt={a.name} className="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" />
@@ -361,7 +385,7 @@ export default function ArtistPage() {
                                                 </div>
                                             )}
                                             {a.is_featured && (
-                                                <span className="absolute top-1 right-1 text-pink-500 drop-shadow">
+                                                <span className="absolute top-1 right-1 text-rose-200/80 drop-shadow">
                                                     <Heart size={14} fill="currentColor" />
                                                 </span>
                                             )}
@@ -372,20 +396,20 @@ export default function ArtistPage() {
                                                 >
                                                     <AlbumTankButton
                                                         albumId={a.id}
-                                                        className="flex items-center justify-center w-7 h-7 rounded-full bg-black/60 border border-white/25 text-white backdrop-blur-sm touch-manipulation active:scale-90 transition"
+                                                        className="flex items-center justify-center w-7 h-7 rounded-full bg-[#171310]/80 border border-white/20 text-white/80 touch-manipulation active:scale-90 transition"
                                                     />
                                                 </span>
                                             )}
                                         </div>
                                         <p className="text-[11px] text-gray-200 truncate mt-1" title={a.name}>{a.name}</p>
-                                        <p className="text-[10px] text-gray-500">
-                                            {(a.release_date || '').slice(0, 4)} ・ {GROUP_LABELS[a.group] || a.group}
-                                            {a.plays > 0 ? ` ・ 再生${a.plays}回` : ''}
+                                        <p className="text-[10px] text-white/45 truncate tabular-nums">
+                                            {(a.release_date || '').slice(0, 4)} · {GROUP_LABELS[a.group] || a.group}
+                                            {a.plays > 0 ? ` · ${a.plays}` : ''}
                                         </p>
                                         <div className="flex flex-wrap items-center gap-1 mt-0.5">
                                             {typeof a.score === 'number' && (
-                                                <span className="px-1.5 py-px bg-pink-900/40 text-pink-300 text-[10px] rounded-full border border-pink-800 font-bold">
-                                                    ★ {a.score}
+                                                <span className="text-[10px] text-amber-200/80 tabular-nums">
+                                                    ★ {Number(a.score).toFixed(2)}
                                                 </span>
                                             )}
                                             <BestRankBadge albumId={a.id} releaseDate={a.release_date} albumScore={a.score ?? undefined} />
@@ -402,11 +426,11 @@ export default function ArtistPage() {
                     {/* ===== About (Last.fm) ===== */}
                     {about && (about.summary || (about.tags && about.tags.length > 0)) && (
                         <section className="mt-8">
-                            <h2 className="text-sm font-bold text-gray-200 mb-2">About</h2>
+                            <h2 className="text-sm font-bold tracking-[0.04em] text-white/90 mb-2">About</h2>
                             {about.tags && about.tags.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mb-2">
                                     {about.tags.slice(0, 8).map((tag: string) => (
-                                        <span key={tag} className="px-2 py-0.5 bg-white/5 text-gray-300 text-[11px] rounded-full border border-white/10 capitalize">
+                                        <span key={tag} className="px-2 py-0.5 bg-white/[0.03] text-white/60 text-[11px] rounded-full border border-white/10 capitalize">
                                             {tag}
                                         </span>
                                     ))}
@@ -417,7 +441,7 @@ export default function ArtistPage() {
                                     <p className={`text-xs leading-relaxed text-gray-400 ${bioOpen ? '' : 'line-clamp-3'}`}>
                                         {about.summary}
                                     </p>
-                                    <button onClick={() => setBioOpen(!bioOpen)} className="text-[11px] acc-text underline underline-offset-2 mt-1">
+                                    <button onClick={() => setBioOpen(!bioOpen)} className="text-[11px] text-white/55 underline underline-offset-2 mt-1">
                                         {bioOpen ? '閉じる' : '続きを読む'}
                                     </button>
                                 </>
@@ -429,18 +453,18 @@ export default function ArtistPage() {
                     {/* ===== Similar artists (Last.fm) ===== */}
                     {similar && similar.length > 0 && (
                         <section className="mt-8">
-                            <h2 className="text-sm font-bold text-gray-200 mb-2">類似アーティスト</h2>
+                            <h2 className="text-sm font-bold tracking-[0.04em] text-white/90 mb-2">Similar Artists</h2>
                             <div className="grid grid-cols-4 min-[560px]:grid-cols-6 gap-3">
                                 {similar.map((s: any) => {
                                     const inner = (
                                         <>
-                                            <div className="relative aspect-square rounded-full overflow-hidden bg-gray-800 border border-white/10">
+                                            <div className="relative aspect-square rounded-full overflow-hidden bg-white/[0.04] border border-white/15">
                                                 {s.image ? (
                                                     // eslint-disable-next-line @next/next/no-img-element
                                                     <img src={s.image} alt={s.name} className="w-full h-full object-cover" loading="lazy" />
                                                 ) : (
-                                                    <div className="w-full h-full flex items-center justify-center text-gray-600">
-                                                        <User size={20} />
+                                                    <div className="w-full h-full flex items-center justify-center text-sm font-bold text-white/50">
+                                                        {s.name.slice(0, 2)}
                                                     </div>
                                                 )}
                                             </div>
