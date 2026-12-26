@@ -908,7 +908,7 @@ export default function NowPlaying() {
                 .glass-deck { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.10) !important; box-shadow: none; }
                 .glass-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12) !important; box-shadow: none; color: #e7e5e4; }
                 .glass-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
-                .glass-play { background: color-mix(in srgb, var(--acc-a) 28%, rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.14); box-shadow: none; }
+                .glass-play { color: rgba(255,255,255,0.92) !important; background: color-mix(in srgb, var(--acc-a) 28%, rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.14); box-shadow: none; }
                 .glass-list-row { background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: none; }
 
                 .rich-star { background: linear-gradient(180deg, #fff7cc 0%, #fde047 38%, #f59e0b 78%, #b45309 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(250,204,21,0.55)); }
@@ -964,16 +964,24 @@ export default function NowPlaying() {
                     .np-rating-hint { display: none !important; }
                     .np-deck-btns { order: 4 !important; flex: 1 1 100%; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: center; gap: 8px !important; margin-top: 0 !important; padding-top: 0 !important; }
                     .np-deck-btns > div { display: contents !important; }
-                    .np-deck-btns button { width: 38px !important; height: 38px !important; min-width: 38px; padding: 0 !important; margin: 0 !important; flex: 0 0 38px; position: relative; box-sizing: border-box; }
+                    .np-deck-btns button { width: 38px !important; max-width: 38px !important; height: 38px !important; min-width: 38px; overflow: hidden; padding: 0 !important; margin: 0 !important; flex: 0 0 38px; position: relative; box-sizing: border-box; }
                     .np-deck-btns .tap-y::after { display: none !important; }
                     .np-deck-btns button span { display: none !important; }
-                    .np-list { grid-column: 2 !important; grid-row: 1 / span 2 !important; min-height: 0; height: 100%; margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+                    .np-list { padding-right: 28px !important; grid-column: 2 !important; grid-row: 1 / span 2 !important; min-height: 0; height: 100%; margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
                     .np-list-scroll { height: 100% !important; max-height: none !important; }
                     .np-list-scroll > div { height: 40px !important; }
                     .np-stats { display: none !important; }
                     .np-stats-compact { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; height: 28px; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,0.75); white-space: nowrap; }
                     .np-stats-compact span, .np-stats-compact button { display: inline-flex; align-items: center; gap: 3px; }
                     .np-stats-compact button { color: var(--acc-a); font-weight: 700; }
+                    @media (max-height: 360px) {
+                        .np-root { padding: 4px !important; gap: 4px !important; }
+                        .np-jacket { width: 64px !important; height: 64px !important; }
+                        .np-deck { padding: 4px !important; gap: 4px !important; }
+                        .np-deck-btns button { width: 34px !important; max-width: 34px !important; height: 34px !important; min-width: 34px; flex-basis: 34px; }
+                        .np-controls .glass-play { width: 40px !important; height: 40px !important; }
+                        .np-star { height: 36px; }
+                    }
                     @media (max-width: 760px) { .np-stats-total { display: none !important; } .np-stats-compact { gap: 7px; } }
                 }
             `}</style>
