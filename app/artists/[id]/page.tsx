@@ -245,26 +245,28 @@ export default function ArtistPage() {
                             </div>
 
                             {/* Action buttons */}
-                            <div className="flex flex-wrap items-center gap-2 mt-4">
+                            <div className="flex flex-wrap items-center gap-1.5 mt-4">
                                 <a
                                     href={artist.spotify_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex h-8 items-center space-x-1.5 px-3 rounded-full bg-white/[0.05] border border-white/[0.12] text-xs text-white/80 hover:bg-white/[0.09] transition"
+                                    title="Spotifyで開く"
+                                    aria-label="Spotifyで開く"
+                                    className="flex h-8 items-center space-x-1.5 px-2.5 rounded-full bg-white/[0.05] border border-white/[0.12] text-xs text-white/80 hover:bg-white/[0.09] transition"
                                 >
                                     <ExternalLink size={13} />
-                                    <span>Spotifyで開く</span>
+                                    <span>Spotify</span>
                                 </a>
                                 <button
                                     onClick={toggleMute}
                                     disabled={muteBusy}
-                                    className={`flex h-8 items-center space-x-1.5 px-3 rounded-full border text-xs transition disabled:opacity-50 ${muted
+                                    className={`flex h-8 items-center space-x-1.5 px-2.5 rounded-full border text-xs transition disabled:opacity-50 ${muted
                                         ? 'acc-active'
                                         : 'bg-white/[0.05] border-white/[0.12] text-white/80 hover:bg-white/[0.09]'
                                         }`}
                                 >
                                     {muteBusy ? <Loader2 size={13} className="animate-spin" /> : muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                                    <span>{muted ? 'ミュート中' : 'ミュートする'}</span>
+                                    <span>{muted ? 'ミュート中' : 'ミュート'}</span>
                                 </button>
                                 <SimilarDigButton artistId={artist.id} artistName={artist.name} />
                                 <ArtistTankButton
