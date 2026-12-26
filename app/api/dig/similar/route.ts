@@ -136,11 +136,11 @@ export async function POST(req: NextRequest) {
         }
 
         // Find or create playlist
-        const me = await spotifyApi.getMe();
+        const me = await (spotifyApi as any).getMe();
         const userId = (me.body as any).id;
         let playlistId: string | null = null;
         for (let offset = 0; offset < 200 && !playlistId; offset += 50) {
-            const res = await spotifyApi.getUserPlaylists(userId, { limit: 50, offset } as any);
+            const res = await (spotifyApi as any).getUserPlaylists(userId, { limit: 50, offset } as any);
             const items: any[] = (res.body as any).items || [];
             const hit = items.find((p) => p.name === PLAYLIST_NAME && p.owner?.id === userId);
             if (hit) playlistId = hit.id;
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
         const today = new Date().toISOString().slice(0, 10);
         const description = `Seed: ${seedName} | Last.fm Similar Top 20 / Unrated albums (2 per album) / Excl. muted & rated | ${today}`;
         if (!playlistId) {
-            const created = await spotifyApi.createPlaylist(PLAYLIST_NAME, { description, public: false } as any);
+            const created = await (spotifyApi as any).createPlaylist(PLAYLIST_NAME, { description, public: false } as any);
             playlistId = (created.body as any).id;
         } else {
             await (spotifyApi as any).changePlaylistDetails(playlistId, { description }).catch(() => null);
