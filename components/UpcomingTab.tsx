@@ -90,8 +90,8 @@ export default function UpcomingTab() {
             </div>
             <div className="flex gap-1.5 overflow-x-auto py-2 mb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                 {[...groups.entries()].map(([date, items]) => (
-                    <button key={date} onClick={() => jump(date)} className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition ${activeDate === date ? 'border-white/60 bg-white/10 text-white/95' : 'border-white/[0.12] bg-white/[0.04] text-white/50 hover:text-white/80'}`}>
-                        {Number(date.slice(5, 7))}/{Number(date.slice(8, 10))}{weekday(date)} {items.length}
+                    <button key={date} onClick={() => jump(date)} className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition ${activeDate === date ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/50 hover:text-white/80'}`}>
+                        {Number(date.slice(5, 7))}/{Number(date.slice(8, 10))}{weekday(date)} <span className={`text-[10px] tabular-nums ${activeDate === date ? 'text-white/65' : 'text-white/35'}`}>{items.length}</span>
                     </button>
                 ))}
             </div>
