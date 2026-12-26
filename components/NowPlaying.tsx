@@ -115,7 +115,7 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
     }, [onClose]);
 
     return (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 text-white px-4 py-2 rounded-full shadow-lg z-50 animate-fade-in-up" style={{ background: 'linear-gradient(90deg, var(--acc-b), var(--acc-a))', }}>
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full z-50 animate-fade-in-up" style={{ background: 'rgba(20,20,22,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${message.includes('★6') || message.includes('伝説') ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.16)'}`, color: message.includes('★6') || message.includes('伝説') ? '#e3c878' : '#f5f5f4' }}>
             {message}
         </div>
     );
@@ -209,13 +209,14 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
 
     return (
         <div className="np-progress-inner px-1 py-1">
-            <div className="relative h-3 rich-track rounded-full overflow-hidden">
+            <div className="relative rich-track rounded-full"><div className="absolute -inset-y-3 inset-x-0" />
                 <div
                     className={`h-full rounded-full transition-[width] duration-300 acc-bar ${pastThird ? 'acc-bar-hot' : ''}`}
                     style={{ width: `${percent}%` }}
                 />
                 {/* 1/3 marker */}
-                <div className="absolute top-0 bottom-0 w-px bg-white/50" style={{ left: '33.333%' }} />
+                <div className="absolute top-0 bottom-0 w-px bg-white/40" style={{ left: '33.333%' }} />
+                <div className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${percent}%`, background: 'var(--acc-a, #fff)' }} />
             </div>
             <div className="np-progress-times flex justify-between mt-1">
                 <span className={`text-[11px] font-mono ${pastThird ? 'acc-text font-bold' : 'text-gray-400'}`}>{formatTime(displayMs)}</span>
@@ -861,7 +862,7 @@ export default function NowPlaying() {
         <div className={`flex flex-col min-[560px]:grid gap-0 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[#171310] rounded-2xl min-[560px]:rounded-3xl border-2 border-[#f5efe6]/45 shadow-2xl transition-colors duration-700 max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}
             style={{
                 backgroundColor: '#171310',
-                backgroundImage: `radial-gradient(rgba(245,239,230,0.06) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
+                backgroundImage: `radial-gradient(rgba(245,239,230,0.03) 1.2px, transparent 1.3px), linear-gradient(155deg, ${palette.a}29, transparent 55%), linear-gradient(25deg, ${palette.b}21, transparent 60%)`,
                 backgroundSize: '18px 18px, auto, auto',
                 fontFamily: "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif",
                 ['--acc-a' as any]: palette.a,
@@ -893,44 +894,44 @@ export default function NowPlaying() {
             {toast && <Toast message={toast} onClose={closeToast} />}
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
-                .acc-bar { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0 6px, transparent 6px 12px), linear-gradient(90deg, var(--acc-b), var(--acc-a)); }
-                .acc-bar-hot { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.42) 0 6px, transparent 6px 12px), linear-gradient(90deg, var(--acc-a), color-mix(in srgb, var(--acc-a) 55%, #ffffff)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc-a) 65%, transparent); }
+                .acc-bar { background: var(--acc-a); }
+                .acc-bar-hot { background: color-mix(in srgb, var(--acc-a) 82%, #ffffff); }
                 .acc-text { color: var(--acc-a); }
                 .acc-soft { background: color-mix(in srgb, var(--acc-a) 16%, transparent); color: var(--acc-a); }
-                .acc-active { background: color-mix(in srgb, var(--acc-a) 55%, white); color: #26221e; border: 2px solid #f5efe6; }
+                .acc-active { background: color-mix(in srgb, var(--acc-a) 30%, transparent); color: #fff; border: 1px solid color-mix(in srgb, var(--acc-a) 55%, transparent); }
                 .acc-overlay { background: color-mix(in srgb, var(--acc-a) 30%, transparent); }
                 .acc-border { border-color: var(--acc-a); }
                 .acc-hover:hover { color: var(--acc-a); }
                 .group:hover .acc-group-hover { color: var(--acc-a); }
 
                 /* Liquid glass trial: deck panel + buttons */
-                .glass-deck { background: linear-gradient(155deg, rgba(255,255,255,0.28), rgba(255,255,255,0.08) 40%, color-mix(in srgb, var(--acc-a) 26%, transparent) 85%); backdrop-filter: blur(22px) saturate(1.9) brightness(1.15); -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.15); border: 1px solid rgba(255,255,255,0.45) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), inset 1px 0 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(255,255,255,0.12), 0 16px 40px rgba(0,0,0,0.45); }
-                .glass-btn { background: linear-gradient(155deg, rgba(255,255,255,0.34), rgba(255,255,255,0.10) 55%, color-mix(in srgb, var(--acc-a) 18%, transparent)); backdrop-filter: blur(16px) saturate(1.8) brightness(1.12); -webkit-backdrop-filter: blur(16px) saturate(1.8) brightness(1.12); border: 1px solid rgba(255,255,255,0.5) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -1px 0 rgba(255,255,255,0.15), 0 6px 18px rgba(0,0,0,0.35); color: #e7e5e4; }
-                .glass-btn:hover { background: linear-gradient(160deg, rgba(255,255,255,0.26), rgba(255,255,255,0.08)); color: #fff; }
-                .glass-play { background: linear-gradient(160deg, rgba(255,255,255,0.55), color-mix(in srgb, var(--acc-a) 35%, rgba(255,255,255,0.25))); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,0.5); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 6px 18px rgba(0,0,0,0.35); }
-                .glass-list-row { background: linear-gradient(120deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
+                .glass-deck { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.10) !important; box-shadow: none; }
+                .glass-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12) !important; box-shadow: none; color: #e7e5e4; }
+                .glass-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
+                .glass-play { background: color-mix(in srgb, var(--acc-a) 28%, rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.14); box-shadow: none; }
+                .glass-list-row { background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: none; }
 
                 .rich-star { background: linear-gradient(180deg, #fff7cc 0%, #fde047 38%, #f59e0b 78%, #b45309 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(250,204,21,0.55)); }
                 .rich-badge { background: linear-gradient(155deg, rgba(255,255,255,0.14), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.16); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); color: rgba(255,255,255,0.78); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
                 .rich-score { background: linear-gradient(155deg, color-mix(in srgb, var(--acc-a) 42%, rgba(255,255,255,0.28)), color-mix(in srgb, var(--acc-a) 18%, transparent)); border: 1px solid color-mix(in srgb, var(--acc-a) 65%, white); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 3px 10px color-mix(in srgb, var(--acc-a) 35%, transparent); backdrop-filter: blur(10px) saturate(1.6); -webkit-backdrop-filter: blur(10px) saturate(1.6); }
-                .rich-track { background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.32); box-shadow: inset 0 1px 3px rgba(0,0,0,0.45), inset 0 -1px 0 rgba(255,255,255,0.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-                .acc-bar { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.25), 0 0 12px color-mix(in srgb, var(--acc-a) 55%, transparent); }
+                .rich-track { background: rgba(255,255,255,0.11); border: none; box-shadow: none; height: 4px; }
+                .acc-bar { position: relative; }
 
                 .track-action-btn { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 50%; position: relative; color: rgba(255,255,255,0.6); display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
                 .track-action-btn:hover, .track-action-btn:active { background: rgba(255,255,255,0.12); color: #fff; }
                 .track-action-btn.is-excluded { background: rgba(249,115,22,0.85); color: #fff; }
                 .np-list-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%); padding-top: 10px; padding-bottom: 10px; }
-                .glass-list-row.is-playing { position: relative; background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 26%, transparent), color-mix(in srgb, var(--acc-a) 6%, transparent)); border-color: color-mix(in srgb, var(--acc-a) 55%, transparent); }
-                .glass-list-row.is-playing::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acc-a); box-shadow: 0 0 8px var(--acc-a); }
+                .glass-list-row.is-playing { position: relative; background: color-mix(in srgb, var(--acc-a) 12%, transparent); }
+                .glass-list-row.is-playing::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acc-a); }
                 .rich-score { color: color-mix(in srgb, var(--acc-a) 55%, white) !important; }
 
                 .np-root { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 44px rgba(0,0,0,0.5); }
                 .np-root::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.035; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
                 .glass-btn:active, .glass-play:active, .track-action-btn:active { transform: scale(0.94); box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.10); }
-                .np-jacket { position: relative; box-shadow: 0 0 42px color-mix(in srgb, var(--acc-a) 45%, transparent), 3px 3px 0 rgba(0,0,0,0.65) !important; }
-                .np-jacket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 32%, transparent 55%); }
+                .np-jacket { position: relative; box-shadow: 0 6px 18px rgba(0,0,0,0.4) !important; border: 1px solid rgba(255,255,255,0.16); }
+                .np-jacket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,0.07) 0%, transparent 40%); }
 
-                .glass-list-row:not(.is-playing) { background: linear-gradient(120deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)); border-color: rgba(255,255,255,0.07); }
+                .glass-list-row:last-child { border-bottom: none; }
                 .track-action-btn { align-self: center; }
                 .track-action-btn::before { content: ""; position: absolute; inset: -6px 0; }
                 .tap-y { position: relative; }
@@ -980,7 +981,7 @@ export default function NowPlaying() {
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
             <div className={`flex items-start space-x-3 np-header ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="np-jacket w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 bg-[#f5efe6] p-[5px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
+                <div className="np-jacket w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 bg-white/15 p-[1px] rounded-xl -rotate-2 shrink-0 shadow-[3px_3px_0_rgba(0,0,0,0.65)]">
                     <div className="relative w-full h-full rounded-lg overflow-hidden">
                         <Image
                             src={track.image}
@@ -1183,8 +1184,8 @@ export default function NowPlaying() {
                                         const rank = sorted.findIndex((x: any) => x.id === t.id);
                                         if (rank < 0 || rank >= 3) return null;
                                         return (
-                                            <span className="flex items-center shrink-0 text-orange-400" title={`人気 ${t.popularity}（アルバム内${rank + 1}位）`}>
-                                                <Flame size={13} fill="currentColor" className={rank === 0 ? '' : 'opacity-60'} />
+                                            <span className="flex items-center shrink-0" style={{ color: '#d97742' }} title={`人気 ${t.popularity}（アルバム内${rank + 1}位）`}>
+                                                <Flame size={12} fill="currentColor" fillOpacity={0.35} className={rank === 0 ? '' : 'opacity-60'} />
                                                 <span className="text-[10px] font-bold">{t.popularity}</span>
                                             </span>
                                         );
