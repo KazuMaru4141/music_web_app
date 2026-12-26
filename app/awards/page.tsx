@@ -81,10 +81,11 @@ export default function AwardsPage() {
     const [showFormula, setShowFormula] = useState(false);
     const [activeSection, setActiveSection] = useState('');
     const sectionRefs = useRef<Map<number, HTMLElement>>(new Map());
+    const chipRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
     useEffect(() => {
         if (!periods) return;
         const obs = new IntersectionObserver(
-            (es) => { for (const e of es) if (e.isIntersecting) setActiveSection(e.target.id.replace('awards-', '')); },
+            (es) => { for (const e of es) if (e.isIntersecting) { const id = e.target.id.replace('awards-', ''); setActiveSection(id); chipRefs.current.get(Number(id))?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } },
             { rootMargin: '-80px 0px -70% 0px' }
         );
         sectionRefs.current.forEach((el) => obs.observe(el));
@@ -136,11 +137,11 @@ export default function AwardsPage() {
                 )}
             </header>
             {periods && periods.length > 0 && (
-                <div className="sticky top-0 z-20 flex gap-1.5 overflow-x-auto py-2 mb-2 border-b border-white/[0.06] bg-[#171310]/95 backdrop-blur-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
+                <div className="sticky -top-3 md:-top-8 z-20 -mx-3 md:-mx-8 flex gap-1.5 overflow-x-auto px-3 md:px-8 pt-5 md:pt-10 pb-2 mb-2 border-b border-white/[0.06] bg-[#171310] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                     {periods.map((p, idx) => {
                         const active = activeSection ? activeSection === String(p.period) : idx === 0;
                         return (
-                            <button key={p.period} onClick={() => { sectionRefs.current.get(p.period)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveSection(String(p.period)); }} className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition ${active ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/50 hover:text-white/80'}`}>
+                            <button key={p.period} ref={(el) => { if (el) chipRefs.current.set(p.period, el); }} onClick={() => { sectionRefs.current.get(p.period)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveSection(String(p.period)); }} className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition ${active ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/50 hover:text-white/80'}`}>
                                 {p.label === 'オールタイム' ? 'All-Time' : p.label.replace('年代', 's')}
                             </button>
                         );
@@ -154,7 +155,7 @@ export default function AwardsPage() {
             {error && <p className="text-sm text-red-300">エラー：{error}</p>}
 
             {periods?.map((p) => (
-                <section key={p.period} id={`awards-${p.period}`} ref={(el) => { if (el) sectionRefs.current.set(p.period, el); }} className="mb-8 scroll-mt-14">
+                <section key={p.period} id={`awards-${p.period}`} ref={(el) => { if (el) sectionRefs.current.set(p.period, el); }} className="mb-8 scroll-mt-16">
                     <h2 className="flex items-center gap-2 border-b border-white/[0.06] py-2 text-sm font-bold">
                         <Trophy size={14} strokeWidth={1.5} className="text-white/60" />
                         {p.label === 'オールタイム' ? 'All-Time' : p.label.replace('年代', 's')}
