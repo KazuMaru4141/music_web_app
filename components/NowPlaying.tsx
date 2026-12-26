@@ -839,7 +839,7 @@ export default function NowPlaying() {
                     <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'np-slide 1.6s ease-in-out infinite alternate' }} />
                 </div>
                 <div className="animate-pulse">
-                    <div className="mt-4 flex gap-3">
+                    <div className="mt-3 flex gap-3">
                         <span className="relative h-24 w-24 shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.05]">
                             <span className="absolute -bottom-2 -right-2 h-10 w-10 rounded-full border border-white/[0.08] bg-white/[0.06]" />
                         </span>
@@ -853,32 +853,32 @@ export default function NowPlaying() {
                             </span>
                         </span>
                     </div>
-                    <div className="mt-6 flex justify-center gap-3">
+                    <div className="mt-4 flex justify-center gap-3">
                         {Array.from({ length: 5 }).map((_, i) => (
                             <span key={i} className="h-8 w-8 rounded-full bg-white/[0.05]" />
                         ))}
                     </div>
-                    <div className="mt-4 flex justify-center gap-2.5">
+                    <div className="mt-3 flex justify-center gap-2.5">
                         {Array.from({ length: 6 }).map((_, i) => (
                             <span key={i} className="h-12 w-12 rounded-full border border-white/[0.07] bg-white/[0.03]" />
                         ))}
                     </div>
-                    <div className="mt-6 h-[3px] rounded-full bg-white/[0.08]" />
-                    <div className="mt-5 flex items-center justify-center gap-6">
+                    <div className="mt-4 h-[3px] rounded-full bg-white/[0.08]" />
+                    <div className="mt-4 flex items-center justify-center gap-6">
                         <span className="h-8 w-8 rounded-full bg-white/[0.04]" />
                         <span className="h-16 w-16 rounded-full border border-white/[0.08] bg-white/[0.05]" />
                         <span className="h-8 w-8 rounded-full bg-white/[0.04]" />
                     </div>
-                    <div className="mt-5 border-t border-white/[0.06]">
+                    <div className="mt-4 border-t border-white/[0.06]">
                         {Array.from({ length: 5 }).map((_, i) => (
-                            <div key={i} className="flex items-center gap-3 py-3.5 border-b border-white/[0.06]">
+                            <div key={i} className="flex items-center gap-3 py-3 border-b border-white/[0.06]">
                                 <span className="h-3 w-4 rounded bg-white/[0.05]" />
                                 <span className="h-3.5 flex-1 max-w-[55%] rounded bg-white/[0.06]" />
                                 <span className="ml-auto h-3 w-14 rounded bg-white/[0.04]" />
                             </div>
                         ))}
                     </div>
-                    <div className="mt-4 flex items-center gap-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-3.5">
+                    <div className="mt-3 flex items-center gap-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-3.5">
                         <span className="h-3.5 w-14 rounded bg-white/[0.06]" />
                         <span className="h-3.5 w-14 rounded bg-white/[0.05]" />
                         <span className="h-3.5 w-20 rounded bg-white/[0.04]" />
