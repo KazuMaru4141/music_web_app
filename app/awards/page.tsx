@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Crown, Info, Trophy } from 'lucide-react';
+import { ArrowLeft, Crown, Info, Loader2, Trophy } from 'lucide-react';
 
 type AwardArtist = {
     rank: number;
@@ -137,7 +137,8 @@ export default function AwardsPage() {
                 )}
             </header>
             {periods && periods.length > 0 && (
-                <div className="sticky -top-3 md:-top-8 z-20 -mx-3 md:-mx-8 flex gap-1.5 overflow-x-auto px-3 md:px-8 pt-5 md:pt-10 pb-2 mb-2 border-b border-white/[0.06] bg-[#171310] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
+                <div className="sticky -top-3 md:-top-8 z-20 -mx-3 md:-mx-8 px-3 md:px-8 pt-5 md:pt-10 pb-2 mb-2 border-b border-white/[0.06] bg-[#171310]">
+                    <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                     {periods.map((p, idx) => {
                         const active = activeSection ? activeSection === String(p.period) : idx === 0;
                         return (
@@ -146,11 +147,40 @@ export default function AwardsPage() {
                             </button>
                         );
                     })}
+                    </div>
                 </div>
             )}
 
             {!periods && !error && (
-                <p className="text-sm text-[#f5efe6]/60">集計中…（全期間の集計は少し時間がかかります）</p>
+                <div aria-label="loading">
+                    <style>{`@keyframes aw-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
+                    <div className="flex items-center gap-2 text-xs text-white/70 tracking-[0.06em]">
+                        <Loader2 size={13} strokeWidth={1.5} className="animate-spin" />
+                        Compute Rating
+                    </div>
+                    <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
+                        <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'aw-slide 1.6s ease-in-out infinite alternate' }} />
+                    </div>
+                    <div className="flex gap-1.5 py-2 mt-2">
+                        {[72, 56, 56, 56, 56].map((w, i) => (
+                            <span key={i} className="h-7 shrink-0 rounded-full border border-white/[0.07] bg-white/[0.03]" style={{ width: w }} />
+                        ))}
+                    </div>
+                    <div className="animate-pulse">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                            <div key={i} className="flex items-start gap-3 py-3 border-b border-white/[0.06]">
+                                <span className="w-6 shrink-0" />
+                                <span className="h-12 w-12 shrink-0 rounded-full border border-white/10 bg-white/[0.04]" />
+                                <span className="min-w-0 flex-1 space-y-2 pt-1">
+                                    <span className="block h-3 w-2/5 rounded bg-white/[0.08]" />
+                                    <span className="block h-2.5 w-3/5 rounded bg-white/[0.05]" />
+                                    <span className="block h-2.5 w-1/2 rounded bg-white/[0.04]" />
+                                </span>
+                                <span className="h-4 w-10 shrink-0 rounded bg-white/[0.06]" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
             )}
             {error && <p className="text-sm text-red-300">エラー：{error}</p>}
 
