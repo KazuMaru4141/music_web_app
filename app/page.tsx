@@ -42,13 +42,16 @@ export default function Home() {
         <div className="home-np min-w-0 flex-1 xl:max-w-3xl"><NowPlaying /></div>
         <SidePanels />
       </section>
-      <div className="flex justify-end gap-2 mt-1.5 md:mt-2 xl:max-w-3xl">
+      <div className="flex items-center justify-between md:justify-end gap-2 mt-1.5 md:mt-2 xl:max-w-3xl">
+        <span className="md:hidden inline-flex items-center pl-1 opacity-80" aria-hidden="true"><BrandIcon size={20} /></span>
+        <span className="flex items-center gap-2">
         <SimilarDigButton />
         <Link href="/ipod" title="iPod風画面" aria-label="iPod"
           className="flex h-8 items-center gap-1.5 px-3 rounded-md bg-white/[0.04] border border-white/10 text-white/60 hover:text-white/95 hover:border-white/25 transition">
           <Disc3 size={14} strokeWidth={1.5} />
           <span className="text-[11px] tracking-[0.04em]">iPod</span>
         </Link>
+        </span>
       </div>
     </main>
   );
