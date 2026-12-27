@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
+import { supabase } from '@/lib/supabase';
+
+export const dynamic = 'force-dynamic';
 
 // ---------------------------------------------------------------------------
 // POST /api/player/queue  { album_id } or { track_id }
@@ -104,16 +107,35 @@ export async function GET() {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: 'no-store',
     });
+    // No active device / nothing playing: empty queue, not an error.
+    if (res.status === 204 || res.status === 404) {
+        return NextResponse.json({ currently_playing: null, queue: [] },
+            { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (!res.ok) return NextResponse.json({ error: `Spotify queue ${res.status}` }, { status: 502 });
     const data = await res.json().catch(() => null);
-    const map = (t: any) => t ? {
+    const isTrack = (t: any) => t && t.type === 'track';
+    const map = (t: any) => ({
         id: t.id, name: t.name,
         artist: (t.artists || []).map((a: any) => a.name).join(', '),
         album: t.album?.name ?? '',
         image: t.album?.images?.[0]?.url ?? null,
-    } : null;
-    return NextResponse.json({
-        currently_playing: map(data?.currently_playing),
-        queue: (data?.queue || []).map(map).filter(Boolean),
+        rating: null as number | null,
     });
+    const current = isTrack(data?.currently_playing) ? map(data.currently_playing) : null;
+    const queue = (data?.queue || []).filter(isTrack).map(map);
+    // Attach star ratings by track id in one query (id match only;
+    // other editions of the same song may read as unrated).
+    try {
+        const ids = [...new Set([current, ...queue].filter(Boolean).map((t: any) => t.id))];
+        if (ids.length) {
+            const { data: songs } = await supabase.from('songs').select('id, rating').in('id', ids);
+            const ratingById = new Map((songs || []).map((x: any) => [x.id, Number(x.rating) || null]));
+            for (const t of [current, ...queue]) {
+                if (t && ratingById.has(t.id)) t.rating = ratingById.get(t.id) ?? null;
+            }
+        }
+    } catch { /* ratings are decoration; queue still returns */ }
+    return NextResponse.json({ currently_playing: current, queue },
+        { headers: { 'Cache-Control': 'no-store' } });
 }
