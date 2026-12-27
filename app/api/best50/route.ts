@@ -14,6 +14,8 @@ const PTS: Record<number, Record<number, number>> = {
     50: { 6: 120, 5: 100, 4: 80, 3: 50, 2: 10 },
 };
 const r2 = (n: number) => Math.round(n * 100) / 100;
+// final_* rounds the sum of already-rounded parts, so the displayed
+// breakdown adds up exactly; keep that instead of rounding raw sums.
 
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
@@ -73,17 +75,24 @@ export async function GET(req: NextRequest) {
 
     async function playCount(a: any): Promise<number> {
         const artist = a.artists?.name ?? '';
-        const artistKeys = [...new Set([normalizeKey(artist), rawKey(artist)])];
-        const albumKeys = [...new Set([normalizeKey(a.title), rawKey(a.title)])];
-        const keyQueries = artistKeys.flatMap((ak) =>
-            albumKeys.map((alk) => () =>
-                supabase.from('plays').select('id', { count: 'exact', head: true })
-                    .or(`artist_key.eq.${ak},artist_key.like.${ak} %`)
-                    .eq('album_key', alk)
-                    .is('spotify_album_id', null)));
+        const artistKeys = [...new Set([normalizeKey(artist), rawKey(artist)])].filter(Boolean);
+        const albumKeys = [...new Set([normalizeKey(a.title), rawKey(a.title)])].filter(Boolean);
+        // One combined key query so a plays row matching both the
+        // accent-folded and accent-preserved spelling counts once.
+        const orFilter = artistKeys
+            .flatMap((ak) => [`artist_key.eq.${ak}`, `artist_key.like.${ak} %`])
+            .join(',');
         const counts = await Promise.all([
-            countPlays(() => supabase.from('plays').select('id', { count: 'exact', head: true }).eq('spotify_album_id', a.id)),
-            ...keyQueries.map(countPlays),
+            countPlays(() =>
+                supabase.from('plays').select('id', { count: 'exact', head: true })
+                    .eq('spotify_album_id', a.id)),
+            artistKeys.length && albumKeys.length
+                ? countPlays(() =>
+                    supabase.from('plays').select('id', { count: 'exact', head: true })
+                        .or(orFilter)
+                        .in('album_key', albumKeys)
+                        .is('spotify_album_id', null))
+                : Promise.resolve(0),
         ]);
         return counts.reduce((sum, c) => sum + c, 0);
     }
@@ -166,6 +175,6 @@ export async function GET(req: NextRequest) {
     const ranked = (key: string) => [...rows].sort((x, y) => y[key] - x[key]).slice(0, 80);
     return NextResponse.json({
         year, from, to, candidates: rows.length,
-        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'), by_55_v2: ranked('final_55_v2'), by_50_v2: ranked('final_50_v2'), by_55_pop: ranked('final_55_pop'), by_50_pop: ranked('final_50_pop'),
+        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'), by_55_v2: ranked('final_55_v2'), by_50_v2: ranked('final_50_v2'), by_55_pop: ranked('final_55_pop'), by_50_pop: ranked('final_50_pop'), by_55_v2_pop: ranked('final_55_v2_pop'), by_50_v2_pop: ranked('final_50_v2_pop'),
     });
 }
