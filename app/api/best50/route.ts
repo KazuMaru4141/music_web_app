@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
     const { data: albums, error } = await supabase
         .from('albums')
-        .select('id, title, total_tracks, score, release_date, type, artists(name)')
+        .select('id, title, total_tracks, score, release_date, type, artist_popularity, artists(name)')
         .gte('score', 68)
         .gte('release_date', from)
         .lte('release_date', to)
@@ -109,6 +109,13 @@ export async function GET(req: NextRequest) {
             const starBonusV2 = r2((n6 / denom) * 6 + (n5only / denom) * 4);
             const playBonusV2 = r2(Math.min(3, (plays[j] / denom) * 0.4));
             const s60 = scoreFor(60), s55 = scoreFor(55), s50 = scoreFor(50);
+            // Popularity bonus (comparison only): favor less-known
+            // artists, linear slide capped at +2.0, zero at pop >= 60.
+            // Missing/0 popularity never earns the bonus.
+            const artistPopularity = Number.isFinite(Number(a.artist_popularity)) && a.artist_popularity != null
+                ? Number(a.artist_popularity) : null;
+            const popBonus = artistPopularity != null && artistPopularity >= 1 && artistPopularity <= 100
+                ? r2(Math.max(0, ((60 - artistPopularity) / 60) * 2.0)) : 0;
             rows.push({
                 id: a.id, artist: a.artists?.name ?? '', title: a.title,
                 release_date: a.release_date, denom, n3, n4, n5plus: n5,
@@ -120,6 +127,12 @@ export async function GET(req: NextRequest) {
                 star_bonus_v2: starBonusV2, play_bonus_v2: playBonusV2,
                 final_55_v2: r2(s55 + starBonusV2 + playBonusV2),
                 final_50_v2: r2(s50 + starBonusV2 + playBonusV2),
+                artistPopularity, popBonus,
+                final_60_pop: r2(s60 + starBonus + playBonus + popBonus),
+                final_55_pop: r2(s55 + starBonus + playBonus + popBonus),
+                final_50_pop: r2(s50 + starBonus + playBonus + popBonus),
+                final_55_v2_pop: r2(s55 + starBonusV2 + playBonusV2 + popBonus),
+                final_50_v2_pop: r2(s50 + starBonusV2 + playBonusV2 + popBonus),
             });
         });
     }
@@ -127,6 +140,6 @@ export async function GET(req: NextRequest) {
     const ranked = (key: string) => [...rows].sort((x, y) => y[key] - x[key]).slice(0, 60);
     return NextResponse.json({
         year, from, to, candidates: rows.length,
-        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'), by_55_v2: ranked('final_55_v2'), by_50_v2: ranked('final_50_v2'),
+        by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'), by_55_v2: ranked('final_55_v2'), by_50_v2: ranked('final_50_v2'), by_55_pop: ranked('final_55_pop'), by_50_pop: ranked('final_50_pop'),
     });
 }
