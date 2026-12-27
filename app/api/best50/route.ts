@@ -34,15 +34,22 @@ export async function GET(req: NextRequest) {
 
     const songsByAlbum = new Map<string, any[]>();
     for (let i = 0; i < ids.length; i += 100) {
-        const { data: songs, error: sErr } = await supabase
-            .from('songs')
-            .select('album_id, rating, excluded')
-            .in('album_id', ids.slice(i, i + 100));
-        if (sErr) return NextResponse.json({ error: sErr.message }, { status: 500 });
-        for (const s of songs || []) {
-            const arr = songsByAlbum.get(s.album_id) || [];
-            arr.push(s);
-            songsByAlbum.set(s.album_id, arr);
+        // Page through: 100 albums hold well over Supabase's 1000-row
+        // default cap, and a truncated fetch silently drops songs.
+        for (let fromRow = 0; ; fromRow += 1000) {
+            const { data: songs, error: sErr } = await supabase
+                .from('songs')
+                .select('album_id, rating, excluded')
+                .in('album_id', ids.slice(i, i + 100))
+                .order('album_id')
+                .range(fromRow, fromRow + 999);
+            if (sErr) return NextResponse.json({ error: sErr.message }, { status: 500 });
+            for (const s of songs || []) {
+                const arr = songsByAlbum.get(s.album_id) || [];
+                arr.push(s);
+                songsByAlbum.set(s.album_id, arr);
+            }
+            if (!songs || songs.length < 1000) break;
         }
     }
 
@@ -52,26 +59,37 @@ export async function GET(req: NextRequest) {
     const rawKey = (t: string) =>
         t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
+    // Count with retry: a failed count used to read as 0, silently
+    // shrinking play bonuses. Fail loudly after 3 attempts instead.
+    async function countPlays(build: () => any): Promise<number> {
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const { count, error } = await build();
+            if (!error && count != null) return count;
+            await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        }
+        throw new Error('plays count failed');
+    }
+
     async function playCount(a: any): Promise<number> {
         const artist = a.artists?.name ?? '';
         const artistKeys = [...new Set([normalizeKey(artist), rawKey(artist)])];
         const albumKeys = [...new Set([normalizeKey(a.title), rawKey(a.title)])];
         const keyQueries = artistKeys.flatMap((ak) =>
-            albumKeys.map((alk) =>
+            albumKeys.map((alk) => () =>
                 supabase.from('plays').select('id', { count: 'exact', head: true })
                     .or(`artist_key.eq.${ak},artist_key.like.${ak} %`)
                     .eq('album_key', alk)
                     .is('spotify_album_id', null)));
-        const [byId, ...byKeys] = await Promise.all([
-            supabase.from('plays').select('id', { count: 'exact', head: true }).eq('spotify_album_id', a.id),
-            ...keyQueries,
+        const counts = await Promise.all([
+            countPlays(() => supabase.from('plays').select('id', { count: 'exact', head: true }).eq('spotify_album_id', a.id)),
+            ...keyQueries.map(countPlays),
         ]);
-        return (byId.count || 0) + byKeys.reduce((sum, r) => sum + (r.count || 0), 0);
+        return counts.reduce((sum, c) => sum + c, 0);
     }
 
     const rows: any[] = [];
-    for (let i = 0; i < cands.length; i += 20) {
-        const chunk = cands.slice(i, i + 20);
+    for (let i = 0; i < cands.length; i += 8) {
+        const chunk = cands.slice(i, i + 8);
         const plays = await Promise.all(chunk.map(playCount));
         chunk.forEach((a: any, j: number) => {
             const songs = songsByAlbum.get(a.id) || [];
