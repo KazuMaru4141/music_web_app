@@ -46,16 +46,27 @@ export async function GET(req: NextRequest) {
         }
     }
 
+    // Accent-preserved variant: some Last.fm-era plays rows store keys
+    // with accents intact (dina ogon with o-umlaut), which the folded
+    // normalizeKey lookup misses. Match both spellings.
+    const rawKey = (t: string) =>
+        t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+
     async function playCount(a: any): Promise<number> {
         const artist = a.artists?.name ?? '';
-        const [byId, byKey] = await Promise.all([
+        const artistKeys = [...new Set([normalizeKey(artist), rawKey(artist)])];
+        const albumKeys = [...new Set([normalizeKey(a.title), rawKey(a.title)])];
+        const keyQueries = artistKeys.flatMap((ak) =>
+            albumKeys.map((alk) =>
+                supabase.from('plays').select('id', { count: 'exact', head: true })
+                    .or(`artist_key.eq.${ak},artist_key.like.${ak} %`)
+                    .eq('album_key', alk)
+                    .is('spotify_album_id', null)));
+        const [byId, ...byKeys] = await Promise.all([
             supabase.from('plays').select('id', { count: 'exact', head: true }).eq('spotify_album_id', a.id),
-            supabase.from('plays').select('id', { count: 'exact', head: true })
-                .or(`artist_key.eq.${normalizeKey(artist)},artist_key.like.${normalizeKey(artist)} %`)
-                .eq('album_key', normalizeKey(a.title))
-                .is('spotify_album_id', null),
+            ...keyQueries,
         ]);
-        return (byId.count || 0) + (byKey.count || 0);
+        return (byId.count || 0) + byKeys.reduce((sum, r) => sum + (r.count || 0), 0);
     }
 
     const rows: any[] = [];
