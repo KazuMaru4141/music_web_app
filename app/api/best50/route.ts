@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { normalizeKey } from '@/lib/lastfm';
+import { getValidAccessToken } from '@/lib/spotify';
 
 // GET /api/best50?year=2026
 // Annual-best selection scores: normal score (star3=60) plus star3=55 /
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
 
     const { data: albums, error } = await supabase
         .from('albums')
-        .select('id, title, total_tracks, score, release_date, type, artist_popularity, artists(name)')
+        .select('id, title, total_tracks, score, release_date, type, artist_id, artist_popularity, artists(name)')
         .gte('score', 68)
         .gte('release_date', from)
         .lte('release_date', to)
@@ -87,6 +88,31 @@ export async function GET(req: NextRequest) {
         return counts.reduce((sum, c) => sum + c, 0);
     }
 
+    // Artist popularity: DB column first, Spotify batch fetch for the
+    // rest. Any failure leaves popularity null (bonus 0), never fatal.
+    const popByArtist = new Map<string, number>();
+    for (const a of cands) {
+        if (a.artist_id && a.artist_popularity != null) popByArtist.set(a.artist_id, Number(a.artist_popularity));
+    }
+    try {
+        const missing = [...new Set(cands.map((a: any) => a.artist_id).filter((id: any) => id && !popByArtist.has(id)))];
+        if (missing.length) {
+            const token = await getValidAccessToken();
+            if (token) {
+                for (let i = 0; i < missing.length; i += 50) {
+                    const res = await fetch(`https://api.spotify.com/v1/artists?ids=${missing.slice(i, i + 50).join(',')}`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (!res.ok) break;
+                    const body = await res.json();
+                    for (const ar of body.artists || []) {
+                        if (ar?.id && Number.isFinite(ar.popularity)) popByArtist.set(ar.id, ar.popularity);
+                    }
+                }
+            }
+        }
+    } catch { /* popularity stays null */ }
+
     const rows: any[] = [];
     for (let i = 0; i < cands.length; i += 8) {
         const chunk = cands.slice(i, i + 8);
@@ -112,8 +138,8 @@ export async function GET(req: NextRequest) {
             // Popularity bonus (comparison only): favor less-known
             // artists, linear slide capped at +2.0, zero at pop >= 60.
             // Missing/0 popularity never earns the bonus.
-            const artistPopularity = Number.isFinite(Number(a.artist_popularity)) && a.artist_popularity != null
-                ? Number(a.artist_popularity) : null;
+            const artistPopularity = a.artist_id && popByArtist.has(a.artist_id)
+                ? popByArtist.get(a.artist_id)! : null;
             const popBonus = artistPopularity != null && artistPopularity >= 1 && artistPopularity <= 100
                 ? r2(Math.max(0, ((60 - artistPopularity) / 60) * 2.0)) : 0;
             rows.push({
