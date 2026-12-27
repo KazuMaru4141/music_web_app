@@ -163,7 +163,7 @@ export async function GET(req: NextRequest) {
         });
     }
 
-    const ranked = (key: string) => [...rows].sort((x, y) => y[key] - x[key]).slice(0, 60);
+    const ranked = (key: string) => [...rows].sort((x, y) => y[key] - x[key]).slice(0, 80);
     return NextResponse.json({
         year, from, to, candidates: rows.length,
         by_60: ranked('final_60'), by_55: ranked('final_55'), by_50: ranked('final_50'), by_55_v2: ranked('final_55_v2'), by_50_v2: ranked('final_50_v2'), by_55_pop: ranked('final_55_pop'), by_50_pop: ranked('final_50_pop'),
