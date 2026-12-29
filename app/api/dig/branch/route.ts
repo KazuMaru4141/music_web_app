@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { supabase, normalizeAlbumTitle } from '@/lib/supabase';
+import { normalizeKey } from '@/lib/lastfm';
 
 // POST /api/dig/branch { mode: 'year' | 'genre', artistId?, artistName?, year? }
 // Branch expansion modes. Similar stays in /api/dig/similar.
@@ -11,11 +12,14 @@ import { supabase, normalizeAlbumTitle } from '@/lib/supabase';
 //  genre: Last.fm top-3 tags of the seed artist -> tag top artists,
 //         ranked by tag-match count, unheard albums only.
 // Both replace the shared "Branch" playlist (max 30 tracks, 2/album,
-// muted & rated excluded). Runs only when the user picks a mode.
+// max 2 tracks per artist playlist-wide, same-song dedupe by
+// normalized artist+title, seed artist excluded, muted & rated
+// excluded). Runs only when the user picks a mode.
 
 const PLAYLIST_NAME = 'Branch';
 const MIN_DURATION_MS = 60_000;
 const MAX_TRACKS = 30;
+const MAX_PER_ARTIST = 2;
 const LAYER1_CAP = 18;
 const MARKET = 'JP';
 const LASTFM_KEY = process.env.LASTFM_API_KEY;
@@ -44,7 +48,11 @@ async function resolveArtistId(name: string): Promise<string | null> {
     return null;
 }
 
-type Ctx = { mutedIds: Set<string>; mutedNames: Set<string>; usedAlbums: Set<string>; uris: string[] };
+type Ctx = {
+    mutedIds: Set<string>; mutedNames: Set<string>; usedAlbums: Set<string>; uris: string[];
+    seedId: string | null; seedNameKey: string;
+    artistCounts: Map<string, number>; songKeys: Set<string>;
+};
 
 // Album must have zero rated tracks (by id + normalized-title editions).
 async function albumUnrated(albumId: string, albumName: string, artistId: string | null): Promise<boolean> {
@@ -68,6 +76,7 @@ const LIVE_RE = /\blive\b|live at|live in|live from|christmas|holiday|xmas/i;
 
 async function addAlbumTracks(ctx: Ctx, albumId: string, albumName: string, artistId: string | null, cap: number): Promise<number> {
     if (ctx.uris.length >= cap || ctx.usedAlbums.has(albumId)) return 0;
+    if (artistId && ctx.seedId && artistId === ctx.seedId) return 0; // seed artist excluded
     if (LIVE_RE.test(albumName || '')) return 0; // exclude live albums
     if (!(await albumUnrated(albumId, albumName, artistId))) return 0;
     try {
@@ -83,7 +92,15 @@ async function addAlbumTracks(ctx: Ctx, albumId: string, albumName: string, arti
         for (const t of tracks) {
             if (added >= 2 || ctx.uris.length >= cap) break;
             if (ratedIds.has(t.id) || ctx.uris.includes(t.uri)) continue;
+            const primary = (t.artists || [])[0] || {};
+            if ((ctx.seedId && primary.id === ctx.seedId) || ctx.seedNameKey && normalizeKey(primary.name || '') === ctx.seedNameKey) continue;
+            const artistKey = primary.id || normalizeKey(primary.name || '') || artistId || '';
+            if ((ctx.artistCounts.get(artistKey) || 0) >= MAX_PER_ARTIST) continue;
+            const songKey = `${normalizeKey(primary.name || '')}|${normalizeKey(t.name || '')}`;
+            if (ctx.songKeys.has(songKey)) continue;
             ctx.uris.push(t.uri);
+            ctx.artistCounts.set(artistKey, (ctx.artistCounts.get(artistKey) || 0) + 1);
+            ctx.songKeys.add(songKey);
             added++;
         }
         if (added > 0) ctx.usedAlbums.add(albumId);
@@ -125,7 +142,7 @@ async function favoredArtistIds(limit: number): Promise<string[]> {
 }
 
 async function discographySameYear(ctx: Ctx, artistId: string, year: number, cap: number): Promise<number> {
-    if (ctx.mutedIds.has(artistId)) return 0;
+    if (ctx.mutedIds.has(artistId) || (ctx.seedId && artistId === ctx.seedId)) return 0;
     let added = 0;
     try {
         const res = await (spotifyApi as any).getArtistAlbums(artistId, {
@@ -159,6 +176,7 @@ export async function POST(req: NextRequest) {
             seedName = (res.body as any).name;
         }
         if (!seedName) return NextResponse.json({ error: 'artistId or artistName is required' }, { status: 400 });
+        const seedArtistId = seedId || await resolveArtistId(seedName);
 
         const { data: mutedRows } = await supabase.from('muted_artists').select('artist_id, artist_name');
         const ctx: Ctx = {
@@ -166,6 +184,10 @@ export async function POST(req: NextRequest) {
             mutedNames: new Set((mutedRows || []).map((r: any) => norm(r.artist_name || '')).filter(Boolean)),
             usedAlbums: new Set(),
             uris: [],
+            seedId: seedArtistId,
+            seedNameKey: normalizeKey(seedName),
+            artistCounts: new Map(),
+            songKeys: new Set(),
         };
         const today = new Date().toISOString().slice(0, 10);
         let label = '';
@@ -187,7 +209,7 @@ export async function POST(req: NextRequest) {
                 .eq('type', 'album')
                 .order('album_popularity', { ascending: false, nullsFirst: false })
                 .limit(300);
-            const layer1 = (dbAlbums || []).filter((a: any) => a.artist_id && favoredSet.has(a.artist_id) && !ctx.mutedIds.has(a.artist_id));
+            const layer1 = (dbAlbums || []).filter((a: any) => a.artist_id && favoredSet.has(a.artist_id) && !ctx.mutedIds.has(a.artist_id) && a.artist_id !== ctx.seedId);
             for (const a of layer1) {
                 if (ctx.uris.length >= LAYER1_CAP) break;
                 await addAlbumTracks(ctx, a.id, a.title, a.artist_id, LAYER1_CAP);
@@ -238,7 +260,7 @@ export async function POST(req: NextRequest) {
             for (const [name] of ranked) {
                 if (ctx.uris.length >= MAX_TRACKS) break;
                 const id = await resolveArtistId(name);
-                if (!id || ctx.mutedIds.has(id)) continue;
+                if (!id || ctx.mutedIds.has(id) || id === ctx.seedId) continue;
                 try {
                     const topRes = await spotifyApi.getArtistTopTracks(id, MARKET);
                     const top: any[] = ((topRes.body as any).tracks || []).filter(Boolean)

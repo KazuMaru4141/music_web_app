@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { supabase, normalizeAlbumTitle } from '@/lib/supabase';
+import { normalizeKey } from '@/lib/lastfm';
 
 // POST /api/dig/similar { artistId?, artistName? }
 // Last.fm similar top 20 -> per artist, popular unrated tracks from an
-// album with zero rated tracks (2 per album, 30 total) -> replace the
-// "Branch" playlist. Muted artists and rated tracks excluded.
+// album with zero rated tracks (2 per album, max 2 tracks per artist
+// playlist-wide, same-song dedupe by normalized artist+title, seed
+// artist excluded, 30 total) -> replace the "Branch" playlist.
+// Muted artists and rated tracks excluded.
 
 const PLAYLIST_NAME = 'Branch';
 const MIN_DURATION_MS = 60_000;
 const MAX_TRACKS = 30;
+const MAX_PER_ARTIST = 2;
 const MARKET = 'JP';
 const LASTFM_KEY = process.env.LASTFM_API_KEY;
 
@@ -56,7 +60,8 @@ export async function POST(req: NextRequest) {
             seedName = (res.body as any).name;
         }
 
-        const similarNames = (await fetchSimilar(seedName)).filter((n) => norm(n) !== norm(seedName));
+        const seedNameKey = normalizeKey(seedName);
+        const similarNames = (await fetchSimilar(seedName)).filter((n) => normalizeKey(n) !== seedNameKey);
         if (similarNames.length === 0) {
             return NextResponse.json({ error: '類似アーティストが見つかりませんでした', tracks: 0 }, { status: 404 });
         }
@@ -65,7 +70,7 @@ export async function POST(req: NextRequest) {
         const mutedIds = new Set((mutedRows || []).map((r: any) => r.artist_id).filter(Boolean));
         const mutedNames = new Set((mutedRows || []).map((r: any) => norm(r.artist_name || '')).filter(Boolean));
 
-        type Pick = { uri: string; id: string; albumId: string; artist: string; extra: any[] };
+        type Pick = { uri: string; id: string; albumId: string; artist: string; artistId: string; title: string; extra: any[] };
         const picks: Pick[] = [];
         let skipped = 0;
 
@@ -77,7 +82,7 @@ export async function POST(req: NextRequest) {
                 try {
                     if (mutedNames.has(norm(name))) { skipped++; continue; }
                     const id = await resolveArtistId(name);
-                    if (!id || mutedIds.has(id)) { skipped++; continue; }
+                    if (!id || mutedIds.has(id) || (artistId && id === artistId)) { skipped++; continue; }
                     const topRes = await spotifyApi.getArtistTopTracks(id, MARKET);
                     const top: any[] = ((topRes.body as any).tracks || []).filter(Boolean)
                         .filter((t: any) => t.album?.album_type === 'album' && t.duration_ms >= MIN_DURATION_MS)
@@ -85,7 +90,9 @@ export async function POST(req: NextRequest) {
                     if (top.length === 0) { skipped++; continue; }
                     const { data: rated } = await supabase.from('songs').select('id').in('id', top.map((t) => t.id)).gt('rating', 0);
                     const ratedIds = new Set((rated || []).map((r: any) => r.id));
-                    const candidates = top.filter((t) => !ratedIds.has(t.id));
+                    const candidates = top.filter((t) => !ratedIds.has(t.id)
+                        && !(seedNameKey && normalizeKey(((t.artists || [])[0] || {}).name || '') === seedNameKey)
+                        && !(artistId && ((t.artists || [])[0] || {}).id === artistId));
                     // Album must have zero rated tracks (by album id, plus
                     // normalized-title match for other editions).
                     let chosen: any = null;
@@ -105,19 +112,39 @@ export async function POST(req: NextRequest) {
                     }
                     if (!chosen) { skipped++; continue; }
                     const extra = candidates.filter((t) => t.album.id === chosen.album.id && t.id !== chosen.id);
-                    picks.push({ uri: chosen.uri, id: chosen.id, albumId: chosen.album.id, artist: name, extra });
+                    picks.push({ uri: chosen.uri, id: chosen.id, albumId: chosen.album.id, artist: name, artistId: id, title: chosen.name || '', extra });
                 } catch { skipped++; }
             }
         }
         await Promise.all([worker(), worker(), worker()]);
 
-        // Restore similarity order
+        // Restore similarity order; one pick per artist (normalized),
+        // same-song dedupe across picks.
         picks.sort((a, b) => similarNames.indexOf(a.artist) - similarNames.indexOf(b.artist));
-        const uris: string[] = picks.slice(0, 20).map((p) => p.uri);
-        // Pass 2: second track from same album
+        const seenArtists = new Set<string>();
+        const songKeys = new Set<string>();
+        const artistCounts = new Map<string, number>();
+        const uris: string[] = [];
+        const keptPicks: Pick[] = [];
         for (const p of picks) {
+            if (uris.length >= 20) break;
+            const artistKey = p.artistId || normalizeKey(p.artist);
+            if (seenArtists.has(artistKey)) continue;
+            const songKey = `${normalizeKey(p.artist)}|${normalizeKey(p.title)}`;
+            if (songKeys.has(songKey)) continue;
+            seenArtists.add(artistKey);
+            songKeys.add(songKey);
+            artistCounts.set(artistKey, 1);
+            uris.push(p.uri);
+            keptPicks.push(p);
+        }
+        // Pass 2: second track from same album (artist cap + song dedupe)
+        for (const p of keptPicks) {
             if (uris.length >= MAX_TRACKS) break;
-            let second = p.extra[0];
+            const artistKey = p.artistId || normalizeKey(p.artist);
+            if ((artistCounts.get(artistKey) || 0) >= MAX_PER_ARTIST) continue;
+            const isDupSong = (t: any) => songKeys.has(`${normalizeKey(p.artist)}|${normalizeKey(t.name || '')}`);
+            let second = p.extra.find((t: any) => !isDupSong(t));
             if (!second) {
                 try {
                     const res = await spotifyApi.getAlbumTracks(p.albumId, { limit: 50 } as any);
@@ -125,10 +152,14 @@ export async function POST(req: NextRequest) {
                         .filter((t: any) => t.duration_ms >= MIN_DURATION_MS && t.id !== p.id);
                     const { data: rated } = await supabase.from('songs').select('id').in('id', items.map((t) => t.id)).gt('rating', 0);
                     const ratedIds = new Set((rated || []).map((r: any) => r.id));
-                    second = items.find((t) => !ratedIds.has(t.id));
+                    second = items.find((t) => !ratedIds.has(t.id) && !isDupSong(t));
                 } catch { /* skip */ }
             }
-            if (second && !uris.includes(second.uri)) uris.push(second.uri);
+            if (second && !uris.includes(second.uri)) {
+                uris.push(second.uri);
+                artistCounts.set(artistKey, (artistCounts.get(artistKey) || 0) + 1);
+                songKeys.add(`${normalizeKey(p.artist)}|${normalizeKey(second.name || '')}`);
+            }
         }
 
         if (uris.length === 0) {
