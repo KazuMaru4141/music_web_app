@@ -64,7 +64,7 @@ async function albumUnrated(albumId: string, albumName: string, artistId: string
 }
 
 // Add up to 2 popular unrated tracks from an album. Returns tracks added.
-const LIVE_RE = /\blive\b|live at|live in|live from/i;
+const LIVE_RE = /\blive\b|live at|live in|live from|christmas|holiday|xmas/i;
 
 async function addAlbumTracks(ctx: Ctx, albumId: string, albumName: string, artistId: string | null, cap: number): Promise<number> {
     if (ctx.uris.length >= cap || ctx.usedAlbums.has(albumId)) return 0;
