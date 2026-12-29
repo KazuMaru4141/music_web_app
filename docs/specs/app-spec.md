@@ -141,8 +141,10 @@
 - 候補: 各SeedのLast.fm `artist.getsimilar`（limit 30）の交差点スコア
   `sqrt(被りSeed数) * match合計 * 100`。既知（再生1回以上 or 採点済み or
   ハート付き盤あり）・ミュート・Seed自身・直近90日選出済みを除外
-- 上位からSpotify実在確認（名前一致）＋Top Tracks 2曲（1分以上、
-  ライブ/リミックス後回し）が取れた10組を確定し、公開プレイリスト
+- 並びは被りSeed数2以上の交差点候補を優先し、同層内はスコア順。
+  上位からSpotify実在確認（名前一致）＋Top Tracks 2曲（1分以上、
+  ライブ/リミックス後回し）を並行度3で段階的に最大120組まで確認し、
+  10組揃ったら打ち切って確定。公開プレイリスト
   「Deep Dive: Weekly Branch」20曲を全置換。説明文は `YYYY/MM/DD更新｜Seed: ...`
 - 選出履歴は `branch_weekly_history`（RLS有効・ポリシー無し、service roleのみ）
 - 認証: `CRON_SECRET` 設定時は `x-cron-secret` ヘッダ必須（未設定時はスキップ）
