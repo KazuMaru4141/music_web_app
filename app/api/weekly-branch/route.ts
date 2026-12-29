@@ -27,7 +27,7 @@ const MARKET = 'JP';
 const MIN_DURATION_MS = 60_000;
 const SEED_COUNT = 12;
 const PICK_COUNT = 10;
-const VERIFY_LIMIT = 40;
+const VERIFY_LIMIT = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LASTFM_KEY = process.env.LASTFM_API_KEY;
 
@@ -64,6 +64,14 @@ type Pick = Candidate & {
     album: string | null;
     tracks: { id: string; uri: string; name: string }[];
 };
+
+// Intersection first: candidates recommended by 2+ seeds outrank single-seed
+// ones (a lone match=1.0 would otherwise score 100 and float to the top).
+// Within each tier, existing intersection score decides.
+function byIntersection(a: Candidate, b: Candidate): number {
+    const tier = (c: Candidate) => (c.via.length >= 2 ? 0 : 1);
+    return tier(a) - tier(b) || b.score - a.score;
+}
 
 function primaryKey(artistKey: string): string {
     // plays.artist_key may glue featured artists on ("a feat b"); the
@@ -393,14 +401,17 @@ export async function POST(req: NextRequest) {
                 via: [...c.via].sort((a, b) => b.match - a.match),
                 score: Math.sqrt(c.via.length) * c.matchSum * 100,
             }))
-            .sort((a, b) => b.score - a.score)
+            .sort(byIntersection)
             .slice(0, VERIFY_LIMIT);
 
-        // Verify on Spotify in score order, concurrency 3, until 10 picks.
+        // Verify on Spotify in intersection order, concurrency 3, expanding in
+        // stages up to VERIFY_LIMIT candidates until 10 picks are found.
         const picks: Pick[] = [];
+        let verifiedCount = 0;
         let quotaError: string | null = null;
         for (let i = 0; i < candidates.length && picks.length < PICK_COUNT; i += 3) {
             const batch = candidates.slice(i, i + 3);
+            verifiedCount += batch.length;
             const results = await Promise.all(batch.map(async (c) => {
                 try {
                     return await verifyCandidate(c, mutedIds);
@@ -413,7 +424,7 @@ export async function POST(req: NextRequest) {
             for (const r of results) if (r) picks.push(r);
             if (quotaError) break;
         }
-        picks.sort((a, b) => b.score - a.score);
+        picks.sort(byIntersection);
         const selected = picks.slice(0, PICK_COUNT);
         if (quotaError) warnings.push(`Spotifyクォータ/レート制限の可能性: ${quotaError}`);
         if (selected.length === 0) {
@@ -490,6 +501,8 @@ export async function POST(req: NextRequest) {
                 artist_url: `https://open.spotify.com/artist/${p.spotifyId}`,
                 tracks: p.tracks.map((t) => t.name),
             })),
+            candidates_total: candMap.size,
+            verified_count: verifiedCount,
             playlist_id: playlistId,
             playlist_url: playlistUrl,
             ...drafts,
