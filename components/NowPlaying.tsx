@@ -115,7 +115,7 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
     }, [onClose]);
 
     return (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full z-50 animate-fade-in-up" style={{ background: 'rgba(20,20,22,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${message.includes('★6') || message.includes('伝説') ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.16)'}`, color: message.includes('★6') || message.includes('伝説') ? '#e3c878' : '#f5f5f4' }}>
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full z-50 animate-fade-in-up" style={{ background: 'rgba(20,20,22,0.92)', backdropFilter: 'blur(8px)', border: `1px solid ${message.includes('★6') || message.includes('TIMELESS') ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.16)'}`, color: message.includes('★6') || message.includes('TIMELESS') ? '#e3c878' : '#f5f5f4' }}>
             {message}
         </div>
     );
@@ -521,7 +521,7 @@ export default function NowPlaying() {
         } : prev);
 
         const isAutoNext = autoNextRef.current;
-        const ratingLabel = star === 6 ? '★6 伝説' : `${star} ★`;
+        const ratingLabel = star === 6 ? '★6 TIMELESS' : `${star} ★`;
         showToast(isAutoNext ? `Rated ${ratingLabel} — Skipping...` : `Rated ${ratingLabel}`);
 
         const prevRating = currentTrack.rating || 0;
@@ -1135,8 +1135,10 @@ export default function NowPlaying() {
                     )}
                 </div>
                 {(rating === 5 || rating === 6) && (
-                    <p className="np-rating-hint mt-1 text-[11px] text-amber-400/80">
-                        {rating === 5 ? 'もう一度 ★5 をタップで伝説（★6）' : '伝説（★6）— ★5 をタップで戻す'}
+                    <p className={rating === 6
+                        ? 'np-rating-hint mt-1 text-[10px] tracking-[0.35em] text-amber-400/60'
+                        : 'np-rating-hint mt-1 text-[11px] text-amber-400/80'}>
+                        {rating === 5 ? 'もう一度 ★5 をタップで TIMELESS（★6）' : 'TIMELESS'}
                     </p>
                 )}
 

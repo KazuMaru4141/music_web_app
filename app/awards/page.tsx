@@ -132,7 +132,7 @@ export default function AwardsPage() {
                 </div>
                 {showFormula && (
                     <p className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-relaxed text-white/60">
-                        対象はスコア60点以上のアルバム。総合点 = 合計スコア × 0.5 ＋ ★加重率 × 0.3 ＋ 再生回数 × 0.2（★加重率は★4を1点・★5を2点・★6（伝説）を3点として計算。スコアと再生は年代内の最大値で正規化）
+                        対象はスコア60点以上のアルバム。総合点 = 合計スコア × 0.5 ＋ ★加重率 × 0.3 ＋ 再生回数 × 0.2（★加重率は★4を1点・★5を2点・★6（TIMELESS）を3点として計算。スコアと再生は年代内の最大値で正規化）
                     </p>
                 )}
             </header>
