@@ -1,6 +1,6 @@
 # DeepDive アプリ仕様
 
-最終更新: 2026-12-24
+最終更新: 2026-12-29
 
 自作音楽評価Webアプリ（Next.js / Vercel / Supabase / Spotify）。
 再生中の曲を星評価し、アルバムスコア・年間ベスト・プレイリスト運用・新譜発掘を回すための個人用アプリ。
@@ -131,3 +131,18 @@
 - Vercel自動デプロイ（main）。画像最適化は無効化済み（クォータ対策）
 - コード変更は範囲とdiffを見せて承認を得てからコミット。実機確認で完了とする
 - 定期実行はGitHub Actionsよりcron（APIを叩く形）を優先する
+
+### Weekly Branch（週イチ未聴ディグ10選）
+
+- `POST /api/weekly-branch`（`dry_run` 既定true、本実行は明示false）。
+  日曜7:00 JSTに外部cronが叩き、メール送信はcron側（APIは件名・本文・X下書きを返す）
+- Seed: 直近30日の再生・★4以上（saved_at近似）・ハート盤からスコア上位12組。
+  `log2(1+plays)*10 + min(★4曲数,5)*8 + min(★5曲数,3)*6 + min(ハート盤,2)*5`、ミュート除外
+- 候補: 各SeedのLast.fm `artist.getsimilar`（limit 30）の交差点スコア
+  `sqrt(被りSeed数) * match合計 * 100`。既知（再生1回以上 or 採点済み or
+  ハート付き盤あり）・ミュート・Seed自身・直近90日選出済みを除外
+- 上位からSpotify実在確認（名前一致）＋Top Tracks 2曲（1分以上、
+  ライブ/リミックス後回し）が取れた10組を確定し、公開プレイリスト
+  「Deep Dive: Weekly Branch」20曲を全置換。説明文は `YYYY/MM/DD更新｜Seed: ...`
+- 選出履歴は `branch_weekly_history`（RLS有効・ポリシー無し、service roleのみ）
+- 認証: `CRON_SECRET` 設定時は `x-cron-secret` ヘッダ必須（未設定時はスキップ）
