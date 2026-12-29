@@ -443,6 +443,9 @@ fun LauncherSettings(context: Context) {
                 }
             }
         }
+        Spacer(Modifier.height(24.dp))
+        StepsDebugSection(context)
+        Spacer(Modifier.height(24.dp))
     }
 }
 
