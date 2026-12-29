@@ -64,12 +64,15 @@ async function albumUnrated(albumId: string, albumName: string, artistId: string
 }
 
 // Add up to 2 popular unrated tracks from an album. Returns tracks added.
+const LIVE_RE = /\blive\b|live at|live in|live from/i;
+
 async function addAlbumTracks(ctx: Ctx, albumId: string, albumName: string, artistId: string | null, cap: number): Promise<number> {
     if (ctx.uris.length >= cap || ctx.usedAlbums.has(albumId)) return 0;
+    if (LIVE_RE.test(albumName || '')) return 0; // exclude live albums
     if (!(await albumUnrated(albumId, albumName, artistId))) return 0;
     try {
         const res = await spotifyApi.getAlbumTracks(albumId, { limit: 50 } as any);
-        const items: any[] = ((res.body as any).items || []).filter((t: any) => t.duration_ms >= MIN_DURATION_MS && t.id);
+        const items: any[] = ((res.body as any).items || []).filter((t: any) => t.duration_ms >= MIN_DURATION_MS && t.id && !/\(live/i.test(t.name || ''));
         if (items.length === 0) return 0;
         const full = await spotifyApi.getTracks(items.slice(0, 50).map((t) => t.id));
         const tracks: any[] = ((full.body as any).tracks || []).filter(Boolean)
