@@ -26,6 +26,12 @@ class ScrobblerService : NotificationListenerService() {
         // MainActivity uses it to request a rebind only when needed
         // (fresh process after being killed, or listener disconnected).
         @Volatile var isConnected = false
+        // Live instance in this process, so MainActivity can trigger an
+        // active-session scan on resume instead of only requestRebind()
+        // (which is a no-op when the listener is already bound, so an
+        // idle-but-bound listener never rescanned and last_alive stayed
+        // stuck at the previous evening).
+        @Volatile var instance: ScrobblerService? = null
         private const val FGS_NOTIFICATION_ID = 4711
         private const val FGS_CHANNEL_ID = "scrobbler_fgs"
         private const val FGS_GRACE_MS = 90_000L
@@ -55,6 +61,18 @@ class ScrobblerService : NotificationListenerService() {
             if (controller?.playbackState?.state == PlaybackState.STATE_PLAYING) {
                 handler.postDelayed(this, 5_000)
             }
+        }
+    }
+
+    // Idle watchdog: the ticker only runs while playing, so after a
+    // long pause nothing ever rescanned active sessions. If a session
+    // change was missed (or the process was frozen), playback starting
+    // again went undetected. While the listener is bound, rescan once
+    // a minute; cheap, and only in a process that is already alive.
+    private val watchdog = object : Runnable {
+        override fun run() {
+            scanActiveSessions("watchdog")
+            handler.postDelayed(this, 60_000)
         }
     }
 
@@ -161,33 +179,77 @@ class ScrobblerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        instance = this
+        getSharedPreferences("scrobbler", Context.MODE_PRIVATE).edit()
+            .putLong("listener_connected_at", System.currentTimeMillis())
+            .apply()
         cleanup()
+        scanActiveSessions("connected")
+        handler.removeCallbacks(watchdog)
+        handler.postDelayed(watchdog, 60_000)
+        markAlive()
+    }
+
+    // Actively look for a Spotify session and attach/tick, instead of
+    // waiting for a session-changed event that may never come after a
+    // long idle period or process death. Also (re)registers the
+    // sessions listener if it is missing. Records diagnostics so the
+    // settings screen can show when the last scan/rebind happened.
+    fun scanActiveSessions(reason: String) {
         val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val component = ComponentName(this, ScrobblerService::class.java)
+        var result = "none"
         try {
-            manager.getActiveSessions(component)
-                .firstOrNull { it.packageName == "com.spotify.music" }
-                ?.let { attach(it) }
-            val listener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
-                val spotify = list?.firstOrNull { it.packageName == "com.spotify.music" }
-                if (spotify != null) attach(spotify) else detach()
+            if (sessionsListener == null) {
+                val listener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
+                    val spotify = list?.firstOrNull { it.packageName == "com.spotify.music" }
+                    if (spotify != null) attach(spotify) else detach()
+                }
+                sessionsListener = listener
+                manager.addOnActiveSessionsChangedListener(listener, component)
             }
-            sessionsListener = listener
-            manager.addOnActiveSessionsChangedListener(listener, component)
+            val spotify = manager.getActiveSessions(component)
+                .firstOrNull { it.packageName == "com.spotify.music" }
+            if (spotify != null) {
+                result = if (spotify.playbackState?.state ==
+                    PlaybackState.STATE_PLAYING) "playing" else "paused"
+                attach(spotify)
+            } else if (controller != null) {
+                detach()
+            }
         } catch (e: Exception) {
-            Log.w("Scrobbler", "Failed to attach", e)
+            result = "error: " + e.javaClass.simpleName
+            Log.w("Scrobbler", "scanActiveSessions failed", e)
         }
-        markAlive()
+        getSharedPreferences("scrobbler", Context.MODE_PRIVATE).edit()
+            .putLong("last_scan_at", System.currentTimeMillis())
+            .putString("last_scan_reason", reason)
+            .putString("last_scan_result", result)
+            .apply()
     }
 
     override fun onListenerDisconnected() {
         isConnected = false
         cleanup()
+        // Documented recovery: ask the system to rebind. Without this,
+        // a listener disconnected overnight (process killed while idle,
+        // FGS already stopped) may stay unbound and miss the next
+        // playback session entirely.
+        try {
+            requestRebind(ComponentName(this, ScrobblerService::class.java))
+            getSharedPreferences("scrobbler", Context.MODE_PRIVATE).edit()
+                .putLong("last_rebind_at", System.currentTimeMillis())
+                .putString("last_rebind_reason", "disconnected")
+                .apply()
+        } catch (e: Exception) {
+            Log.w("Scrobbler", "requestRebind failed", e)
+        }
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
         isConnected = false
+        if (instance === this) instance = null
         cleanup()
         super.onDestroy()
     }
@@ -195,6 +257,7 @@ class ScrobblerService : NotificationListenerService() {
     private fun cleanup() {
         stopForegroundService()
         handler.removeCallbacks(ticker)
+        handler.removeCallbacks(watchdog)
         sessionsListener?.let {
             val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             manager.removeOnActiveSessionsChangedListener(it)
@@ -350,6 +413,9 @@ class ScrobblerService : NotificationListenerService() {
 
     private fun tick() {
         val c = controller ?: return
+        // A live controller means detection is working even if metadata
+        // has not arrived yet; do not leave last_alive stuck overnight.
+        markAlive()
         val md = c.metadata ?: return
         val state = c.playbackState
         val title = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
