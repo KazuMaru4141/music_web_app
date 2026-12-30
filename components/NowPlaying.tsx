@@ -10,6 +10,7 @@ import TrackTankButton from '@/components/TrackTankButton';
 import ArtistTankButton from '@/components/ArtistTankButton';
 import MuteAlbumButton from '@/components/MuteAlbumButton';
 import BestRankBadge from '@/components/BestRankBadge';
+import NumberFlow from '@number-flow/react';
 
 // ---------------------------------------------------------------------------
 // Album-art palette extraction (A-dark theme)
@@ -166,8 +167,11 @@ function ScoreRing({ score }: { score: number }) {
                         strokeDasharray={`${C * lap2} ${C}`} style={{ filter: 'drop-shadow(0 0 5px #fbbf24)' }} />
                 )}
             </svg>
-            <span className={`relative font-bold text-[13px] min-[560px]:text-base ${shown >= 100 ? 'text-amber-300' : 'text-white'}`}>
-                {Math.round(shown)}
+            <span className={`relative font-bold text-[13px] min-[560px]:text-base tabular-nums ${score >= 100 ? 'text-amber-300' : 'text-white'}`}>
+                <NumberFlow value={Math.round(score)} format={{ maximumFractionDigits: 0 }}
+                    transformTiming={{ duration: 600, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' }}
+                    spinTiming={{ duration: 600, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' }}
+                    respectMotionPreference />
             </span>
         </div>
     );
