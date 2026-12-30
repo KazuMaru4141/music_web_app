@@ -20,6 +20,8 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity>
+        <activity android:name=".StepsRefreshActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".DashboardActivity" android:exported="true" android:label="ダッシュボード">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
