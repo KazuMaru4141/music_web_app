@@ -15,6 +15,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
@@ -71,6 +75,25 @@ fun LauncherSettings(context: Context) {
     var tabletSide by remember { mutableStateOf(prefs.getString("tablet_side", "right") ?: "right") }
     var iconSize by remember { mutableStateOf(prefs.getString("icon_size", "medium") ?: "medium") }
     var urlInput by remember { mutableStateOf("") }
+    var section by remember { mutableStateOf(0) } // 0=スクロブル 1=ランチャー 2=歩数
+    var backupExpanded by remember { mutableStateOf(false) }
+    var debugExpanded by remember { mutableStateOf(false) }
+    var stepsResult by remember { mutableStateOf<NobiruStepsResult?>(null) }
+    var headerRefresh by remember { mutableStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) headerRefresh++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(headerRefresh) {
+        stepsResult = try { fetchPhoneSteps(context) } catch (e: Exception) { null }
+    }
+    val stepsPermissionLauncher = rememberLauncherForActivityResult(
+        remember { PermissionController.createRequestPermissionResultContract() }
+    ) { headerRefresh++ }
 
     fun buildPreset(): String {
         val sb = StringBuilder()
@@ -154,11 +177,68 @@ fun LauncherSettings(context: Context) {
             .sortedBy { it.second }
     }
 
-    Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-        Text("ランチャー設定", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(16.dp))
-        ScrobblerLog(context)
-        Spacer(Modifier.height(12.dp))
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Text("設定", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            val notifEnabled = key(headerRefresh) {
+                android.provider.Settings.Secure.getString(
+                    context.contentResolver, "enabled_notification_listeners")
+                    ?.contains(context.packageName) == true
+            }
+            val lastAlive = key(headerRefresh) {
+                context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+                    .getLong("last_alive", 0)
+            }
+            val headerDateFmt = remember {
+                java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.JAPAN)
+            }
+            val lastAliveText = if (lastAlive > 0) {
+                "・最終検知 " + headerDateFmt.format(java.util.Date(lastAlive))
+            } else ""
+            Text(
+                "🎧 通知アクセス " + (if (notifEnabled) "ON" else "OFF") + lastAliveText,
+                color = if (notifEnabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            val steps = stepsResult
+            val stepsMissing = steps?.steps == null &&
+                (steps?.message?.contains("権限") == true)
+            Text(
+                when {
+                    steps?.steps != null -> "🐾 ${steps.steps}歩（${steps.message}）"
+                    steps != null -> "🐾 ${steps.message}"
+                    else -> "🐾 歩数を確認中…"
+                },
+                color = if (stepsMissing) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "🏠 タブ ${tabs.size}件",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            TabRow(selectedTabIndex = section) {
+                Tab(selected = section == 0, onClick = { section = 0 },
+                    text = { Text("🎧 スクロブル") })
+                Tab(selected = section == 1, onClick = { section = 1 },
+                    text = { Text("🏠 ランチャー") })
+                Tab(selected = section == 2, onClick = { section = 2 },
+                    text = { Text("🐾 歩数") })
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Spacer(Modifier.height(16.dp))
+            when (section) {
+                0 -> {
+                    ScrobblerLog(context)
+                }
+                1 -> {
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             tabs.forEach { name ->
                 FilterChip(
@@ -233,7 +313,69 @@ fun LauncherSettings(context: Context) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("スキン", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("アプリ検索") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("インストール済みアプリ（タップで追加／解除）", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp)) {
+            items(installed.filter {
+                query.isBlank() || it.second.contains(query, ignoreCase = true) ||
+                    it.first.contains(query, ignoreCase = true)
+            }) { (pkg, label) ->
+                val registered = key(tab, version) { pkg in current() }
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable {
+                            val l = current()
+                            if (pkg in l) l.remove(pkg) else l.add(pkg)
+                            save(l)
+                        }
+                        .padding(vertical = 10.dp),
+                ) {
+                    Text(if (registered) "✓ " else "　 ", style = MaterialTheme.typography.bodyLarge)
+                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("ショートカット／URLを登録中タブへ追加", style = MaterialTheme.typography.titleMedium)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            SHORTCUTS.forEach { (key, label) ->
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        val l = current()
+                        if (key !in l) { l.add(key); save(l) }
+                    },
+                    label = { Text(label) },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = urlInput,
+                onValueChange = { urlInput = it },
+                label = { Text("URL（https://…）") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                val u = urlInput.trim()
+                if (u.isNotEmpty()) {
+                    val full = if (u.startsWith("http")) u else "https://$u"
+                    val l = current(); l.add("url:$full"); save(l); urlInput = ""
+                }
+            }) { Text("URL追加") }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("見た目", style = MaterialTheme.typography.titleMedium)
         Text("背景の濃さ: ${(skinAlpha * 100).toInt()}%")
         Slider(
             value = skinAlpha,
@@ -333,39 +475,10 @@ fun LauncherSettings(context: Context) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("ショートカット／URLを登録中タブへ追加", style = MaterialTheme.typography.titleMedium)
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            SHORTCUTS.forEach { (key, label) ->
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        val l = current()
-                        if (key !in l) { l.add(key); save(l) }
-                    },
-                    label = { Text(label) },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-            }
+        TextButton(onClick = { backupExpanded = !backupExpanded }) {
+            Text(if (backupExpanded) "バックアップを閉じる" else "バックアップ（プリセット）を開く")
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = urlInput,
-                onValueChange = { urlInput = it },
-                label = { Text("URL（https://…）") },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = {
-                val u = urlInput.trim()
-                if (u.isNotEmpty()) {
-                    val full = if (u.startsWith("http")) u else "https://$u"
-                    val l = current(); l.add("url:$full"); save(l); urlInput = ""
-                }
-            }) { Text("URL追加") }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("プリセット", style = MaterialTheme.typography.titleMedium)
+        if (backupExpanded) {
         Row {
             Button(onClick = {
                 val sb = StringBuilder()
@@ -414,40 +527,52 @@ fun LauncherSettings(context: Context) {
         }
         if (presetMsg.isNotEmpty()) Text(presetMsg)
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("アプリ検索") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text("インストール済みアプリ（タップで追加／解除）", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-            items(installed.filter {
-                query.isBlank() || it.second.contains(query, ignoreCase = true) ||
-                    it.first.contains(query, ignoreCase = true)
-            }) { (pkg, label) ->
-                val registered = key(tab, version) { pkg in current() }
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable {
-                            val l = current()
-                            if (pkg in l) l.remove(pkg) else l.add(pkg)
-                            save(l)
+        }
+                }
+                else -> {
+                    val steps = stepsResult
+                    Text(
+                        when {
+                            steps?.steps != null ->
+                                "今日 ${steps.steps}歩（${steps.message}）" +
+                                    if (steps.steps >= 10_000) "・1万歩達成！"
+                                    else "・あと${10_000 - steps.steps}歩で1万歩"
+                            steps != null -> steps.message
+                            else -> "歩数を確認中…"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        when (HealthConnectClient.getSdkStatus(context)) {
+                            HealthConnectClient.SDK_AVAILABLE -> {
+                                scope.launch {
+                                    val permission =
+                                        HealthPermission.getReadPermission(StepsRecord::class)
+                                    val granted = try {
+                                        HealthConnectClient.getOrCreate(context)
+                                            .permissionController.getGrantedPermissions()
+                                    } catch (e: Exception) { emptySet() }
+                                    if (permission in granted) headerRefresh++
+                                    else stepsPermissionLauncher.launch(setOf(permission))
+                                }
+                            }
+                            else -> headerRefresh++
                         }
-                        .padding(vertical = 10.dp),
-                ) {
-                    Text(if (registered) "✓ " else "　 ", style = MaterialTheme.typography.bodyLarge)
-                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }) { Text("歩数ソースを確認") }
+                    Spacer(Modifier.height(24.dp))
+                    NobiruDogsPreviewSection()
+                    Spacer(Modifier.height(16.dp))
+                    TextButton(onClick = { debugExpanded = !debugExpanded }) {
+                        Text(if (debugExpanded) "詳細（デバッグ）を閉じる" else "詳細（デバッグ）を開く")
+                    }
+                    if (debugExpanded) {
+                        StepsDebugSection(context)
+                    }
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
-        StepsDebugSection(context)
-        Spacer(Modifier.height(24.dp))
-        NobiruDogsPreviewSection()
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -468,7 +593,7 @@ fun ScrobblerLog(context: Context) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     Column {
-        Text("スクロブラー試作（ログのみ）", style = MaterialTheme.typography.titleMedium)
+        Text("スクロブル", style = MaterialTheme.typography.titleMedium)
         val enabled = key(refresh) {
             android.provider.Settings.Secure.getString(
                 context.contentResolver, "enabled_notification_listeners")
