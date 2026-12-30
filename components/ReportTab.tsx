@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import Chip from '@/components/Chip';
 
 // Period report page: monthly/yearly summary, tops, heatmap,
 // weekday / clock / decade charts, new-vs-returning ratio.
@@ -58,14 +59,13 @@ export default function ReportTab({ type, year, month, onNavigate }: {
         </div>
     );
     const years = Array.from({ length: jstNow.getUTCFullYear() - 2013 + 1 }, (_, i) => jstNow.getUTCFullYear() - i);
-    const chipCls = (active: boolean) => `h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap tabular-nums transition ${active ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/50 hover:text-white/80'}`;
     return (
         <div>
             {type === 'year' ? (
                 <div className="sticky -top-2 md:-top-8 z-20 -mx-2 md:-mx-8 px-2 md:px-8 pt-4 md:pt-10 pb-2 mb-2 border-b border-white/[0.06] bg-[#171310]">
                     <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                         {years.map((y) => (
-                            <button key={y} ref={(el) => { if (el) chipRefs.current.set(String(y), el); }} onClick={() => onNavigate('year', y, month)} className={chipCls(y === year)}>{y}</button>
+                            <Chip key={y} ref={(el) => { if (el) chipRefs.current.set(String(y), el); }} onClick={() => onNavigate('year', y, month)} active={y === year} className="tabular-nums">{y}</Chip>
                         ))}
                     </div>
                 </div>
@@ -78,7 +78,7 @@ export default function ReportTab({ type, year, month, onNavigate }: {
                     </div>
                     <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                         {Array.from({ length: 12 }, (_, i) => 12 - i).filter((m) => year < jstNow.getUTCFullYear() || m <= jstNow.getUTCMonth() + 1).map((m) => (
-                            <button key={m} ref={(el) => { if (el) chipRefs.current.set(`${year}-${String(m).padStart(2, '0')}`, el); }} onClick={() => onNavigate('month', year, m)} className={chipCls(m === month)}>{m}</button>
+                            <Chip key={m} ref={(el) => { if (el) chipRefs.current.set(`${year}-${String(m).padStart(2, '0')}`, el); }} onClick={() => onNavigate('month', year, m)} active={m === month} className="tabular-nums">{m}</Chip>
                         ))}
                     </div>
                 </div>
@@ -86,12 +86,11 @@ export default function ReportTab({ type, year, month, onNavigate }: {
 
                 {loading ? (
                     <div aria-label="loading" className="mt-4">
-                        <style>{`@keyframes st-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
                         <div className="flex items-center gap-2 text-xs text-white/70 tracking-[0.06em]">
                             <Loader2 size={13} strokeWidth={1.5} className="animate-spin" /> Loading Stats
                         </div>
-                        <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
-                            <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'st-slide 1.6s ease-in-out infinite alternate' }} />
+                        <div className="mt-3 dd-loading-track">
+                            <div className="dd-loading-slide" />
                         </div>
                         <div className="animate-pulse mt-4">
                             {Array.from({ length: 5 }).map((_, i) => (

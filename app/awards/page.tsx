@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Crown, Info, Loader2, Trophy } from 'lucide-react';
+import Chip from '@/components/Chip';
 
 type AwardArtist = {
     rank: number;
@@ -126,9 +127,9 @@ export default function AwardsPage() {
                         GOAT
                     </h1>
                     <span className="flex-1" />
-                    <button onClick={() => setShowFormula(!showFormula)} className={`flex h-7 items-center gap-1 px-2.5 rounded-full border text-[11px] whitespace-nowrap shrink-0 transition ${showFormula ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/80'}`}>
+                    <Chip tone="soft" className="flex items-center gap-1" onClick={() => setShowFormula(!showFormula)} active={showFormula}>
                         <Info size={13} strokeWidth={1.5} /> Formula
-                    </button>
+                    </Chip>
                 </div>
                 {showFormula && (
                     <p className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-relaxed text-white/60">
@@ -142,9 +143,9 @@ export default function AwardsPage() {
                     {periods.map((p, idx) => {
                         const active = activeSection ? activeSection === String(p.period) : idx === 0;
                         return (
-                            <button key={p.period} ref={(el) => { if (el) chipRefs.current.set(p.period, el); }} onClick={() => { sectionRefs.current.get(p.period)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveSection(String(p.period)); }} className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition ${active ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/50 hover:text-white/80'}`}>
+                            <Chip key={p.period} ref={(el) => { if (el) chipRefs.current.set(p.period, el); }} onClick={() => { sectionRefs.current.get(p.period)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveSection(String(p.period)); }} active={active}>
                                 {p.label === 'オールタイム' ? 'All-Time' : p.label.replace('年代', 's')}
-                            </button>
+                            </Chip>
                         );
                     })}
                     </div>
@@ -153,13 +154,12 @@ export default function AwardsPage() {
 
             {!periods && !error && (
                 <div aria-label="loading">
-                    <style>{`@keyframes aw-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
                     <div className="flex items-center gap-2 text-xs text-white/70 tracking-[0.06em]">
                         <Loader2 size={13} strokeWidth={1.5} className="animate-spin" />
                         Compute Rating
                     </div>
-                    <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
-                        <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'aw-slide 1.6s ease-in-out infinite alternate' }} />
+                    <div className="mt-3 dd-loading-track">
+                        <div className="dd-loading-slide" />
                     </div>
                     <div className="flex gap-1.5 py-2 mt-2">
                         {[72, 56, 56, 56, 56].map((w, i) => (

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, Loader2, Star } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
+import Chip from '@/components/Chip';
 
 // "これから" tab: upcoming release calendar (next ~45 days).
 // Data lives in upcoming_releases, fed by the weekly collector.
@@ -86,13 +87,13 @@ export default function UpcomingTab() {
         <div className="max-w-3xl mx-auto">
             <div className="flex items-center gap-2 mb-2">
                 <p className="text-xs text-gray-500">今後90日の発売予定 ／ {visible.length}枚</p>
-                <button onClick={() => setFeaturedOnly(!featuredOnly)} className={`ml-auto shrink-0 rounded-full border px-2.5 py-1 text-[11px] transition ${featuredOnly ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/[0.12] bg-white/[0.04] text-white/50 hover:text-white/80'}`}>注目のみ</button>
+                <Chip size="auto" tone="outline" className="ml-auto shrink-0" onClick={() => setFeaturedOnly(!featuredOnly)} active={featuredOnly}>注目のみ</Chip>
             </div>
             <div className="flex gap-1.5 overflow-x-auto py-2 mb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                 {[...groups.entries()].map(([date, items]) => (
-                    <button key={date} onClick={() => jump(date)} className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition ${activeDate === date ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/50 hover:text-white/80'}`}>
+                    <Chip key={date} onClick={() => jump(date)} active={activeDate === date}>
                         {Number(date.slice(5, 7))}/{Number(date.slice(8, 10))}{weekday(date)} <span className={`text-[10px] tabular-nums ${activeDate === date ? 'text-white/65' : 'text-white/35'}`}>{items.length}</span>
-                    </button>
+                    </Chip>
                 ))}
             </div>
             {[...groups.entries()].map(([date, items]) => {

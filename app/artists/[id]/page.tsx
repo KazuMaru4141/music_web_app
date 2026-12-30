@@ -163,12 +163,11 @@ export default function ArtistPage() {
         return (
             <main className="min-h-screen bg-[#171310] text-white p-4">
                 <div className="max-w-3xl mx-auto" aria-label="loading">
-                    <style>{`@keyframes ar-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
                     <div className="flex items-center gap-2 text-xs text-white/60 tracking-[0.06em]">
                         <Loader2 size={13} strokeWidth={1.5} className="animate-spin text-white/50" /> Loading Artist
                     </div>
-                    <div className="mt-3 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
-                        <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'ar-slide 1.6s ease-in-out infinite alternate' }} />
+                    <div className="mt-3 dd-loading-track">
+                        <div className="dd-loading-slide" />
                     </div>
                     <div className="animate-pulse">
                         <div className="mt-4 h-48 rounded-2xl border border-white/[0.06] bg-white/[0.04]" />
