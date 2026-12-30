@@ -46,12 +46,37 @@ class MainActivity : ComponentActivity() {
         val lastAlive = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
             .getLong("last_alive", 0)
         val stale = System.currentTimeMillis() - lastAlive > 60_000
-        if (enabled && (!ScrobblerService.isConnected || stale)) {
-            try {
-                NotificationListenerService.requestRebind(
-                    ComponentName(this, ScrobblerService::class.java))
-            } catch (e: Exception) {
-                // Best effort only; scrobbler state is persisted either way.
+        if (enabled) {
+            // requestRebind() alone is a no-op when the listener is
+            // already bound but idle (last_alive stuck at last night),
+            // and onListenerConnected never fires again, so nothing
+            // rescanned. If the service instance is alive in this
+            // process, scan active sessions directly; otherwise ask
+            // for a rebind and retry once shortly after, in case the
+            // bind lands after this onResume.
+            val revive = Runnable {
+                val svc = ScrobblerService.instance
+                if (svc != null && ScrobblerService.isConnected) {
+                    svc.scanActiveSessions("resume")
+                } else {
+                    try {
+                        NotificationListenerService.requestRebind(
+                            ComponentName(this, ScrobblerService::class.java))
+                        getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+                            .edit()
+                            .putLong("last_rebind_at", System.currentTimeMillis())
+                            .putString("last_rebind_reason",
+                                if (stale) "resume-stale" else "resume")
+                            .apply()
+                    } catch (e: Exception) {
+                        // Best effort only; state is persisted either way.
+                    }
+                }
+            }
+            revive.run()
+            if (!ScrobblerService.isConnected || stale) {
+                android.os.Handler(android.os.Looper.getMainLooper())
+                    .postDelayed(revive, 3_000)
             }
         }
     }
@@ -638,6 +663,18 @@ fun ScrobblerLog(context: Context) {
         if (lastAlive > 0) Text("最終検知: " + timeFmt.format(java.util.Date(lastAlive)))
         val fgsState = key(refresh) { prefs.getString("fgs_state", null) }
         if (fgsState != null) Text("常駐サービス: $fgsState")
+        val connectedAt = key(refresh) { prefs.getLong("listener_connected_at", 0) }
+        if (connectedAt > 0) Text("リスナー接続: " +
+            timeFmt.format(java.util.Date(connectedAt)))
+        val scanAt = key(refresh) { prefs.getLong("last_scan_at", 0) }
+        if (scanAt > 0) Text("最終スキャン: " +
+            timeFmt.format(java.util.Date(scanAt)) + " (" +
+            (prefs.getString("last_scan_reason", "") ?: "") + " / " +
+            (prefs.getString("last_scan_result", "") ?: "") + ")")
+        val rebindAt = key(refresh) { prefs.getLong("last_rebind_at", 0) }
+        if (rebindAt > 0) Text("最終再接続要求: " +
+            timeFmt.format(java.util.Date(rebindAt)) + " (" +
+            (prefs.getString("last_rebind_reason", "") ?: "") + ")")
         Row {
             Button(onClick = {
                 context.startActivity(
