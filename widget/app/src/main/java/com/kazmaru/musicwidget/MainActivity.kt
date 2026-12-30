@@ -1,7 +1,9 @@
 package com.kazmaru.musicwidget
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.service.notification.NotificationListenerService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,6 +32,24 @@ import androidx.lifecycle.LifecycleEventObserver
 val LAUNCHER_TABS = listOf("決済", "金融", "エンタメ", "ツール")
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // If the process was killed (e.g. swiped from recents), the
+        // notification listener may not rebind on its own. Ask the system
+        // to rebind it whenever the settings app comes to the foreground.
+        val enabled = android.provider.Settings.Secure.getString(
+            contentResolver, "enabled_notification_listeners")
+            ?.contains(packageName) == true
+        if (enabled && !ScrobblerService.isConnected) {
+            try {
+                NotificationListenerService.requestRebind(
+                    ComponentName(this, ScrobblerService::class.java))
+            } catch (e: Exception) {
+                // Best effort only; scrobbler state is persisted either way.
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
