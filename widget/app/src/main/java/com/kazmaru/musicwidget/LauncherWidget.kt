@@ -296,31 +296,36 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
         Spacer(GlanceModifier.defaultWeight())
         // Category tabs
         Row(modifier = GlanceModifier.fillMaxWidth()) {
+            // GlanceのRowは子要素10個までしか描画しないため、タブ1つ=1要素にまとめる
+            // （チップ＋Spacerの2要素だと6タブ目=🐾が落ちる）。間隔は外側paddingで作る。
             tabs.forEach { name ->
                 val selected = name == tab
                 Box(
-                    modifier = GlanceModifier.defaultWeight()
-                        .background(ColorProvider(if (selected) FG else CHIP_BG))
-                        .cornerRadius(16.dp)
-                        .clickable(
-                            if (selected) actionRunCallback<OpenSettingsAction>()
-                            else actionRunCallback<SetLauncherTabAction>(
-                                actionParametersOf(ActionParameters.Key<String>("tab") to name)
+                    modifier = GlanceModifier.defaultWeight().padding(horizontal = 3.dp),
+                ) {
+                    Box(
+                        modifier = GlanceModifier.fillMaxWidth()
+                            .background(ColorProvider(if (selected) FG else CHIP_BG))
+                            .cornerRadius(16.dp)
+                            .clickable(
+                                if (selected) actionRunCallback<OpenSettingsAction>()
+                                else actionRunCallback<SetLauncherTabAction>(
+                                    actionParametersOf(ActionParameters.Key<String>("tab") to name)
+                                )
+                            )
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            name,
+                            style = TextStyle(
+                                color = ColorProvider(if (selected) Color(0xFF26221E) else FG),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
                             )
                         )
-                        .padding(vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        name,
-                        style = TextStyle(
-                            color = ColorProvider(if (selected) Color(0xFF26221E) else FG),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    )
+                    }
                 }
-                Spacer(GlanceModifier.width(6.dp))
             }
         }
         Spacer(GlanceModifier.height(10.dp))
