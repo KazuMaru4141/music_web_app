@@ -32,9 +32,9 @@ import kotlin.math.min
 /**
  * 「のびるコロンボ＆ココア」シーン描画。
  *
- * 犬そのものの描画は [DogRenderer] に分離してある（現在は [CanvasDogRenderer]）。
- * ここは背景（雪の広場）と2匹の配置・ごきげんエフェクトだけを担当するので、
- * B案（3パーツPNG素材）へ差し替えるときは renderer を替えるだけでよい。
+ * 犬そのものの描画は [DogRenderer] に分離してある（現在はB案の [SpriteDogRenderer]、
+ * A案の [CanvasDogRenderer] はフォールバックとして残してある）。
+ * ここは背景（晴れた野原）と2匹の配置・ごきげんエフェクトだけを担当する。
  * 文字は描かず、表示側（Glance / Compose）に任せる。
  *
  * - コロンボ先輩: 上のレーン。最初から長めで安定感。
@@ -45,7 +45,7 @@ fun drawNobiruDogsBitmap(
     steps: Int,
     width: Int = 800,
     height: Int = 420,
-    renderer: DogRenderer = CanvasDogRenderer,
+    renderer: DogRenderer = SpriteDogRenderer,
 ): Bitmap {
     val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
@@ -95,30 +95,37 @@ private fun paint(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 }
 
 private fun drawPlaza(canvas: Canvas, w: Float, h: Float) {
-    // 空（淡い水色のグラデーション）
+    // 空（晴れた水色のグラデーション）
     val sky = Paint().apply {
         shader = LinearGradient(
             0f, 0f, 0f, h * 0.68f,
-            Color.rgb(168, 205, 226), Color.rgb(216, 236, 243),
+            Color.rgb(126, 190, 232), Color.rgb(205, 235, 248),
             Shader.TileMode.CLAMP,
         )
     }
     canvas.drawRect(0f, 0f, w, h * 0.68f, sky)
-    // 雪の地面
-    canvas.drawRect(0f, h * 0.68f, w, h, paint(Color.rgb(238, 246, 242)))
-    // 太陽
-    canvas.drawCircle(w * 0.88f, h * 0.16f, h * 0.075f, paint(Color.rgb(255, 240, 176)))
+    // 遠くの山（雪をかぶった緑の山）
+    drawMountain(canvas, w * 0.06f, h * 0.68f, h * 0.34f)
+    drawMountain(canvas, w * 0.94f, h * 0.68f, h * 0.40f)
+    drawMountain(canvas, w * 0.82f, h * 0.68f, h * 0.26f)
+    // 緑の草原
+    val grass = Paint().apply {
+        shader = LinearGradient(
+            0f, h * 0.68f, 0f, h,
+            Color.rgb(150, 205, 110), Color.rgb(105, 175, 85),
+            Shader.TileMode.CLAMP,
+        )
+    }
+    canvas.drawRect(0f, h * 0.68f, w, h, grass)
+    // 太陽（右上）
+    canvas.drawCircle(w * 0.88f, h * 0.16f, h * 0.075f, paint(Color.rgb(255, 224, 130)))
     // 雲
-    val cloud = paint(Color.argb(220, 255, 255, 255))
+    val cloud = paint(Color.argb(235, 255, 255, 255))
     canvas.drawOval(RectF(w * 0.06f, h * 0.08f, w * 0.30f, h * 0.20f), cloud)
     canvas.drawOval(RectF(w * 0.16f, h * 0.05f, w * 0.38f, h * 0.18f), cloud)
     canvas.drawOval(RectF(w * 0.52f, h * 0.12f, w * 0.72f, h * 0.22f), cloud)
-    // 木（雪をかぶった三角）
-    drawTree(canvas, w * 0.05f, h * 0.68f, h * 0.34f)
-    drawTree(canvas, w * 0.94f, h * 0.68f, h * 0.40f)
-    drawTree(canvas, w * 0.82f, h * 0.68f, h * 0.26f)
-    // フェンス
-    val fence = paint(Color.rgb(176, 141, 107))
+    // 木のフェンス
+    val fence = paint(Color.rgb(160, 120, 82))
     val fenceY = h * 0.60f
     canvas.drawRect(0f, fenceY, w, fenceY + h * 0.018f, fence)
     canvas.drawRect(0f, fenceY + h * 0.055f, w, fenceY + h * 0.073f, fence)
@@ -127,35 +134,40 @@ private fun drawPlaza(canvas: Canvas, w: Float, h: Float) {
         canvas.drawRect(fx, fenceY - h * 0.02f, fx + w * 0.012f, fenceY + h * 0.09f, fence)
         fx += w * 0.075f
     }
-    // 地面の足あと（うっすら）
-    val print = paint(Color.argb(70, 160, 185, 195))
-    var px = w * 0.08f
+    // 草の房（うっすら）
+    val tuft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(120, 70, 140, 60)
+        style = Paint.Style.STROKE
+        strokeWidth = h * 0.008f
+        strokeCap = Paint.Cap.ROUND
+    }
+    var px = w * 0.05f
     var flip = false
-    while (px < w * 0.95f) {
-        val py = h * (if (flip) 0.93f else 0.965f)
-        canvas.drawOval(RectF(px, py, px + w * 0.02f, py + h * 0.02f), print)
+    while (px < w * 0.97f) {
+        val py = h * (if (flip) 0.94f else 0.975f)
+        canvas.drawLine(px, py, px - w * 0.008f, py - h * 0.035f, tuft)
+        canvas.drawLine(px + w * 0.01f, py, px + w * 0.012f, py - h * 0.045f, tuft)
+        canvas.drawLine(px + w * 0.02f, py, px + w * 0.028f, py - h * 0.032f, tuft)
         px += w * 0.055f
         flip = !flip
     }
 }
 
-private fun drawTree(canvas: Canvas, cx: Float, baseY: Float, treeH: Float) {
-    val trunk = paint(Color.rgb(110, 79, 55))
-    canvas.drawRect(cx - treeH * 0.03f, baseY - treeH * 0.12f, cx + treeH * 0.03f, baseY, trunk)
-    val green = paint(Color.rgb(96, 138, 116))
-    val snow = paint(Color.rgb(245, 250, 248))
+private fun drawMountain(canvas: Canvas, cx: Float, baseY: Float, treeH: Float) {
+    val green = paint(Color.rgb(96, 150, 110))
+    val snow = paint(Color.rgb(250, 252, 250))
     val path = Path().apply {
         moveTo(cx, baseY - treeH)
-        lineTo(cx - treeH * 0.30f, baseY - treeH * 0.08f)
-        lineTo(cx + treeH * 0.30f, baseY - treeH * 0.08f)
+        lineTo(cx - treeH * 0.55f, baseY)
+        lineTo(cx + treeH * 0.55f, baseY)
         close()
     }
     canvas.drawPath(path, green)
     // 雪の帽子
     val cap = Path().apply {
         moveTo(cx, baseY - treeH)
-        lineTo(cx - treeH * 0.13f, baseY - treeH * 0.60f)
-        lineTo(cx + treeH * 0.13f, baseY - treeH * 0.60f)
+        lineTo(cx - treeH * 0.20f, baseY - treeH * 0.64f)
+        lineTo(cx + treeH * 0.20f, baseY - treeH * 0.64f)
         close()
     }
     canvas.drawPath(cap, snow)
