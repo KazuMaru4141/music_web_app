@@ -831,12 +831,11 @@ export default function NowPlaying() {
     if (loading) {
         return (
             <div aria-label="loading" className="p-3 min-[560px]:p-6 bg-[#1c1714] rounded-2xl min-[560px]:rounded-3xl border border-transparent sm:border-white/[0.06] max-w-lg min-[560px]:max-w-5xl mx-auto w-full">
-                <style>{`@keyframes np-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
                 <div className="flex items-center gap-2 text-[11px] text-white/60 tracking-[0.06em]">
                     <Loader2 size={13} strokeWidth={1.5} className="animate-spin text-white/50" /> Syncing Playback
                 </div>
-                <div className="mt-2 h-[2px] overflow-hidden rounded-full bg-white/[0.08]">
-                    <div className="h-full w-1/3 rounded-full bg-amber-200/40" style={{ animation: 'np-slide 1.6s ease-in-out infinite alternate' }} />
+                <div className="mt-2 dd-loading-track">
+                    <div className="dd-loading-slide" />
                 </div>
                 <div className="animate-pulse">
                     <div className="mt-3 flex gap-3">

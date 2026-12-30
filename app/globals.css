@@ -1,22 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* DeepDive design tokens (docs/specs/design-system.md).
+     Values match the matte-minimal palette already rendered. */
+  --background: #171310;
+  --foreground: #ededed;
+  --dd-bg: #171310;
+  --dd-gold: #f5b942;
+  --dd-text-strong: rgb(255 255 255 / 0.95);
+  --dd-text: rgb(255 255 255 / 0.7);
+  --dd-text-dim: rgb(255 255 255 / 0.5);
+  --dd-text-faint: rgb(255 255 255 / 0.4);
+  --dd-surface: rgb(255 255 255 / 0.04);
+  --dd-surface-strong: rgb(255 255 255 / 0.1);
+  --dd-border: rgb(255 255 255 / 0.1);
+  --dd-border-strong: rgb(255 255 255 / 0.25);
+  --dd-border-active: rgb(255 255 255 / 0.5);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-dd-bg: var(--dd-bg);
+  --color-dd-gold: var(--dd-gold);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
@@ -67,6 +80,39 @@ body {
   .home-stats-slot { display: flex; flex: 1; min-width: 0; justify-content: center; overflow: hidden; }
   .home-section { flex: 1; min-height: 0; overflow: hidden; }
   .home-np { height: 100%; min-height: 0; }
+}
+
+/* Keyboard focus standard (design-system.md section 7) */
+:focus-visible {
+  outline: 2px solid var(--dd-gold);
+  outline-offset: 2px;
+}
+
+/* Loading slide bar: shared by NowPlaying / awards / artists / ReportTab
+   (formerly np-slide / aw-slide / ar-slide / st-slide copies). */
+@keyframes dd-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.dd-loading-track {
+  height: 2px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.08);
+}
+.dd-loading-slide {
+  height: 100%;
+  width: 33.333333%;
+  border-radius: 9999px;
+  background: rgb(253 230 138 / 0.4);
+  animation: dd-slide 1.6s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-loading-slide,
+  .animate-fade-in-up {
+    animation: none;
+  }
 }
 
 /* matte-minimal preview redeploy trigger */

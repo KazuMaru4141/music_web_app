@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import AlbumTankButton from '@/components/AlbumTankButton';
+import Chip from '@/components/Chip';
 
 const FAVORITES = [
     { id: 57424, name: 'The Militia Group' },
@@ -59,8 +60,8 @@ export default function LabelTab() {
                 ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                <button onClick={() => setUnheardOnly(!unheardOnly)} className={`rounded-full border px-2.5 py-1 text-[11px] transition ${unheardOnly ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/80'}`}>未聴のみ</button>
-                <button onClick={() => setSpotifyOnly(!spotifyOnly)} className={`rounded-full border px-2.5 py-1 text-[11px] transition ${spotifyOnly ? 'border-white/50 bg-white/10 text-white/95' : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/80'}`}>Spotifyで聴ける盤のみ</button>
+                <Chip size="auto" tone="soft" onClick={() => setUnheardOnly(!unheardOnly)} active={unheardOnly}>未聴のみ</Chip>
+                <Chip size="auto" tone="soft" onClick={() => setSpotifyOnly(!spotifyOnly)} active={spotifyOnly}>Spotifyで聴ける盤のみ</Chip>
                 </div>
             </div>
             {loading && <div className="flex items-center gap-2 text-gray-300 text-sm"><Loader2 size={16} className="animate-spin" /> Discogsから掘ってるよ…</div>}
