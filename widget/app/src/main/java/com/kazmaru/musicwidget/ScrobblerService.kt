@@ -1,7 +1,14 @@
 package com.kazmaru.musicwidget
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -19,6 +26,9 @@ class ScrobblerService : NotificationListenerService() {
         // MainActivity uses it to request a rebind only when needed
         // (fresh process after being killed, or listener disconnected).
         @Volatile var isConnected = false
+        private const val FGS_NOTIFICATION_ID = 4711
+        private const val FGS_CHANNEL_ID = "scrobbler_fgs"
+        private const val FGS_GRACE_MS = 90_000L
     }
 
     private var controller: MediaController? = null
@@ -34,6 +44,8 @@ class ScrobblerService : NotificationListenerService() {
     private var confirmed = false
     private var maxPosition: Long = 0
     private var isPlaying = false
+    private var fgsActive = false
+    private var fgsTrackKey: String? = null
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -44,6 +56,95 @@ class ScrobblerService : NotificationListenerService() {
                 handler.postDelayed(this, 5_000)
             }
         }
+    }
+
+    // Plan B: while music is playing, promote this already-bound listener
+    // service to a foreground service (mediaPlayback) so the process is
+    // not frozen/killed with the screen off. Promoting an existing bound
+    // service avoids the Android 12+ background FGS-start restrictions
+    // that a separate startForegroundService() call would hit. After
+    // playback stops, keep it for a grace period so track gaps and
+    // brief pauses do not flicker the notification.
+    private val stopFgsRunnable = Runnable { stopForegroundService() }
+
+    private fun updateForegroundState(playing: Boolean) {
+        if (playing) {
+            handler.removeCallbacks(stopFgsRunnable)
+            startForegroundService()
+        } else if (fgsActive) {
+            handler.removeCallbacks(stopFgsRunnable)
+            handler.postDelayed(stopFgsRunnable, FGS_GRACE_MS)
+        }
+    }
+
+    private fun startForegroundService() {
+        val key = sessionKey
+        if (fgsActive && key == fgsTrackKey) return
+        try {
+            val notification = buildFgsNotification()
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(FGS_NOTIFICATION_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(FGS_NOTIFICATION_ID, notification)
+            }
+            fgsActive = true
+            fgsTrackKey = key
+            setFgsState("active")
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException: fall back to
+            // Plan A behavior (wall-clock credit) and record for diagnosis.
+            Log.w("Scrobbler", "startForeground failed", e)
+            fgsActive = false
+            setFgsState("error: " + e.javaClass.simpleName)
+        }
+    }
+
+    private fun stopForegroundService() {
+        handler.removeCallbacks(stopFgsRunnable)
+        if (!fgsActive) return
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (e: Exception) {
+            Log.w("Scrobbler", "stopForeground failed", e)
+        }
+        fgsActive = false
+        fgsTrackKey = null
+        setFgsState("stopped")
+    }
+
+    private fun setFgsState(state: String) {
+        getSharedPreferences("scrobbler", Context.MODE_PRIVATE).edit()
+            .putString("fgs_state", state)
+            .putLong("fgs_state_at", System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun buildFgsNotification(): Notification {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(FGS_CHANNEL_ID) == null) {
+            manager.createNotificationChannel(NotificationChannel(
+                FGS_CHANNEL_ID, "スクロブル記録",
+                NotificationManager.IMPORTANCE_LOW).apply {
+                description = "再生中にスクロブルを記録するための常駐通知"
+                setShowBadge(false)
+            })
+        }
+        val openIntent = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val track = listOf(currentArtist, currentTitle)
+            .filter { it.isNotEmpty() }.joinToString(" - ")
+        return Notification.Builder(this, FGS_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("🎧 スクロブル記録中")
+            .setContentText(track.ifEmpty { "再生を検知しています" })
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
     }
 
     private val callback = object : MediaController.Callback() {
@@ -92,6 +193,7 @@ class ScrobblerService : NotificationListenerService() {
     }
 
     private fun cleanup() {
+        stopForegroundService()
         handler.removeCallbacks(ticker)
         sessionsListener?.let {
             val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -102,6 +204,8 @@ class ScrobblerService : NotificationListenerService() {
     }
 
     private fun detach() {
+        // No Spotify session: start the grace countdown to drop the FGS.
+        updateForegroundState(false)
         handler.removeCallbacks(ticker)
         // Persist instead of finishing: after a rebind / process restart the
         // same track may resume and continue this session. If a different
@@ -264,6 +368,12 @@ class ScrobblerService : NotificationListenerService() {
         val key = "$artist|$title"
         markAlive()
 
+        // Keep the process alive while playing (Plan B). On track change
+        // the notification text is refreshed via fgsTrackKey mismatch;
+        // sessionKey is still the previous track here, so use the new key
+        // by updating after the session switch below as well.
+        updateForegroundState(playing)
+
         val rewound = key == sessionKey && position < 5_000 &&
             (lastPosition > 60_000 || accumulatedMs > 30_000)
 
@@ -326,6 +436,7 @@ class ScrobblerService : NotificationListenerService() {
             lastPosition = position
             checkConfirm()
             persistSession()
+            if (playing) startForegroundService()
             return
         }
         if (playing && lastTick > 0) {
