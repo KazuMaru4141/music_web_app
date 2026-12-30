@@ -58,6 +58,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // FGS常駐通知用（Android 13+）。未許可でもサービス自体は動くが
+        // 通知が見えないので、初回起動時に一度だけ許可を求める。
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4711)
+        }
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -628,6 +636,8 @@ fun ScrobblerLog(context: Context) {
         val lastAlive = key(refresh) { prefs.getLong("last_alive", 0) }
         Text(if (enabled) "通知アクセス: ON" else "通知アクセス: OFF（許可してね）")
         if (lastAlive > 0) Text("最終検知: " + timeFmt.format(java.util.Date(lastAlive)))
+        val fgsState = key(refresh) { prefs.getString("fgs_state", null) }
+        if (fgsState != null) Text("常駐サービス: $fgsState")
         Row {
             Button(onClick = {
                 context.startActivity(
