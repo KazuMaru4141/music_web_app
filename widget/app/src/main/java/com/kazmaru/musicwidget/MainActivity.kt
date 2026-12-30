@@ -40,7 +40,13 @@ class MainActivity : ComponentActivity() {
         val enabled = android.provider.Settings.Secure.getString(
             contentResolver, "enabled_notification_listeners")
             ?.contains(packageName) == true
-        if (enabled && !ScrobblerService.isConnected) {
+        // Also rebind when the listener claims to be connected but has
+        // not ticked for a while (frozen with screen off): isConnected
+        // alone misses that state, and reopening the app must revive it.
+        val lastAlive = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+            .getLong("last_alive", 0)
+        val stale = System.currentTimeMillis() - lastAlive > 60_000
+        if (enabled && (!ScrobblerService.isConnected || stale)) {
             try {
                 NotificationListenerService.requestRebind(
                     ComponentName(this, ScrobblerService::class.java))

@@ -103,11 +103,11 @@ class ScrobblerService : NotificationListenerService() {
 
     private fun detach() {
         handler.removeCallbacks(ticker)
-        lastTick = 0
         // Persist instead of finishing: after a rebind / process restart the
         // same track may resume and continue this session. If a different
-        // track starts instead, tick() logs the persisted session as skipped.
+        // track starts instead, tick() re-evaluates the persisted session.
         persistSession()
+        lastTick = 0
         controller?.unregisterCallback(callback)
         controller = null
         sessionKey = null
@@ -133,6 +133,9 @@ class ScrobblerService : NotificationListenerService() {
             .putString("sess_album", currentAlbum)
             .putLong("sess_duration", currentDuration)
             .putLong("sess_saved_at", System.currentTimeMillis())
+            .putLong("sess_last_position", lastPosition)
+            .putLong("sess_last_tick_at", lastTick)
+            .putBoolean("sess_playing", isPlaying)
             .apply()
     }
 
@@ -143,11 +146,23 @@ class ScrobblerService : NotificationListenerService() {
             .remove("sess_max_position").remove("sess_title")
             .remove("sess_artist").remove("sess_album")
             .remove("sess_duration").remove("sess_saved_at")
+            .remove("sess_last_position").remove("sess_last_tick_at")
+            .remove("sess_playing")
             .apply()
     }
 
     private fun attach(c: MediaController) {
-        if (controller?.sessionToken == c.sessionToken) return
+        if (controller?.sessionToken == c.sessionToken) {
+            // Same controller, but the ticker may have died while the
+            // process was frozen (screen off). Tick now and make sure the
+            // ticker is scheduled again.
+            tick()
+            if (c.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                handler.removeCallbacks(ticker)
+                handler.postDelayed(ticker, 5_000)
+            }
+            return
+        }
         controller?.unregisterCallback(callback)
         controller = c
         c.registerCallback(callback)
@@ -156,6 +171,77 @@ class ScrobblerService : NotificationListenerService() {
             handler.removeCallbacks(ticker)
             handler.postDelayed(ticker, 5_000)
         }
+    }
+
+    // Wall-clock credit for the interval since the last observation.
+    // Screen-off freezes can make tick gaps minutes long; credit the
+    // elapsed time only as far as the playback position actually
+    // advanced, so pauses during the gap are not credited and seek
+    // jumps (position advances without time passing) earn nothing extra.
+    private fun intervalCredit(fromTickAt: Long, fromPosition: Long,
+                               toAt: Long, toPosition: Long): Long {
+        if (fromTickAt <= 0) return 0
+        val wallDelta = toAt - fromTickAt
+        if (wallDelta <= 0) return 0
+        val posDelta = toPosition - fromPosition
+        if (posDelta <= 0) return 0
+        return minOf(wallDelta, posDelta)
+    }
+
+    private fun thresholdFor(durationMs: Long): Long? {
+        val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+        val minMs = prefs.getInt("min_duration_sec", 30) * 1000L
+        val maxMs = prefs.getInt("max_duration_min", 20) * 60_000L
+        if (durationMs !in minMs..maxMs) return null
+        val percent = prefs.getInt("confirm_percent", 50)
+        val capMs = prefs.getInt("confirm_cap_min", 4) * 60_000L
+        return minOf(durationMs * percent / 100, capMs)
+    }
+
+    // Re-evaluate a persisted session whose track ended while we were
+    // gone (process killed / frozen with screen off). The previous
+    // track's end is back-calculated from the current track's position
+    // (now - currentPosition); credit is capped at the unplayed
+    // remainder, so a skipped track (short span) is not confirmed.
+    private fun settlePersistedSession(now: Long, currentPosition: Long) {
+        val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+        val savedKey = prefs.getString("sess_key", null) ?: return
+        val savedAccumulated = prefs.getLong("sess_accumulated_ms", 0)
+        val savedDuration = prefs.getLong("sess_duration", 0)
+        val savedConfirmed = prefs.getBoolean("sess_confirmed", false)
+        if (!savedConfirmed) {
+            var played = savedAccumulated
+            val savedTickAt = prefs.getLong("sess_last_tick_at", 0)
+            val savedPosition = prefs.getLong("sess_last_position", 0)
+            if (prefs.getBoolean("sess_playing", false) && savedTickAt > 0) {
+                val prevEnd = now - currentPosition
+                val remaining = (savedDuration - savedPosition).coerceAtLeast(0)
+                val credit = (prevEnd - savedTickAt).coerceIn(0, remaining + 2_000)
+                played += credit
+                if (savedDuration > 0) played = minOf(played, savedDuration)
+            }
+            val threshold = thresholdFor(savedDuration)
+            val alreadyConfirmed = prefs.getString("last_confirmed_key", null) == savedKey &&
+                now - prefs.getLong("last_confirmed_at", 0) < maxOf(savedDuration, 60_000L)
+            if (threshold != null && played >= threshold && !alreadyConfirmed) {
+                prefs.edit()
+                    .putString("last_confirmed_key", savedKey)
+                    .putLong("last_confirmed_at", now)
+                    .apply()
+                writeLog("completed", prefs.getLong("sess_start", 0),
+                    prefs.getString("sess_title", "") ?: "",
+                    prefs.getString("sess_artist", "") ?: "",
+                    prefs.getString("sess_album", "") ?: "",
+                    savedDuration, played)
+            } else if (played > 5_000) {
+                writeLog("skipped", prefs.getLong("sess_start", 0),
+                    prefs.getString("sess_title", "") ?: "",
+                    prefs.getString("sess_artist", "") ?: "",
+                    prefs.getString("sess_album", "") ?: "",
+                    savedDuration, played)
+            }
+        }
+        clearPersistedSession()
     }
 
     private fun tick() {
@@ -182,9 +268,19 @@ class ScrobblerService : NotificationListenerService() {
             (lastPosition > 60_000 || accumulatedMs > 30_000)
 
         if (key != sessionKey || rewound) {
-            if (playing && lastTick > 0) {
-                // settle previous track time before switching
-                accumulatedMs += (now - lastTick).coerceIn(0, 10_000)
+            if (sessionKey != null && lastTick > 0) {
+                // Settle the previous track before switching. Ticks may
+                // have been frozen (screen off) while it played out, so
+                // back-calculate its end from the new track's position
+                // and credit up to the unplayed remainder.
+                val prevEnd = if (rewound) now else now - position
+                val remaining = (currentDuration - lastPosition).coerceAtLeast(0)
+                val credit = (prevEnd - lastTick).coerceIn(0, remaining + 2_000)
+                accumulatedMs += credit
+                if (currentDuration > 0) {
+                    accumulatedMs = minOf(accumulatedMs, currentDuration)
+                    maxPosition = minOf(currentDuration, lastPosition + credit)
+                }
             }
             checkConfirm()
             finishSession()
@@ -198,27 +294,26 @@ class ScrobblerService : NotificationListenerService() {
             val replayed = position < 5_000 && savedMaxPosition > 60_000
             val fresh = now - savedAt < maxOf(duration, 900_000L)
             val restore = !rewound && !replayed && fresh && savedKey == key
-            if (!restore && savedKey != null && sessionKey == null &&
-                !prefs0.getBoolean("sess_confirmed", false) &&
-                prefs0.getLong("sess_accumulated_ms", 0) > 5_000) {
+            if (!restore && savedKey != null && sessionKey == null) {
                 // Previous session ended while we were gone and a different
-                // (or replayed) track is playing now: log it as skipped.
-                writeLog(
-                    "skipped",
-                    prefs0.getLong("sess_start", 0),
-                    prefs0.getString("sess_title", "") ?: "",
-                    prefs0.getString("sess_artist", "") ?: "",
-                    prefs0.getString("sess_album", "") ?: "",
-                    prefs0.getLong("sess_duration", 0),
-                    prefs0.getLong("sess_accumulated_ms", 0),
-                )
-                clearPersistedSession()
+                // (or replayed) track is playing now: re-evaluate it from
+                // wall-clock span instead of blindly logging it as skipped.
+                settlePersistedSession(now, position)
             }
             sessionKey = key
             sessionStart = if (restore) {
                 prefs0.getLong("sess_start", now).takeIf { it > 0 } ?: now
             } else now
-            accumulatedMs = if (restore) prefs0.getLong("sess_accumulated_ms", 0) else 0
+            accumulatedMs = if (restore) {
+                var acc = prefs0.getLong("sess_accumulated_ms", 0)
+                if (prefs0.getBoolean("sess_playing", false)) {
+                    acc += intervalCredit(
+                        prefs0.getLong("sess_last_tick_at", 0),
+                        prefs0.getLong("sess_last_position", 0),
+                        now, position)
+                }
+                if (duration > 0) minOf(acc, duration) else acc
+            } else 0
             // Dedupe: same track already confirmed recently (e.g. app reopened)
             confirmed = (restore && prefs0.getBoolean("sess_confirmed", false)) ||
                 (!rewound && !replayed &&
@@ -234,7 +329,10 @@ class ScrobblerService : NotificationListenerService() {
             return
         }
         if (playing && lastTick > 0) {
-            accumulatedMs += (now - lastTick).coerceIn(0, 10_000)
+            accumulatedMs += intervalCredit(lastTick, lastPosition, now, position)
+            if (currentDuration > 0) {
+                accumulatedMs = minOf(accumulatedMs, currentDuration)
+            }
         }
         lastTick = if (playing) now else 0
         lastPosition = position
@@ -246,12 +344,8 @@ class ScrobblerService : NotificationListenerService() {
 
     private fun checkConfirm() {
         val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
-        val minMs = prefs.getInt("min_duration_sec", 30) * 1000L
-        val maxMs = prefs.getInt("max_duration_min", 20) * 60_000L
-        if (!confirmed && currentDuration in minMs..maxMs) {
-            val percent = prefs.getInt("confirm_percent", 50)
-            val capMs = prefs.getInt("confirm_cap_min", 4) * 60_000L
-            val threshold = minOf(currentDuration * percent / 100, capMs)
+        val threshold = thresholdFor(currentDuration)
+        if (!confirmed && threshold != null) {
             if (accumulatedMs >= threshold || (isPlaying && accumulatedMs >= 10_000 && maxPosition >= threshold)) {
                 confirmed = true
                 prefs.edit()
