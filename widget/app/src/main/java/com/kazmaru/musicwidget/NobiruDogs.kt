@@ -30,58 +30,63 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.min
 
 /**
- * 「のびるコロンボ＆ココア」描画プロトタイプ。
+ * 「のびるコロンボ＆ココア」シーン描画。
  *
- * 歩数に応じて2匹の胴が伸びる1枚絵を Canvas で描く。
- * Glance ウィジェットからもそのまま呼べるよう、描画関数自体は
- * Compose に依存しない。文字は描かず、表示側（Glance / Compose）に任せる。
+ * 犬そのものの描画は [DogRenderer] に分離してある（現在は [CanvasDogRenderer]）。
+ * ここは背景（雪の広場）と2匹の配置・ごきげんエフェクトだけを担当するので、
+ * B案（3パーツPNG素材）へ差し替えるときは renderer を替えるだけでよい。
+ * 文字は描かず、表示側（Glance / Compose）に任せる。
  *
- * - コロンボ先輩: レッドのミニチュアダックス。最初から長めで安定感。
- * - ココア: 黒茶のチワックス子犬。小さめだが伸び率が大きく、追いつこうとする。
+ * - コロンボ先輩: 上のレーン。最初から長めで安定感。
+ * - ココア: 下のレーン。小さめだが伸び率が大きく、追いつこうとする。
  * - 10,000歩以上でごきげんエフェクトが出て、胴は右端を突き抜けていく。
  */
-fun drawNobiruDogsBitmap(steps: Int, width: Int = 800, height: Int = 420): Bitmap {
+fun drawNobiruDogsBitmap(
+    steps: Int,
+    width: Int = 800,
+    height: Int = 420,
+    renderer: DogRenderer = CanvasDogRenderer,
+): Bitmap {
     val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     val w = width.toFloat()
     val h = height.toFloat()
     // 10,000歩で 1.0。12,000歩まで描くので上限は 1.2。
-    val p = min(steps.coerceAtLeast(0), 12_000) / 10_000f
-    val happy = steps >= 10_000
+    val stretch = min(steps.coerceAtLeast(0), 12_000) / 10_000f
+    val mood = if (steps >= 10_000) DogMood.HAPPY else DogMood.NORMAL
 
     drawPlaza(canvas, w, h)
 
-    // コロンボ先輩（上のレーン）
-    val colomboLen = w * (0.22f + 0.48f * p)
-    drawDog(
-        canvas = canvas,
-        startX = w * 0.13f,
-        centerY = h * 0.58f,
-        bodyLen = colomboLen,
-        bodyH = h * 0.105f,
-        bodyColor = Color.rgb(168, 91, 50),   // #a85b32
-        headColor = Color.rgb(185, 106, 58),
-        earColor = Color.rgb(124, 63, 34),
-        snoutColor = Color.rgb(138, 74, 40),
-        happy = happy,
+    // bounds: 左端=しっぽ側の基準、縦中心=胴の中心。高さは胴高の換算基準。
+    renderer.draw(
+        canvas,
+        DogDrawSpec(
+            id = DogId.COLOMBO,
+            stretch = stretch,
+            bounds = RectF(w * 0.13f, h * 0.58f - h * 0.175f, w * 0.13f + w, h * 0.58f + h * 0.175f),
+            mood = mood,
+        ),
     )
-    // ココア（下のレーン、小さめ・伸び率大きめ）
-    val cocoaLen = w * (0.14f + 0.55f * p)
-    drawDog(
-        canvas = canvas,
-        startX = w * 0.13f,
-        centerY = h * 0.82f,
-        bodyLen = cocoaLen,
-        bodyH = h * 0.085f,
-        bodyColor = Color.rgb(58, 42, 36),    // #3a2a24
-        headColor = Color.rgb(70, 49, 41),
-        earColor = Color.rgb(43, 30, 25),
-        snoutColor = Color.rgb(138, 90, 54),  // 茶のマズル
-        happy = happy,
+    renderer.draw(
+        canvas,
+        DogDrawSpec(
+            id = DogId.COCOA,
+            stretch = stretch,
+            bounds = RectF(w * 0.13f, h * 0.82f - h * 0.175f, w * 0.13f + w, h * 0.82f + h * 0.175f),
+            mood = mood,
+        ),
     )
 
-    if (happy) drawHappyEffects(canvas, w, h)
+    if (mood == DogMood.HAPPY) drawHappyEffects(canvas, w, h)
     return bmp
+}
+
+// 100歩バケット単位のBitmapキャッシュ（ウィジェット再描画のたびに描き直さない）。
+private val nobiruBitmapCache = java.util.concurrent.ConcurrentHashMap<Int, Bitmap>()
+
+fun nobiruDogsBitmapCached(steps: Int): Bitmap {
+    val bucket = (steps.coerceAtLeast(0) / 100) * 100
+    return nobiruBitmapCache.getOrPut(bucket) { drawNobiruDogsBitmap(bucket) }
 }
 
 private fun paint(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -154,84 +159,6 @@ private fun drawTree(canvas: Canvas, cx: Float, baseY: Float, treeH: Float) {
         close()
     }
     canvas.drawPath(cap, snow)
-}
-
-private fun drawDog(
-    canvas: Canvas,
-    startX: Float,
-    centerY: Float,
-    bodyLen: Float,
-    bodyH: Float,
-    bodyColor: Int,
-    headColor: Int,
-    earColor: Int,
-    snoutColor: Int,
-    happy: Boolean,
-) {
-    val body = paint(bodyColor)
-    val top = centerY - bodyH / 2f
-    val bottom = centerY + bodyH / 2f
-    val headCx = startX + bodyLen
-    val headR = bodyH * 0.72f
-
-    // しっぽ（左端から斜め上へ。ごきげんだと少し上がる）
-    val tail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = earColor
-        style = Paint.Style.STROKE
-        strokeWidth = bodyH * 0.20f
-        strokeCap = Paint.Cap.ROUND
-    }
-    val tailLift = if (happy) bodyH * 1.15f else bodyH * 0.75f
-    canvas.drawLine(startX + bodyH * 0.1f, centerY, startX - bodyH * 0.75f, centerY - tailLift, tail)
-
-    // 脚（前後の2本だけ見せる）
-    val leg = paint(earColor)
-    val legW = bodyH * 0.30f
-    val legH = bodyH * 0.55f
-    canvas.drawRoundRect(
-        RectF(startX + bodyH * 0.35f, bottom - legH * 0.3f, startX + bodyH * 0.35f + legW, bottom + legH),
-        legW / 2f, legW / 2f, leg,
-    )
-    canvas.drawRoundRect(
-        RectF(headCx - bodyH * 0.55f, bottom - legH * 0.3f, headCx - bodyH * 0.55f + legW, bottom + legH),
-        legW / 2f, legW / 2f, leg,
-    )
-
-    // 胴体
-    canvas.drawRoundRect(
-        RectF(startX, top, headCx, bottom),
-        bodyH / 2f, bodyH / 2f, body,
-    )
-
-    // 頭
-    canvas.drawCircle(headCx, centerY - bodyH * 0.18f, headR, paint(headColor))
-    // 耳（垂れ耳）
-    canvas.drawOval(
-        RectF(
-            headCx - headR * 0.85f, centerY - bodyH * 0.95f,
-            headCx - headR * 0.05f, centerY + bodyH * 0.45f,
-        ),
-        paint(earColor),
-    )
-    // マズル
-    canvas.drawOval(
-        RectF(
-            headCx + headR * 0.35f, centerY - bodyH * 0.28f,
-            headCx + headR * 1.45f, centerY + bodyH * 0.30f,
-        ),
-        paint(snoutColor),
-    )
-    // 鼻
-    canvas.drawCircle(headCx + headR * 1.32f, centerY - bodyH * 0.02f, bodyH * 0.13f, paint(Color.rgb(36, 24, 18)))
-    // 目
-    canvas.drawCircle(headCx + headR * 0.38f, centerY - bodyH * 0.42f, bodyH * 0.11f, paint(Color.rgb(36, 24, 18)))
-    // ほっぺ（ごきげん時だけ）
-    if (happy) {
-        canvas.drawCircle(
-            headCx + headR * 0.15f, centerY + bodyH * 0.08f, bodyH * 0.20f,
-            paint(Color.argb(110, 240, 150, 140)),
-        )
-    }
 }
 
 private fun drawHappyEffects(canvas: Canvas, w: Float, h: Float) {

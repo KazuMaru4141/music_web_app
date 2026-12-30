@@ -10,6 +10,7 @@ import android.graphics.Paint
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.layout.size
+import androidx.glance.layout.ContentScale
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -188,8 +189,9 @@ class LauncherWidget : GlanceAppWidget() {
                 .getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
                 ?.takeIf { it.isNotEmpty() }
                 ?: DEFAULT_CATEGORIES.keys.toList()
-            val tab = prefs[TAB_KEY]?.takeIf { it in tabs } ?: tabs.first()
-            LauncherBody(context, tab, tabs)
+            val allTabs = if ("🐾" in tabs) tabs else tabs + "🐾"
+            val tab = prefs[TAB_KEY]?.takeIf { it in allTabs } ?: allTabs.first()
+            LauncherBody(context, tab, allTabs, prefs)
         }
     }
 }
@@ -247,7 +249,7 @@ class SetLauncherTabAction : ActionCallback {
 }
 
 @Composable
-private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEFAULT_CATEGORIES.keys.toList()) {
+private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEFAULT_CATEGORIES.keys.toList(), prefs: Preferences? = null) {
     val skinPrefs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
     val alpha = skinPrefs.getFloat("skin_alpha", 0.8f).coerceIn(0f, 1f)
     val corner = skinPrefs.getFloat("skin_corner", 24f).coerceIn(0f, 48f)
@@ -257,6 +259,9 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
             .cornerRadius(corner.dp)
             .padding(12.dp)
     ) {
+        if (tab == "🐾") {
+            NobiruTab(prefs)
+        } else {
         // App grid: 4 per row
         val columns = skinPrefs.getInt("grid_columns", 5).coerceIn(3, 7)
         val saved = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
@@ -287,6 +292,7 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
             Spacer(GlanceModifier.height(8.dp))
         }
 
+        }
         Spacer(GlanceModifier.defaultWeight())
         // Category tabs
         Row(modifier = GlanceModifier.fillMaxWidth()) {
@@ -353,6 +359,57 @@ internal fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) 
                     style = TextStyle(color = ColorProvider(FG), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 )
             }
+        }
+    }
+}
+
+/**
+ * 🐾タブ: のびるコロンボ＆ココア。
+ * 画像は100歩バケット単位でキャッシュしたBitmap、歩数表示はGlanceテキスト。
+ * タップで前面アクティビティ経由の歩数更新（StepsRefreshActivity）。
+ */
+@Composable
+private fun NobiruTab(prefs: Preferences?) {
+    val steps = prefs?.get(NOBIRU_STEPS_KEY)
+    val updated = prefs?.get(NOBIRU_UPDATED_KEY)
+    val message = prefs?.get(NOBIRU_MESSAGE_KEY)
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        Box(
+            modifier = GlanceModifier.fillMaxWidth()
+                .cornerRadius(16.dp)
+                .clickable(actionStartActivity<StepsRefreshActivity>()),
+        ) {
+            Image(
+                provider = ImageProvider(nobiruDogsBitmapCached(steps ?: 0)),
+                contentDescription = "のびるコロンボとココア（タップで歩数更新）",
+                contentScale = ContentScale.FillBounds,
+                modifier = GlanceModifier.fillMaxWidth().height(150.dp).cornerRadius(16.dp),
+            )
+        }
+        Spacer(GlanceModifier.height(8.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            Text(
+                when {
+                    steps == null -> "🐾 タップで歩数を読み込むよ"
+                    steps >= 10_000 -> "🐾 ${steps}歩：1万歩達成！2匹ともごきげん"
+                    else -> "🐾 ${steps}歩：あと${10_000 - steps}歩で1万歩"
+                },
+                style = TextStyle(color = ColorProvider(FG), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            if (updated != null) {
+                Text(
+                    updated,
+                    style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp),
+                )
+            }
+        }
+        if (message != null) {
+            Spacer(GlanceModifier.height(4.dp))
+            Text(
+                message,
+                style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp),
+            )
         }
     }
 }
