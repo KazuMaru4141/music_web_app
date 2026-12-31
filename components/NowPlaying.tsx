@@ -503,25 +503,14 @@ export default function NowPlaying() {
         setTimeout(() => setRatingFlash(false), 300);
 
         // Optimistic UI update for album tracks and score
-        const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
         const updatedAlbumTracks = currentTrack.album_tracks?.map((t: any) =>
             t.id === currentTrack.id ? { ...t, rating: star } : t
         ) || [];
 
-        let totalPoints = 0;
-        const includedTracks = updatedAlbumTracks.filter((t: any) => !t.excluded);
-        includedTracks.forEach((t: any) => {
-            totalPoints += trackPoints[t.rating] || 0;
-        });
-        const newAlbumScore = includedTracks.length > 0
-            ? parseFloat((totalPoints / Math.max(updatedAlbumTracks.length - (updatedAlbumTracks.length - includedTracks.length), includedTracks.length)).toFixed(1))
-            : 0;
-
         setTrack((prev: any) => prev && prev.id === currentTrack.id ? {
             ...prev,
             rating: star,
-            album_tracks: updatedAlbumTracks,
-            album_score: newAlbumScore
+            album_tracks: updatedAlbumTracks
         } : prev);
 
         const isAutoNext = autoNextRef.current;
@@ -538,6 +527,10 @@ export default function NowPlaying() {
                 body: JSON.stringify({ track: currentTrack, rating: star })
             });
             if (!res.ok) throw new Error(`like failed: ${res.status}`);
+            const likeData = await res.json().catch(() => null);
+            if (likeData && typeof likeData.album_score === 'number') {
+                setTrack((prev: any) => prev && prev.id === currentTrack.id ? { ...prev, album_score: likeData.album_score } : prev);
+            }
 
             // Auto-next after rating
             if (isAutoNext) {
