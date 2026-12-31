@@ -458,11 +458,11 @@ export async function updateAlbumScore(albumId: string): Promise<number | null> 
     included.forEach(t => {
         totalPoints += trackPoints[t.rating] || 0;
     });
-    // Denominator: total_tracks, but never less than the registered song
-    // count (deluxe-edition songs merged into a standard album must not
-    // inflate the score). Fall back to the song count when total_tracks
-    // is unknown (minimal registration) so a score is still computed.
-    const denominator = Math.max((album.total_tracks || 0) - excludedCount, included.length);
+    // Denominator per spec: max(total_tracks - excluded, rated count).
+    // Registered-but-unrated songs (e.g. bonus tracks merged in from
+    // another edition when rating) must not drag the score down.
+    const ratedCount = included.filter(t => (t.rating || 0) > 0).length;
+    const denominator = Math.max((album.total_tracks || 0) - excludedCount, ratedCount);
     if (denominator <= 0) return null;
     const score = Math.round((totalPoints * 100) / denominator) / 100;
 
