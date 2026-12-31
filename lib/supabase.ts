@@ -260,11 +260,9 @@ export async function saveLikedSong(
         }
 
         // Update album score
-        if (storedAlbumId) {
-            await updateAlbumScore(storedAlbumId);
-        }
+        const albumScore = storedAlbumId ? await updateAlbumScore(storedAlbumId) : null;
 
-        return { status: 'updated' };
+        return { status: 'updated', albumScore };
     } else {
         // NEW SONG CASE
 
@@ -330,8 +328,8 @@ export async function saveLikedSong(
                 if (albumTracks && albumTracks.length > 0) {
                     await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, canonTitleSet);
                 }
-                await updateAlbumScore(resolvedAlbumId);
-                return { status: 'updated' };
+                const albumScore = await updateAlbumScore(resolvedAlbumId);
+                return { status: 'updated', albumScore };
             }
         }
 
@@ -380,11 +378,9 @@ export async function saveLikedSong(
         }
 
         // 4. Update album score
-        if (resolvedAlbumId) {
-            await updateAlbumScore(resolvedAlbumId);
-        }
+        const albumScore = resolvedAlbumId ? await updateAlbumScore(resolvedAlbumId) : null;
 
-        return { status: 'added' };
+        return { status: 'added', albumScore };
     }
 }
 
@@ -434,7 +430,7 @@ async function saveAlbumTracksByTitle(
 /**
  * Calculate and update album score based on track ratings
  */
-export async function updateAlbumScore(albumId: string) {
+export async function updateAlbumScore(albumId: string): Promise<number | null> {
     const { data: album, error: albumError } = await supabase
         .from('albums')
         .select('total_tracks')
@@ -442,7 +438,7 @@ export async function updateAlbumScore(albumId: string) {
         .single();
     if (albumError || !album) {
         if (albumError) console.error('Album score: album fetch error:', albumError);
-        return;
+        return null;
     }
 
     const { data: tracks, error: tracksError } = await supabase
@@ -452,7 +448,7 @@ export async function updateAlbumScore(albumId: string) {
     if (tracksError || !tracks) {
         // Never overwrite a good score with 0 on a transient fetch failure
         console.error('Album score: songs fetch error:', tracksError);
-        return;
+        return null;
     }
 
     const trackPoints: Record<number, number> = { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
@@ -467,7 +463,7 @@ export async function updateAlbumScore(albumId: string) {
     // inflate the score). Fall back to the song count when total_tracks
     // is unknown (minimal registration) so a score is still computed.
     const denominator = Math.max((album.total_tracks || 0) - excludedCount, included.length);
-    if (denominator <= 0) return;
+    if (denominator <= 0) return null;
     const score = Math.round((totalPoints * 100) / denominator) / 100;
 
     const { error } = await supabase
@@ -475,7 +471,11 @@ export async function updateAlbumScore(albumId: string) {
         .update({ score, saved_at: new Date().toISOString() })
         .eq('id', albumId);
 
-    if (error) console.error('Album score update error:', error);
+    if (error) {
+        console.error('Album score update error:', error);
+        return null;
+    }
+    return score;
 }
 
 /**
