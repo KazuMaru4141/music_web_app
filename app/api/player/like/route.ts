@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        return NextResponse.json({ success: true, sheet: sheetResult.status, spotify: spotifyResult });
+        return NextResponse.json({ success: true, sheet: sheetResult.status, spotify: spotifyResult, album_score: (sheetResult as any).albumScore ?? null });
 
     } catch (error) {
         console.error("Like API Error:", error);
