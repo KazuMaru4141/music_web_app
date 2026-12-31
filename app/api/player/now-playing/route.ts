@@ -204,7 +204,7 @@ export async function GET(req: NextRequest) {
             included.forEach(t => {
                 totalPoints += trackPoints[t.rating] || 0;
             });
-            const denom = Math.max((item.album.total_tracks || 0) - (albumTracksWithRatings.length - included.length), included.length);
+            const denom = Math.max((item.album.total_tracks || 0) - (albumTracksWithRatings.length - included.length), included.filter(t => (t.rating || 0) > 0).length);
             albumScore = denom > 0 ? (totalPoints / denom) : 0;
         }
 
