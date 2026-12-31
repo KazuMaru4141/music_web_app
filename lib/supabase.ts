@@ -78,6 +78,17 @@ export function normalizeTrackTitle(text: string | null | undefined): string {
         const tag = normalizeAlbumTitle(m[1] || m[2] || '');
         if (tag && !/remaster|deluxe|explicit|clean/.test(tag)) tags.push(tag);
     }
+    // Dash tails carry version tags too ("Grace Kelly - Acoustic"):
+    // keep them so the acoustic take is not the standard track.
+    // Remaster/deluxe tails stay dropped, matching the bracket rule.
+    const dash = String(text).toLowerCase().indexOf(' - ');
+    if (dash >= 0) {
+        const tail = normalizeAlbumTitle(String(text).slice(dash + 3));
+        if (tail && /acoustic|demo|remix|live|version|edit|mix|bonus|radio|single|mono|stereo|instrumental|karaoke/.test(tail)
+            && !/remaster|deluxe|explicit|clean/.test(tail)) {
+            tags.push(tail);
+        }
+    }
     return tags.length ? `${base}|${tags.join('|')}` : base;
 }
 
