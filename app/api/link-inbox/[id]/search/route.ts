@@ -3,15 +3,26 @@ import { isXPostUrl } from '@/lib/link-inbox/parse';
 import {
     checkLinkInboxAuth,
     fetchXPostMetadata,
+    findRowBySpotifyId,
     getLinkInboxRow,
+    pickAutoResolveCandidate,
     searchCandidates,
     updateLinkInboxRow,
+    type LinkInboxCandidate,
+    type LinkInboxRow,
 } from '@/lib/link-inbox/server';
 
-// POST /api/link-inbox/:id/search  { query? }
+// POST /api/link-inbox/:id/search  { query?, auto_only? }
 // Spotify candidate search for one unresolved row (album first, track
 // as fallback; track first when the source was a track link).
 // Results are stored in candidates. No retries on quota errors.
+// When the top candidate matches artist + album exactly (strict,
+// see parse.ts isAutoResolvableCandidate) the row is auto-confirmed
+// and the response carries auto_resolved: true. Tank stays manual.
+// auto_only evaluates already-stored candidates without a Spotify
+// call (list-open check for rows searched before auto-resolve, or
+// whose share-time search failed); candidates stored before the
+// album_type field existed fall through to one fresh search.
 export async function POST(
     req: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -53,16 +64,75 @@ export async function POST(
         if (!query || /^https?:\/\//i.test(query)) {
             return NextResponse.json({ error: '検索クエリがありません' }, { status: 400 });
         }
+
+        const source = {
+            artist: row.artist_name,
+            title: (patch.title as string | undefined) || row.title,
+            searchQuery: query,
+            releaseDate: row.release_date,
+        };
+
+        // Confirm + persist when the top candidate is an exact match
+        // and no other row already holds that Spotify id (duplicate
+        // rows are never created by auto-resolve).
+        const tryAutoResolve = async (
+            candidates: LinkInboxCandidate[]
+        ): Promise<LinkInboxRow | null> => {
+            const auto = pickAutoResolveCandidate(source, candidates);
+            if (!auto) return null;
+            const dup = await findRowBySpotifyId(auto.id, id);
+            if (dup) return null;
+            return updateLinkInboxRow(id, {
+                ...patch,
+                candidates,
+                search_query: query,
+                spotify_id: auto.id,
+                spotify_type: 'album',
+                unsupported_reason: null,
+                title: auto.name,
+                artist_name: auto.artist,
+                image_url: auto.image,
+                release_date: auto.release_date,
+            });
+        };
+
+        // Stored candidates with album_type can be judged offline.
+        const stored = row.candidates || [];
+        if (
+            body?.auto_only &&
+            stored.length > 0 &&
+            stored[0].album_type !== undefined
+        ) {
+            const item = await tryAutoResolve(stored);
+            return NextResponse.json({
+                item: item || row,
+                candidates: stored,
+                auto_resolved: !!item,
+            });
+        }
+
         const result = await searchCandidates(query, row.candidate_type);
         if ('error' in result) {
             return NextResponse.json({ error: result.error }, { status: result.status });
+        }
+        const autoItem = await tryAutoResolve(result.candidates);
+        if (autoItem) {
+            return NextResponse.json({
+                item: autoItem,
+                candidates: result.candidates,
+                auto_resolved: true,
+            });
         }
         const item = await updateLinkInboxRow(id, {
             ...patch,
             candidates: result.candidates,
             search_query: query,
         });
-        return NextResponse.json({ item, candidates: result.candidates });
+        return NextResponse.json({
+            item,
+            candidates: result.candidates,
+            auto_resolved: false,
+        });
     } catch (error: any) {
         console.error('Link inbox search failed:', error);
         return NextResponse.json({ error: error?.message || 'search failed' }, { status: 500 });

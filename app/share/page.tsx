@@ -45,6 +45,7 @@ function ShareInner() {
                 if (!res.ok) throw new Error(data.error || '保存に失敗しました');
                 if (data.restored) setMessage('スルー済みから戻したよ');
                 else if (data.duplicate) setMessage('既にあるよ');
+                else if (data.auto_resolved) setMessage('保存したよ（自動確定）');
                 else setMessage('保存したよ');
             })
             .catch((e) => {
