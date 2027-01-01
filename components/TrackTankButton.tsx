@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import { Plus, Check, Loader2 } from 'lucide-react';
 
-// Per-track "go to album tank" button for the This Album list in
-// NowPlaying. Adds exactly this track to AlbumTank via
+// Per-track "go to pick tank" button for the This Album list in
+// NowPlaying. Adds exactly this track to PickTank via
 // POST /api/album-tank { track_ids: [id] } (track mode: explicit
 // picks are added as-is, even when already rated; tracks already
-// in AlbumTank are skipped server-side and reported back).
+// in PickTank are skipped server-side and reported back).
 export default function TrackTankButton({
     trackId,
     className,
@@ -27,7 +27,7 @@ export default function TrackTankButton({
                 body: JSON.stringify({ track_ids: [trackId] }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || 'AlbumTank failed');
+            if (!res.ok) throw new Error(data.error || 'PickTank failed');
             const result = (data.results || [])[0];
             if (result?.status === 'added') {
                 setState('done');
@@ -37,7 +37,7 @@ export default function TrackTankButton({
             }
         } catch (e: any) {
             setState('idle');
-            alert(`AlbumTankに追加できませんでした: ${e.message}`);
+            alert(`PickTankに追加できませんでした: ${e.message}`);
         }
     };
 
@@ -46,7 +46,7 @@ export default function TrackTankButton({
             onClick={onClick}
             disabled={state === 'busy'}
             className={className}
-            title="go to album tank（この曲をAlbumTankへ）"
+            title="go to pick tank（この曲をPickTankへ）"
         >
             {state === 'busy' ? (
                 <Loader2 size={16} className="animate-spin" />

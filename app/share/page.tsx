@@ -13,6 +13,7 @@ function ShareInner() {
     const params = useSearchParams();
     const [message, setMessage] = useState('');
     const [failed, setFailed] = useState(false);
+    const [importUrl, setImportUrl] = useState('');
     const sentRef = useRef(false);
 
     useEffect(() => {
@@ -28,6 +29,18 @@ function ShareInner() {
 
         if (!title && !text && !url) {
             setMessage('中身がなかったよ');
+            return;
+        }
+
+        // Playlist share: route to the import preview instead of
+        // saving an unsupported row (phase 1.5).
+        const shared = `${title} ${text} ${url}`;
+        const playlistMatch =
+            shared.match(/https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?playlist\/[A-Za-z0-9]+/) ||
+            shared.match(/spotify:playlist:[A-Za-z0-9]+/);
+        if (playlistMatch) {
+            setImportUrl(playlistMatch[0]);
+            setMessage('プレイリストだね。取り込みプレビューで確認して');
             return;
         }
 
@@ -68,6 +81,14 @@ function ShareInner() {
                 </>
             )}
             <div className="flex gap-2 mt-2">
+                {importUrl && (
+                    <Link
+                        href={`/discover?tab=inbox&import=${encodeURIComponent(importUrl)}`}
+                        className="px-3 py-1.5 rounded-full border border-emerald-200/25 bg-emerald-950/60 text-xs text-emerald-100/90 hover:bg-emerald-950/80 transition"
+                    >
+                        取り込みプレビューを開く
+                    </Link>
+                )}
                 <Link
                     href="/discover?tab=inbox"
                     className="px-3 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition"

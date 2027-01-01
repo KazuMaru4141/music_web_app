@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Ban, CheckSquare, ExternalLink, EyeOff, Loader2, Play, Plus, Search, Square, Trash2 } from 'lucide-react';
+import { Ban, CheckSquare, ExternalLink, EyeOff, ListPlus, Loader2, MoreHorizontal, Play, Plus, Search, Square, Trash2, X } from 'lucide-react';
+import { TANKS, originDetailName, originLineLabel, otherTank, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
 
 // Unified inbox (DIVE > Inbox). One list for every origin: shared
 // links plus machine-ingested rows (persona / playlist / watch /
 // apple / playlist_manual), filtered by origin chips. Confirmed
-// Spotify rows can go straight to AlbumTank; unresolved rows show
+// Spotify rows go to PickTank / CatchTank by origin (phase 1.5);
+// unresolved rows show
 // Spotify candidates. Candidate search + strict auto-resolve run
 // lazily on view, at most 10 rows per view, stopping on quota
 // errors; Tank add stays manual.
@@ -65,6 +67,15 @@ export default function LinkInboxTab({
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [bulkBusy, setBulkBusy] = useState(false);
     const autoSearchedRef = useRef<Set<string>>(new Set());
+    const [menuRowId, setMenuRowId] = useState<string | null>(null);
+    const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const longPressedRef = useRef(false);
+    // Playlist manual import sheet (phase 1.5)
+    const [importOpen, setImportOpen] = useState(false);
+    const [importUrl, setImportUrl] = useState('');
+    const [importPreview, setImportPreview] = useState<any | null>(null);
+    const [importBusy, setImportBusy] = useState(false);
+    const [importError, setImportError] = useState('');
 
     const reportCount = useCallback(
         (rows: any[], tanked: Record<string, string>) => {
@@ -98,6 +109,18 @@ export default function LinkInboxTab({
     }, [onPendingCountChange, origin]);
 
     useEffect(() => { load(); }, [load]);
+
+    // Shared playlist link (/share -> /discover?tab=inbox&import=<url>):
+    // open the import sheet prefilled and preview right away.
+    useEffect(() => {
+        const param = new URLSearchParams(window.location.search).get('import');
+        if (param) {
+            setImportUrl(param);
+            setImportOpen(true);
+            void runImportPreview(param);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         if (!toast) return;
@@ -161,11 +184,16 @@ export default function LinkInboxTab({
         return () => { cancelled = true; };
     }, [items, patchItem, load]);
 
-    const onTank = async (row: any) => {
+    const onTank = async (row: any, tankOverride?: TankKind) => {
         if (busyId) return;
         setBusyId(row.id);
+        setMenuRowId(null);
         try {
-            const data = await postJson(`/api/link-inbox/${row.id}/tank`);
+            const data = await postJson(
+                `/api/link-inbox/${row.id}/tank`,
+                tankOverride ? { tank: tankOverride } : {}
+            );
+            const tankName = data.tank_name || TANKS[tankForOrigins(row.origin_kinds, row.sources)].name;
             const label = data.zero_unrated
                 ? '未再生0曲（追加なし）'
                 : data.already
@@ -181,11 +209,11 @@ export default function LinkInboxTab({
                 message: data.zero_unrated
                     ? '未再生の追加対象がありませんでした'
                     : data.already
-                      ? 'すでにAlbumTankに入っています'
-                      : `AlbumTankに${data.added}曲追加しました`,
+                      ? `すでに${tankName}に入っています`
+                      : `${tankName}に${data.added}曲追加しました`,
             });
         } catch (e: any) {
-            alert(`AlbumTankに追加できませんでした: ${e.message}`);
+            alert(`Tankに追加できませんでした: ${e.message}`);
         } finally {
             setBusyId(null);
         }
@@ -359,8 +387,14 @@ export default function LinkInboxTab({
             const data = await postJson('/api/inbox/bulk', { action, ids: targetIds });
             if (action === 'tank') {
                 const failed = (data.results || []).filter((r: any) => r.outcome === 'error');
+                const pick = data.tanks?.pick;
+                const catchTank = data.tanks?.catch;
+                const breakdown = [
+                    pick?.tanked ? `PickTank ${pick.tanked}件` : null,
+                    catchTank?.tanked ? `CatchTank ${catchTank.tanked}件` : null,
+                ].filter(Boolean).join(' ／ ');
                 setToast({
-                    message: `Tankへ${data.tanked ?? 0}件（${data.total_added ?? 0}曲）${failed.length ? ` ／ 失敗${failed.length}件` : ''}`,
+                    message: `Tankへ${data.tanked ?? 0}件（${data.total_added ?? 0}曲）${breakdown ? ` ／ ${breakdown}` : ''}${failed.length ? ` ／ 失敗${failed.length}件` : ''}`,
                 });
             } else {
                 setToast({ message: `${data.dismissed ?? 0}件をスルーしました` });
@@ -408,6 +442,58 @@ export default function LinkInboxTab({
         }
     };
 
+    const runImportPreview = async (url: string) => {
+        if (!url.trim() || importBusy) return;
+        setImportBusy(true);
+        setImportError('');
+        setImportPreview(null);
+        try {
+            const data = await postJson('/api/inbox/import-playlist', {
+                url: url.trim(),
+                dry_run: true,
+            });
+            setImportPreview(data);
+        } catch (e: any) {
+            setImportError(e.message || 'プレビューに失敗しました');
+        } finally {
+            setImportBusy(false);
+        }
+    };
+
+    const onImportConfirm = async () => {
+        if (!importPreview?.items?.length || importBusy) return;
+        setImportBusy(true);
+        setImportError('');
+        try {
+            const data = await postJson('/api/inbox/import-playlist', {
+                playlist_id: importPreview.playlist_id,
+                playlist_name: importPreview.playlist_name,
+                items: importPreview.items,
+            });
+            const c = data.counts || {};
+            setToast({
+                message: `取り込み完了：新規${c.created ?? 0}件${c.merged ? ` ／ 合体${c.merged}件` : ''}${c.dismissed_kept ? ` ／ スルー済み${c.dismissed_kept}件はそのまま` : ''}${c.already_tanked ? ` ／ Tank済み${c.already_tanked}件` : ''}`,
+            });
+            setImportOpen(false);
+            setImportPreview(null);
+            setImportUrl('');
+            setOrigin('playlist_manual');
+            load();
+        } catch (e: any) {
+            setImportError(e.message || '取り込みに失敗しました');
+        } finally {
+            setImportBusy(false);
+        }
+    };
+
+    const openImport = (url = '') => {
+        setImportUrl(url);
+        setImportPreview(null);
+        setImportError('');
+        setImportOpen(true);
+        if (url) void runImportPreview(url);
+    };
+
     const renderRow = (row: any) => {
         const confirmed = !!row.spotify_id && (row.spotify_type === 'album' || row.spotify_type === 'track');
         const unsupported = !!row.unsupported_reason;
@@ -416,9 +502,12 @@ export default function LinkInboxTab({
         const kinds: string[] = Array.isArray(row.origin_kinds) && row.origin_kinds.length > 0
             ? row.origin_kinds
             : [row.origin_kind || 'link'];
-        const detailLabel = row.origin_detail && !kinds.includes('link') ? row.origin_detail : null;
+        const originLine = originLineLabel(kinds.includes('link') ? null : row.origin_detail, row.reason);
+        const routedTank = tankForOrigins(row.origin_kinds, row.sources);
+        const altTank = otherTank(routedTank);
+        const isPlaylistRow = row.spotify_type === 'playlist';
         return (
-            <div key={row.id} className="py-2.5 border-b border-white/[0.06] last:border-b-0">
+            <div key={row.id} className="relative py-2.5 border-b border-white/[0.06] last:border-b-0">
                 <div className="flex items-center gap-3">
                     {selectMode && !tanked && (
                         <button
@@ -491,9 +580,9 @@ export default function LinkInboxTab({
                                 </span>
                             )}
                         </span>
-                        {(detailLabel || row.reason) && (
+                        {originLine && (
                             <span className="mt-0.5 block text-[11px] leading-snug text-white/40">
-                                {[detailLabel, row.reason].filter(Boolean).join(' ／ ')}
+                                {originLine}
                             </span>
                         )}
                     </span>
@@ -511,13 +600,50 @@ export default function LinkInboxTab({
                         )}
                         {confirmed && !tanked && (
                             <button
-                                onClick={() => onTank(row)}
+                                onClick={() => {
+                                    if (longPressedRef.current) {
+                                        longPressedRef.current = false;
+                                        return;
+                                    }
+                                    void onTank(row);
+                                }}
+                                onPointerDown={() => {
+                                    longPressedRef.current = false;
+                                    longPressRef.current = setTimeout(() => {
+                                        longPressedRef.current = true;
+                                        setMenuRowId(row.id);
+                                    }, 550);
+                                }}
+                                onPointerUp={() => {
+                                    if (longPressRef.current) clearTimeout(longPressRef.current);
+                                }}
+                                onPointerLeave={() => {
+                                    if (longPressRef.current) clearTimeout(longPressRef.current);
+                                }}
+                                onContextMenu={(e) => e.preventDefault()}
                                 disabled={busyId !== null}
-                                aria-label="AlbumTankへ"
-                                title="AlbumTankへ"
-                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition disabled:opacity-40"
+                                aria-label={`${TANKS[routedTank].name}へ`}
+                                title={`${TANKS[routedTank].name}へ（長押しで振り分け先変更）`}
+                                className="flex min-h-8 items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] px-2 text-[11px] text-white/60 hover:text-white/90 transition disabled:opacity-40"
                             >
-                                {busyId === row.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                                {busyId === row.id ? (
+                                    <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                    <>
+                                        <Plus size={13} />
+                                        {routedTank === 'pick' ? 'Pick' : 'Catch'}
+                                    </>
+                                )}
+                            </button>
+                        )}
+                        {confirmed && !tanked && (
+                            <button
+                                onClick={() => setMenuRowId(menuRowId === row.id ? null : row.id)}
+                                aria-label="その他の操作"
+                                title="その他の操作"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
+                            >
+                                <MoreHorizontal size={14} />
                             </button>
                         )}
                         {!tanked && (
@@ -557,6 +683,39 @@ export default function LinkInboxTab({
                     </span>
                 </div>
 
+                {menuRowId === row.id && confirmed && !tanked && (
+                    <div className="absolute right-0 top-11 z-30 min-w-44 rounded-xl border border-white/15 bg-[#26221e] p-1 shadow-xl">
+                        <button
+                            onClick={() => void onTank(row, routedTank)}
+                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-white/85 hover:bg-white/[0.07] transition"
+                        >
+                            {TANKS[routedTank].name}へ追加
+                        </button>
+                        <button
+                            onClick={() => void onTank(row, altTank)}
+                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-white/85 hover:bg-white/[0.07] transition"
+                        >
+                            別Tankへ追加（{TANKS[altTank].name}）
+                        </button>
+                        <button
+                            onClick={() => setMenuRowId(null)}
+                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-white/45 hover:bg-white/[0.07] transition"
+                        >
+                            閉じる
+                        </button>
+                    </div>
+                )}
+                {isPlaylistRow && (
+                    <div className="mt-2 ml-[60px]">
+                        <button
+                            onClick={() => openImport(row.source_url || `https://open.spotify.com/playlist/${row.spotify_id}`)}
+                            className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[11px] text-white/70 hover:text-white/95 transition"
+                        >
+                            <ListPlus size={13} />
+                            プレイリストを取り込む
+                        </button>
+                    </div>
+                )}
                 {!confirmed && !unsupported && (
                     <div className="mt-2 ml-[60px]">
                         {Array.isArray(row.candidates) && row.candidates.length > 0 && (
@@ -629,7 +788,7 @@ export default function LinkInboxTab({
     const groups: { key: string; label: string; rows: any[] }[] = [];
     for (const row of items) {
         const week = row.origin_week || null;
-        const detail = origin === 'persona' ? row.origin_detail || null : null;
+        const detail = origin === 'persona' ? originDetailName(row.origin_detail) : null;
         const key = `${week || 'none'}|${detail || ''}`;
         const label = week
             ? `${week}週${detail ? ` ／ ${detail}` : ''}`
@@ -647,6 +806,13 @@ export default function LinkInboxTab({
                         候補を選ぶとTankへ
                         {items.length > 0 ? ` ／ ${items.length}件` : ''}
                     </p>
+                    <button
+                        onClick={() => openImport()}
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition"
+                    >
+                        <ListPlus size={12} />
+                        プレイリストから取り込む
+                    </button>
                     <button
                         onClick={() => {
                             setSelectMode((prev) => !prev);
@@ -756,6 +922,76 @@ export default function LinkInboxTab({
                     </div>
                 )}
             </div>
+
+            {importOpen && (
+                <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" role="dialog" aria-label="プレイリストから取り込む">
+                    <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-white/15 bg-[#1d1915] p-4 pb-6 sm:rounded-2xl">
+                        <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-bold">プレイリストから取り込む</p>
+                            <button
+                                onClick={() => setImportOpen(false)}
+                                aria-label="閉じる"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-white/50 hover:text-white/90 transition"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-white/45">
+                            Spotifyプレイリストのリンクを貼ると、中身のアルバムを抽出してInboxへ入れます。投入前に内訳を確認できます。
+                        </p>
+                        <div className="mt-3 flex items-center gap-2">
+                            <input
+                                value={importUrl}
+                                onChange={(e) => {
+                                    setImportUrl(e.target.value);
+                                    setImportPreview(null);
+                                }}
+                                placeholder="https://open.spotify.com/playlist/…"
+                                className="h-9 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs text-white/85 placeholder:text-white/30 outline-none"
+                            />
+                            <button
+                                onClick={() => void runImportPreview(importUrl)}
+                                disabled={importBusy || !importUrl.trim()}
+                                className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] px-3 text-xs text-white/85 hover:text-white transition disabled:opacity-40"
+                            >
+                                {importBusy ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
+                                プレビュー
+                            </button>
+                        </div>
+                        {importError && <p className="mt-3 text-xs text-red-300">{importError}</p>}
+                        {importPreview?.official_unreadable && (
+                            <p className="mt-3 rounded-xl border border-amber-200/25 bg-amber-950/40 px-3 py-2.5 text-xs leading-relaxed text-amber-100/85">
+                                {importPreview.message}
+                            </p>
+                        )}
+                        {importPreview && !importPreview.official_unreadable && (
+                            <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-white/65">
+                                <p className="text-sm font-bold text-white/90">{importPreview.playlist_name}</p>
+                                <p className="mt-1 tabular-nums">
+                                    {importPreview.tracks_total}曲 → {importPreview.albums_total}枚
+                                    （新規{importPreview.counts?.new ?? 0}枚 ／ 既知{importPreview.counts?.known ?? 0}枚）
+                                </p>
+                                <p className="tabular-nums text-white/45">
+                                    除外：Tank済み{importPreview.counts?.excluded_tanked ?? 0} ／
+                                    スルー済み{importPreview.counts?.excluded_dismissed ?? 0} ／
+                                    single・EP・compilation{importPreview.counts?.excluded_non_album ?? 0}
+                                    {(importPreview.counts?.truncated ?? 0) > 0
+                                        ? ` ／ 上限500枚を超えた${importPreview.counts.truncated}枚`
+                                        : ''}
+                                </p>
+                                <button
+                                    onClick={() => void onImportConfirm()}
+                                    disabled={importBusy || !(importPreview.items?.length > 0)}
+                                    className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-emerald-200/25 bg-emerald-950/60 text-xs font-bold text-emerald-100/90 hover:bg-emerald-950/80 transition disabled:opacity-40"
+                                >
+                                    {importBusy ? <Loader2 size={13} className="animate-spin" /> : <ListPlus size={13} />}
+                                    {importPreview.items?.length ?? 0}枚をInboxへ入れる
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {toast && (
                 <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#26221e] border border-white/20 shadow-xl">

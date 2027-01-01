@@ -1,18 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { supabase } from '@/lib/supabase';
+import { TANKS } from '@/lib/link-inbox/unified';
 
 // POST /api/playlist-cleanup { dry_run?: boolean } (default true)
 // Daily cleanup for auto-generated listening playlists
-// (DailyBlend / RecentNotRated / RecentFeatured; AlbumTank excluded).
+// (DailyBlend / RecentNotRated / RecentFeatured; Tanks excluded).
 // Removes tracks that were played after being added (>24h old), or that
-// are already in AlbumTank. Unheard tracks not in Tank are never removed.
+// are already in PickTank or CatchTank (phase 1.5: both Tanks count as
+// "in Tank", so CatchTank picks do not linger here for a second listen).
+// Unheard tracks not in Tank are never removed.
 const TARGETS = [
     { name: 'DailyBlend', id: '3froBa03Iq2n9QrBfcTfgL' },
     { name: 'RecentNotRated', id: '6Vhjo1N45ciwBWorczP9e5' },
     { name: 'RecentFeatured', id: '38oF3oTWsjjL0nTENu7VbL' },
 ];
-const ALBUM_TANK_ID = '6rLNo5wRAXwDSzyGwQQRsB';
 const MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_REMOVALS = 300;
 
@@ -71,7 +73,10 @@ export async function POST(req: NextRequest) {
         if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
         spotifyApi.setAccessToken(token);
 
-        const tankIds = new Set((await fetchItems(ALBUM_TANK_ID)).map((i) => i.trackId));
+        const tankIds = new Set<string>();
+        for (const tank of [TANKS.pick, TANKS.catch]) {
+            for (const item of await fetchItems(tank.playlistId)) tankIds.add(item.trackId);
+        }
         const now = Date.now();
         const playlists: any[] = [];
         let budget = MAX_REMOVALS;

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 // POST /api/player/queue  { album_id } or { track_id }
 // Adds tracks to the Spotify playback queue. For an album, queues up to
 // the top 3 popular tracks (>= 1 minute), same selection spirit as
-// AlbumTank. Used by the home-screen widget.
+// PickTank. Used by the home-screen widget.
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {

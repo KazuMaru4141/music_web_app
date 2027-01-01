@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Mic, Check, Loader2 } from 'lucide-react';
 
 // "go to artist tank" button for the NowPlaying deck.
-// Adds the top-3 popular unrated tracks of the given artist to AlbumTank
+// Adds the top-3 popular unrated tracks of the given artist to PickTank
 // via POST /api/artist-tank (>= 1 min, no duplicates, unrated only).
 //
 // Usage in components/NowPlaying.tsx, next to <AlbumTankButton />:
@@ -43,7 +43,7 @@ export default function ArtistTankButton({
             }
         } catch (e: any) {
             setState('idle');
-            alert(`AlbumTankに追加できませんでした: ${e.message}`);
+            alert(`PickTankに追加できませんでした: ${e.message}`);
         }
     };
 
@@ -52,7 +52,7 @@ export default function ArtistTankButton({
             onClick={onClick}
             disabled={state === 'busy'}
             className={className}
-            title="go to artist tank（アーティストの人気上位3曲をAlbumTankへ）"
+            title="go to artist tank（アーティストの人気上位3曲をPickTankへ）"
         >
             {state === 'busy' ? (
                 <Loader2 size={18} className="animate-spin" />

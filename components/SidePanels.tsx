@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 const PLAYLISTS = [
-  { name: 'AlbumTank', id: '6rLNo5wRAXwDSzyGwQQRsB' },
+  { name: 'PickTank', id: '6rLNo5wRAXwDSzyGwQQRsB' },
+  { name: 'CatchTank', id: '5Cnz7cbqCvN9uvB48wZKr6' },
   { name: 'DailyBlend', id: '3froBa03Iq2n9QrBfcTfgL' },
   { name: 'RecentNotRated', id: '6Vhjo1N45ciwBWorczP9e5' },
   { name: 'RecentFeatured', id: '38oF3oTWsjjL0nTENu7VbL' },
@@ -85,7 +86,7 @@ export default function SidePanels() {
         <span className="block truncate text-xs opacity-60">{t.artist}{t.album ? ` ・ ${t.album}` : ''}</span>
       </span>
       {queueButton && <span role="button" title="キューへ追加" onClick={(e) => { e.stopPropagation(); void addToQueue(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-green-600">{queueState[t.id] || '+Queue'}</span>}
-      {tankButton && <span role="button" title="AlbumTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
+      {tankButton && <span role="button" title="PickTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
     </button>
   );
 
@@ -105,7 +106,7 @@ export default function SidePanels() {
           <span className="ml-auto text-xs opacity-60">{total}曲</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pr-1 custom-scrollbar" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) void loadMore(); }}>
-          {tracks.map((t, i) => row(t, i, false, pl.name !== 'AlbumTank', true))}
+          {tracks.map((t, i) => row(t, i, false, pl.name !== 'PickTank' && pl.name !== 'CatchTank', true))}
           {tracks.length < total && <button onClick={() => void loadMore()} className="w-full rounded-lg glass-chip py-2 text-sm font-bold">{loadingMore ? '読み込み中…' : `もっと見る（${tracks.length}/${total}）`}</button>}
         </div>
       </section>

@@ -1,6 +1,6 @@
 # DeepDive アプリ仕様
 
-最終更新: 2026-12-31
+最終更新: 2027-01-01
 
 自作音楽評価Webアプリ（Next.js / Vercel / Supabase / Spotify）。
 再生中の曲を星評価し、アルバムスコア・年間ベスト・プレイリスト運用・新譜発掘を回すための個人用アプリ。
@@ -39,9 +39,9 @@
   - PC・タブレット横長（xl）: 右にサイドパネル（プレイリスト＋キュー、無限スクロール、+Tank / +Queue）
 - ジャケット連動アクセントカラー、ガラス風UI（デッキ・ボタン・曲リスト行・サイドパネル）、
   金色グラデーションの星、バッジ（Album / ジャンル / スコア / 年間ベスト / All-Time金バッジ）
-- 曲リスト: 行ごとにキュー追加・採点除外トグル・AlbumTank追加・小星表示。
+- 曲リスト: 行ごとにキュー追加・採点除外トグル・PickTank追加・小星表示。
   再生中の行はアクセントバー＋淡い背景。上下フェード（mask）
-- デッキ: Rate & Next（既定OFF）、左右手切替、ハート、AlbumTank、ArtistTank、アルバムブロック、再生操作
+- デッキ: Rate & Next（既定OFF）、左右手切替、ハート、PickTank、ArtistTank、アルバムブロック、再生操作
 - 統計バー: アーティスト／アルバム／曲／今日（今月切替）／総再生数
 - 上部ピル: 発掘 / ベスト / アワード / iPod / レポート
 
@@ -75,11 +75,25 @@
 
 ## プレイリスト運用
 
-### AlbumTank（`6rLNo5wRAXwDSzyGwQQRsB`）
+### PickTank / CatchTank
 
+- PickTank（`6rLNo5wRAXwDSzyGwQQRsB`、旧AlbumTank）: 自分で選んだ盤。
+  経路は共有リンク（link）／プレイリスト手動取り込み（playlist_manual）／
+  直接投入（NowPlaying・周年・レーベル・あんこ投入等）
+- CatchTank（`5Cnz7cbqCvN9uvB48wZKr6`）: 機械が網で集めた新譜。
+  経路はペルソナ（persona）／公式プレイリスト抽出（playlist）／
+  新譜監視（watch、旧「新譜」セグメント含む）／Apple（apple）
+- 合体行は出どころ（`origin_kinds` / `sources`）に link か
+  playlist_manual が1つでもあればPickTank優先、機械経路のみなら
+  CatchTank。行の「…」メニュー「別Tankへ追加」で明示的に逃がせる
+  （＋ボタン長押しでも同じメニュー）
 - アルバムモード: 人気上位3曲、アルバムのみ、未採点のみ（再生済みでは補わない）、1分未満除外、Tank内重複スキップ
 - 曲指定モード: 手動で選んだ曲は採点済みでも追加可（重複チェックのみ）
-- 掃除: 追加後に再生した曲だけを毎朝4時ごろ自動削除（追加24時間以内除外、1回最大300曲、削除があった日だけ報告）
+- 投入API: `POST /api/album-tank` の `tank: "pick" | "catch"`
+  （既定 pick。APIパス・識別子は旧名のまま）
+- 掃除: 両Tank共通。追加後に再生した曲だけを毎朝4時ごろ自動削除
+  （追加24時間以内除外、1回最大300曲/Tank、削除があった日だけ報告）。
+  既存PickTankの中身は遡及移行しない
 
 ### 自動生成プレイリスト
 
@@ -89,7 +103,8 @@
 - RecentFeatured: 5週間以内にハートしたアルバムの未採点上位3曲、上限100曲、日曜置換更新
 - 聞き込みブレンド（30曲、月曜未明更新）: ★4で30日以上未接触12 / 直近60日発売・★4以上アルバムの未聴曲10 / ★3で180日以上未接触8
 - 消化クリーンアップ: DailyBlend / RecentNotRated / RecentFeatured から、
-  再生済み・Tank入り済み（追加24時間以内除外）の曲を毎朝5時ごろ一括削除。
+  再生済み・Tank入り済み（PickTank / CatchTank両方、追加24時間以内除外）の
+  曲を毎朝5時ごろ一括削除。
   未聴かつTank未入りの曲は消えない（未聴曲を埋もれさせない原則）
 
 ### 新譜取り込み
@@ -259,3 +274,33 @@
   開く前に実行する。新カラム参照のため未実行だと一覧APIがエラーになる）
 - やらないこと（フェーズ1）: 生産者接続、プレイリスト手動取り込みと
   Tank振り分け/NewTank（1.5）、Check連携（3）、自動Tank投入（全経路手動）
+
+### Inbox統合 フェーズ1.5（プレイリスト手動取り込み＋Tank経路分け、2027-01-01）
+
+- プレイリスト手動取り込み: Inboxヘッダー「プレイリストから取り込む」
+  （スマホはボトムシート）。リンク貼り付け→プレビュー→投入の2段階で、
+  投入先はTank直接ではなくInbox（`origin_kind='playlist_manual'`、
+  土曜公式抽出の `playlist` と分ける。Tank振り分け先が正反対のため）
+- プレビュー: `POST /api/inbox/import-playlist`（`dry_run: true`）。
+  ◯曲→△枚（同一アルバムを畳む、albumのみ）、新規／既知（pending合体）／
+  除外（Tank済み・スルー済み・single/EP/compilation）内訳と、抽出済み
+  アルバム配列（上限500枚、超過は件数表示）を返す。公式プレイリストで
+  中身が読めない場合はその旨を表示して投入しない
+  （Import Mirror経由の土曜抽出が拾う）
+- 確定: プレビュー配列をフロントから送り返す（二重フェッチ回避）。
+  サーバー検証は500枚上限・spotify_id形式・文字列長・image_urlは
+  httpsのみ。`origin_kind` はサーバーで playlist_manual 固定
+  （経路偽装防止）。合体・除外は確定時点のDBで再判定し、dismissedは
+  蒸し返さない。`origin_detail` はプレイリスト名のみ（IDは表示に出さず
+  `ingest_key` 側に保持。旧行の「名前 (ID)」も表示時に名前だけへ整形し、
+  reasonと名前が重複する場合は1行に畳む）、
+  `ingest_key` は `playlist_manual:<playlist_id>:<spotify_id>`
+- 共有導線: Spotifyプレイリストの共有は対象外行を作らず、`/share` から
+  `/discover?tab=inbox&import=<url>` の取り込みプレビューへ誘導する。
+  既存の対象外プレイリスト行にも「プレイリストを取り込む」導線あり
+- Tank経路分け: 上記 PickTank / CatchTank 節の通り。＋ボタンは
+  「+Pick」/「+Catch」で行き先を表示し経路で自動振り分け。一括Tankは
+  行ごとに振り分け、トーストに内訳（PickTank◯件／CatchTank△件）
+- やらないこと（フェーズ1.5）: 生産者接続（フェーズ2以降）、Check連携
+  （フェーズ3）、自動Tank投入、cron変更（掃除APIが両Tank対応のため
+  既存cronのままで両Tank掃除が効く）

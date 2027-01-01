@@ -9,7 +9,7 @@ import AlbumTankButton from '@/components/AlbumTankButton';
 // Albums from the target year (1997 = 30th anniversary in 2027,
 // 2007 = 20th, 2017 = 10th) by artists with at least one hearted album.
 // Split into listened (score >= 60) and dig targets (< 60 / unrated),
-// each row with an AlbumTank add button. Titles are Spotify-verified
+// each row with an PickTank add button. Titles are Spotify-verified
 // by the API; rows whose DB title is corrupted get a badge.
 
 const YEARS = [1997, 2007, 2017];

@@ -8,7 +8,7 @@ import { Loader2, EyeOff, VolumeX, Plus, Check } from 'lucide-react';
 // New Release Inbox.
 // Lists albums/singles detected by the watcher (new_releases table,
 // not dismissed), newest release first.
-// Row tap -> play the album. Actions: add to AlbumTank, dismiss
+// Row tap -> play the album. Actions: add to CatchTank (watch origin), dismiss
 // (with Undo), mute the artist (never show again).
 export default function InboxTab() {
     const router = useRouter();
@@ -71,10 +71,10 @@ export default function InboxTab() {
         const res = await fetch('/api/album-tank', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ album_ids: ids }),
+            body: JSON.stringify({ album_ids: ids, tank: 'catch' }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'AlbumTank failed');
+        if (!res.ok) throw new Error(data.error || 'CatchTank failed');
         return data;
     };
 
@@ -86,12 +86,12 @@ export default function InboxTab() {
             const result = (data.results || [])[0];
             if (result?.status === 'added') {
                 setReleases((prev) => prev.map((x) => (x.id === r.id ? { ...x, in_tank: true } : x)));
-                setToast({ message: `AlbumTankに${result.added}曲追加しました` });
+                setToast({ message: `CatchTankに${result.added}曲追加しました` });
             } else {
                 setToast({ message: result?.reason || '追加できる曲がありませんでした' });
             }
         } catch (e: any) {
-            alert(`AlbumTankに追加できませんでした: ${e.message}`);
+            alert(`CatchTankに追加できませんでした: ${e.message}`);
         } finally {
             setTankBusyId(null);
         }
@@ -107,9 +107,9 @@ export default function InboxTab() {
             );
             setReleases((prev) => prev.map((x) => (addedIds.has(x.id) ? { ...x, in_tank: true } : x)));
             setSelected(new Set());
-            setToast({ message: `AlbumTankに合計${data.total_added}曲追加しました` });
+            setToast({ message: `CatchTankに合計${data.total_added}曲追加しました` });
         } catch (e: any) {
-            alert(`AlbumTankに追加できませんでした: ${e.message}`);
+            alert(`CatchTankに追加できませんでした: ${e.message}`);
         } finally {
             setBulkBusy(false);
         }
@@ -189,7 +189,7 @@ export default function InboxTab() {
                         onClick={() => onTank(r)}
                         disabled={tankBusyId !== null}
                         className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition disabled:opacity-40"
-                        title="人気上位3曲をAlbumTankへ"
+                        title="人気上位3曲をCatchTankへ"
                     >
                         {tankBusyId === r.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                     </button>

@@ -26,7 +26,7 @@ export function isOriginKind(value: unknown): value is OriginKind {
     return typeof value === 'string' && (ORIGIN_KINDS as string[]).includes(value);
 }
 
-/** Kinds that mean "the user chose this themselves" (AlbumTank side). */
+/** Kinds that mean "the user chose this themselves" (PickTank side). */
 export const SELF_CHOSEN_KINDS: OriginKind[] = ['link', 'playlist_manual'];
 
 export interface InboxSourceEntry {
@@ -160,4 +160,79 @@ export function isExactArtistTitleMatch(
     const concat = `${bArtist} ${bTitle}`;
     const aQuery = normalizeForAutoResolve(a.searchQuery);
     return (!!aQuery && aQuery === concat) || (!!aTitle && aTitle === concat);
+}
+
+
+// ---------------------------------------------------------------------------
+// Tank routing (phase 1.5): PickTank vs CatchTank, by origin.
+// PickTank  = albums the user chose themselves (link / playlist_manual /
+//             direct adds). Formerly AlbumTank, same playlist.
+// CatchTank = new releases gathered in bulk by machine origins
+//             (persona / playlist / watch / apple).
+// A merged row goes to PickTank when any of its origins is self-chosen.
+// ---------------------------------------------------------------------------
+
+export type TankKind = 'pick' | 'catch';
+
+export const TANKS: Record<TankKind, { name: string; playlistId: string }> = {
+    pick: { name: 'PickTank', playlistId: '6rLNo5wRAXwDSzyGwQQRsB' },
+    catch: { name: 'CatchTank', playlistId: '5Cnz7cbqCvN9uvB48wZKr6' },
+};
+
+export function isTankKind(value: unknown): value is TankKind {
+    return value === 'pick' || value === 'catch';
+}
+
+export function otherTank(tank: TankKind): TankKind {
+    return tank === 'pick' ? 'catch' : 'pick';
+}
+
+/**
+ * Route a row to a Tank from its origins. origin_kinds is the merged
+ * set; sources are consulted too so rows whose origin_kinds predates
+ * a merge still route by their full history.
+ */
+export function tankForOrigins(
+    originKinds: readonly string[] | null | undefined,
+    sources?: readonly InboxSourceEntry[] | null
+): TankKind {
+    const kinds = new Set<string>(originKinds || []);
+    for (const entry of sources || []) kinds.add(entry.kind);
+    return SELF_CHOSEN_KINDS.some((k) => kinds.has(k)) ? 'pick' : 'catch';
+}
+
+/**
+ * Display name for an origin detail. Early playlist_manual rows stored
+ * "Name (spotifyPlaylistId)"; the ID also lives in ingest_key, so the
+ * row display shows the name only. Applied at display time so existing
+ * rows are fixed without rewriting them, and to every origin kind in
+ * case a producer passes the same shape.
+ */
+export function originDetailName(
+    detail: string | null | undefined
+): string | null {
+    const name = (detail || '')
+        .replace(/\s*[(（][A-Za-z0-9]{22}[)）]\s*$/, '')
+        .trim();
+    return name && !/^[A-Za-z0-9]{22}$/.test(name) ? name : null;
+}
+
+/**
+ * One-line origin label: detail name + reason, without repeating the
+ * name when the reason already contains it (e.g. detail
+ * "2026_Power Pop_80" + reason "プレイリスト『2026_Power Pop_80』から取り込み"
+ * shows the reason only). Spotify IDs in parentheses are stripped
+ * from the reason too.
+ */
+export function originLineLabel(
+    detail: string | null | undefined,
+    reason: string | null | undefined
+): string | null {
+    const name = originDetailName(detail);
+    const cleanReason = (reason || '')
+        .replace(/\s*[(（][A-Za-z0-9]{22}[)）]/g, '')
+        .trim();
+    if (name && cleanReason.includes(name)) return cleanReason;
+    const parts = [name, cleanReason].filter(Boolean);
+    return parts.length > 0 ? parts.join(' ／ ') : null;
 }

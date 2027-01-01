@@ -733,7 +733,7 @@ export default function NowPlaying() {
     }, [track?.id, track?.is_playing, track?.progress_ms, track?.duration_ms]);
 
     // Keyboard shortcuts: 1-6 rate, Space play/pause, arrows prev/next,
-    // H heart, T AlbumTank, Q queue, ? help. Alt+1-6 / Alt+S kept as aliases.
+    // H heart, T PickTank, Q queue, ? help. Alt+1-6 / Alt+S kept as aliases.
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.target instanceof HTMLElement) {
@@ -773,7 +773,7 @@ export default function NowPlaying() {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ track_ids: [trackRef.current.id] }),
-                }).then(() => showToast('Added to AlbumTank!')).catch(() => showToast('AlbumTank追加に失敗したよ'));
+                }).then(() => showToast('Added to PickTank!')).catch(() => showToast('PickTank追加に失敗したよ'));
             } else if (key === 'r') {
                 e.preventDefault();
                 setAutoNext((v) => { showToast(v ? 'Rate & Next OFF' : 'Rate & Next ON'); return !v; });
@@ -802,7 +802,7 @@ export default function NowPlaying() {
                 fetchWithTimeout('/api/player/control', 10000, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'play_context', context_uri: 'spotify:playlist:6rLNo5wRAXwDSzyGwQQRsB' }),
-                }).then(() => showToast('AlbumTank再生開始')).catch(() => showToast('再生開始に失敗したよ'));
+                }).then(() => showToast('PickTank再生開始')).catch(() => showToast('再生開始に失敗したよ'));
             } else if (key === '?') {
                 e.preventDefault();
                 setShowShortcuts((v) => !v);
@@ -926,14 +926,14 @@ export default function NowPlaying() {
                             <span>Space</span><span>再生 / 一時停止</span>
                             <span>← / →</span><span>前 / 次の曲</span>
                             <span>H</span><span>ハート（アルバム保存）</span>
-                            <span>T</span><span>AlbumTankへ追加</span>
+                            <span>T</span><span>PickTankへ追加</span>
                             <span>Q</span><span>キューへ追加</span>
                             <span>R</span><span>Rate &amp; Next 切替</span>
                             <span>M</span><span>アルバムをミュート</span>
                             <span>X</span><span>採点除外トグル</span>
                             <span>Shift+←/→</span><span>10秒戻し / 送り</span>
                             <span>D / B / A</span><span>発掘 / ベスト / アワード</span>
-                            <span>G</span><span>AlbumTank再生</span>
+                            <span>G</span><span>PickTank再生</span>
                             <span>?</span><span>この一覧（Escで閉じる）</span>
                         </div>
                     </div>
