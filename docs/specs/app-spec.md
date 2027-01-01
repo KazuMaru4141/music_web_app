@@ -246,8 +246,10 @@
   叩かず保存と合体判定のみ。未確定行は一覧表示時の遅延自動確定
   （最大10件/回、429・クォータ検知でその回の残りを止める）で確定する。
   項目ごとに created / merged / already_tanked / dismissed_kept /
-  restored / error を返す。認証は既存水準（`LINK_INBOX_TOKEN` 設定時は
-  Bearer必須）
+  restored / error を返す。認証は既存水準（Bearerが付いていれば
+  `LINK_INBOX_TOKEN` との一致必須、付いていなければ従来通り許可。
+  ローカル生産者＝土曜パイプライン・金曜ペルソナcronはシークレットを
+  読めないため必須にしない。Apple Actions等、保持できる生産者は送る）
 - 合体ルール: ingest_key → spotify_id → source_url → 未確定行との
   アーティスト＋タイトル完全一致の順で既存行を探す。pendingは
   出どころ・理由を追記して浮上、tankedは履歴記録のみ、dismissedは

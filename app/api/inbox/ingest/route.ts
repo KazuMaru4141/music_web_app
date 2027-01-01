@@ -24,8 +24,13 @@ import {
 // merge rules; re-sending a batch never grows rows. Per-item
 // outcomes: created / merged / already_tanked / dismissed_kept /
 // restored / error.
-// Auth: same level as the link inbox. When LINK_INBOX_TOKEN is set
-// a valid Bearer is required (producers keep it in their secrets).
+// Auth: same level as the link inbox (and every other API route).
+// If a Bearer token is presented it must match LINK_INBOX_TOKEN;
+// presenting none is allowed, because local producers (Saturday
+// playlist pipeline, Friday persona cron agent) have no secret
+// store to read it from. Producers that can keep a secret (Apple
+// GitHub Actions) still send it, so a misconfigured token fails
+// loudly instead of silently ingesting.
 
 const INGEST_KINDS: OriginKind[] = ['persona', 'playlist', 'watch', 'apple'];
 const MAX_ITEMS = 200;
@@ -70,8 +75,9 @@ function parseItem(raw: any): IngestItemInput | { error: string } {
 }
 
 export async function POST(req: NextRequest) {
-    // 'extension' source semantics: Bearer required when a token is set.
-    const denied = checkLinkInboxAuth(req, 'extension');
+    // No 'extension' source: that would require a Bearer whenever
+    // LINK_INBOX_TOKEN is set and break token-less local producers.
+    const denied = checkLinkInboxAuth(req);
     if (denied) return denied;
     try {
         const body = await req.json().catch(() => ({}));
