@@ -6,6 +6,7 @@ import {
     updateLinkInboxRow,
 } from '@/lib/link-inbox/server';
 import { TANKS, isTankKind, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
+import { syncTankedRowsToCheck } from '@/lib/link-inbox/check-sync';
 
 // POST /api/link-inbox/:id/tank  Body: { tank?: 'pick' | 'catch' }
 // Routes by origin (phase 1.5): link / playlist_manual rows go to
@@ -44,7 +45,9 @@ export async function POST(
             : tankForOrigins(row.origin_kinds, row.sources);
         const tankName = TANKS[tank].name;
         if (row.status === 'tanked') {
-            return NextResponse.json({ item: row, added: 0, already: true, tank, tank_name: tankName });
+            // Idempotent re-tap also retries Check連携 (phase 3).
+            const check = await syncTankedRowsToCheck([{ row, added: 0 }]);
+            return NextResponse.json({ item: row, added: 0, already: true, tank, tank_name: tankName, check });
         }
 
         const payload =
@@ -102,7 +105,11 @@ export async function POST(
             status: 'tanked',
             tanked_at: new Date().toISOString(),
         });
-        return NextResponse.json({ item, added, zero_unrated: zeroUnrated, already, tank, tank_name: tankName });
+        // Check連携 (phase 3 案A): Tanked albums upsert into
+        // checklist_items; existing judgments are preserved and a
+        // Check failure never fails the Tank add.
+        const check = await syncTankedRowsToCheck([{ row: item, added }]);
+        return NextResponse.json({ item, added, zero_unrated: zeroUnrated, already, tank, tank_name: tankName, check });
     } catch (error: any) {
         console.error('Link inbox tank failed:', error);
         return NextResponse.json({ error: error?.message || 'tank failed' }, { status: 500 });

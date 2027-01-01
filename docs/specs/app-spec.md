@@ -320,3 +320,38 @@
   ジャケット表示に `image_url` を使う
 - 失敗分は処理済みにしない: ingestに失敗したアルバムは処理済みとして
   記録せず、次回実行で再投入を試みる
+
+### Inbox統合 フェーズ3（金曜ペルソナ接続＋Check連携、2027-01-01）
+
+- 生産者接続の第2弾: 金曜ペルソナ抽出（cron `friday-new-releases`）の
+  投入先をチェックリスト自動登録から `POST /api/inbox/ingest`
+  （`origin_kind='persona'`）へ差し替える。チャット注目分・
+  「金曜新譜リスト」Space全量・チェックリストHTMLは併走する
+  （廃止は様子見後、フェーズ4で判断）
+- 投入項目: アルバム本編のみ（EP・シングル簡易一覧は入れない）。
+  `origin_detail` はペルソナ名、`origin_week` はその金曜、
+  `reason` は一言コメント、`spotlight` は注目分。
+  `ingest_key` はID確認済みが `persona:<week>:<spotify_id>`、
+  ID未確認は `persona:<week>:unresolved:<artist>|<title>`（小文字化）。
+  ID未確認分も未確定行として投入し、一覧表示時の遅延自動確定
+  （完全一致条件）に任せる。落とさない
+- Check連携（案A）: InboxでTankしたアルバムだけを
+  `checklist_items` へupsertする（個別Tank・一括Tank・Tank済み行の
+  再タップすべて）。スルーした盤はCheckに入れない
+  （Inbox＝聴く前の選別、Check＝聴いた後の判定、の役割分離）
+- 連携内容: 週は `origin_week` 優先、無ければTankした週の金曜。
+  `persona` はペルソナ名（無ければ出どころ詳細／経路名）、
+  `note` は `reason`、`spotlight` 引き継ぎ、`tank=true`、
+  `tank_added` は追加曲数（既存値より小さい場合は下げない）。
+  既存Check行（`checklist_item_id` → `spotify_album_id` →
+  同週のアーティスト＋タイトル完全一致の順で照合）がある場合は
+  重複させず、`heard` / `rating` / `skip` / `memo` は上書きしない。
+  紐付けは `link_inbox.checklist_item_id` へ保存する
+- 一括Tank時は対象週の最大 `position` を取得して連番を振り、
+  一括insertする（`(week, position)` 一意制約との衝突回避。
+  並列採番しない）。曲（track）行はCheck対象外
+- Check連携の失敗はTank追加を失敗させない。結果はTank API応答の
+  `check`（inserted / updated / skipped / links / error）で返す。
+  再Tank（Tank済み行の再タップ）で連携を再試行できる
+- やらないこと（フェーズ3）: Apple接続（3.5）、監視統合（4）、
+  Space/HTML/Top2廃止、自動Tank投入
