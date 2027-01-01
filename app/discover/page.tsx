@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, CalendarClock, Disc3, Hourglass, Inbox, ListChecks, TrendingUp } from 'lucide-react';
 import AnniversaryTab from '@/components/AnniversaryTab';
-import InboxTab from '@/components/InboxTab';
+import InboxSegment from '@/components/InboxSegment';
 import UpcomingTab from '@/components/UpcomingTab';
 import ChecklistTab from '@/components/ChecklistTab';
 import SurumeTab from '@/components/SurumeTab';
@@ -64,7 +64,7 @@ function DiscoverInner() {
             </div>
 
             {tab === 'upcoming' && <UpcomingTab />}
-            {tab === 'inbox' && <InboxTab />}
+            {tab === 'inbox' && <InboxSegment />}
             {tab === 'checklist' && <ChecklistTab embedded />}
             {tab === 'anniversary' && <AnniversaryTab />}
             {tab === 'surume' && <SurumeTab />}
