@@ -56,7 +56,7 @@ export default function LinkInboxTab({
     const [busyId, setBusyId] = useState<string | null>(null);
     const [tankedLabel, setTankedLabel] = useState<Record<string, string>>({});
     const [queryInput, setQueryInput] = useState<Record<string, string>>({});
-    const [toast, setToast] = useState<{ message: string; undoId?: string } | null>(null);
+    const [toast, setToast] = useState<{ message: string; undoId?: string; undoIds?: string[] } | null>(null);
     // tanked + dismissed rows still in the table (済みを掃除 target).
     // null = count not loaded yet / failed; the button stays usable.
     const [doneCount, setDoneCount] = useState<number | null>(null);
@@ -124,7 +124,7 @@ export default function LinkInboxTab({
 
     useEffect(() => {
         if (!toast) return;
-        const t = setTimeout(() => setToast(null), 6000);
+        const t = setTimeout(() => setToast(null), toast.undoIds?.length ? 15000 : 6000);
         return () => clearTimeout(t);
     }, [toast]);
 
@@ -297,11 +297,16 @@ export default function LinkInboxTab({
     };
 
     const onUndoDismiss = async () => {
-        if (!toast?.undoId) return;
-        const id = toast.undoId;
+        const ids = toast?.undoIds?.length ? toast.undoIds : toast?.undoId ? [toast.undoId] : [];
+        if (ids.length === 0) return;
         setToast(null);
-        setDoneCount((prev) => (prev === null ? prev : Math.max(0, prev - 1)));
-        await postJson(`/api/link-inbox/${id}/restore`).catch(() => {});
+        setDoneCount((prev) => (prev === null ? prev : Math.max(0, prev - ids.length)));
+        // Restore is idempotent per row; chunk to avoid a burst of requests.
+        for (let i = 0; i < ids.length; i += 20) {
+            await Promise.all(
+                ids.slice(i, i + 20).map((id) => postJson(`/api/link-inbox/${id}/restore`).catch(() => {}))
+            );
+        }
         load();
     };
 
@@ -379,9 +384,20 @@ export default function LinkInboxTab({
         });
     };
 
-    const onBulk = async (action: 'tank' | 'dismiss', ids?: string[]) => {
+    // Bulk dismiss always confirms first (a group misclick once
+    // dismissed 140 rows). `confirmLabel` names the scope, e.g. the
+    // week group; selection dismiss confirms with the count only.
+    // Individual dismiss stays confirm-free for triage speed.
+    const onBulk = async (action: 'tank' | 'dismiss', ids?: string[], confirmLabel?: string) => {
         const targetIds = ids || [...selected];
         if (bulkBusy || targetIds.length === 0) return;
+        if (
+            action === 'dismiss' &&
+            !window.confirm(
+                `${confirmLabel ? `${confirmLabel}の` : ''}${targetIds.length}件をスルーしますか？\nスルーした分はトーストの「元に戻す」で戻せます。`
+            )
+        )
+            return;
         setBulkBusy(true);
         try {
             const data = await postJson('/api/inbox/bulk', { action, ids: targetIds });
@@ -397,7 +413,10 @@ export default function LinkInboxTab({
                     message: `Tankへ${data.tanked ?? 0}件（${data.total_added ?? 0}曲）${breakdown ? ` ／ ${breakdown}` : ''}${failed.length ? ` ／ 失敗${failed.length}件` : ''}`,
                 });
             } else {
-                setToast({ message: `${data.dismissed ?? 0}件をスルーしました` });
+                setToast({
+                    message: `${data.dismissed ?? 0}件をスルーしました`,
+                    undoIds: targetIds,
+                });
             }
             setSelected(new Set());
             setSelectMode(false);
@@ -906,7 +925,8 @@ export default function LinkInboxTab({
                                         onClick={() =>
                                             onBulk(
                                                 'dismiss',
-                                                group.rows.filter((r) => !tankedLabel[r.id]).map((r) => r.id)
+                                                group.rows.filter((r) => !tankedLabel[r.id]).map((r) => r.id),
+                                                group.label
                                             )
                                         }
                                         disabled={bulkBusy}
@@ -996,7 +1016,7 @@ export default function LinkInboxTab({
             {toast && (
                 <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#26221e] border border-white/20 shadow-xl">
                     <span className="text-sm">{toast.message}</span>
-                    {toast.undoId && (
+                    {(toast.undoId || toast.undoIds?.length) && (
                         <button onClick={onUndoDismiss} className="text-sm font-bold text-emerald-300 hover:text-emerald-200">
                             元に戻す
                         </button>
