@@ -260,6 +260,8 @@ export function xPostTitle(text: string): string | null {
 export function cleanPageTitle(title: string): string {
     let t = (title || '').trim();
     t = t.replace(/\s*[|｜]\s*(Album of the Year|Pitchfork|Bandcamp|Discogs|YouTube|Spotify|Apple Music).*$/i, '');
+    // AOTY album pages: "Artist - Album - Reviews - Album of The Year"
+    t = t.replace(/\s*[-–—]\s*(Reviews\s*[-–—]\s*)?Album of The Year.*$/i, '');
     t = t.replace(/\s+on\s+(Spotify|Apple Music|Bandcamp|YouTube)$/i, '');
     // AOTY review pages: "Artist - Album" stays as-is (good query already)
     return t.replace(/\s+/g, ' ').trim();
@@ -275,4 +277,135 @@ export function buildSearchQuery(input: {
         return `${artist} ${title}`;
     }
     return title || artist;
+}
+
+// ---------------------------------------------------------------------------
+// Auto-resolve (厳しい完全一致のときだけ候補選択なしで確定する)
+// ---------------------------------------------------------------------------
+// Decided 2027-01-01: when the top Spotify candidate matches the shared
+// artist + album exactly, confirm it without a manual pick (Tank add
+// stays manual). Anything less strict keeps the candidate picker, so a
+// same-name album by another artist or a different edition can never
+// slip in silently.
+
+export interface AutoResolveSource {
+    artist?: string | null;
+    title?: string | null;
+    searchQuery?: string | null;
+    /** Release date / year from the source, when known */
+    releaseDate?: string | null;
+}
+
+export interface AutoResolveCandidate {
+    name: string;
+    artist: string;
+    type: 'album' | 'track';
+    /** Spotify album_type: 'album' | 'single' | 'compilation' | ... */
+    albumType?: string | null;
+    releaseDate?: string | null;
+}
+
+/**
+ * Strict normalization for auto-resolve comparison: full/half width,
+ * case, Latin accents, punctuation and whitespace are folded, but
+ * edition words (Deluxe / Remaster / ...) are KEPT, unlike
+ * normalizeAlbumTitle in lib/supabase.ts which strips them. Keeping
+ * them is what makes "Album" != "Album (Deluxe Edition)" here.
+ */
+export function normalizeForAutoResolve(text: string | null | undefined): string {
+    if (!text) return '';
+    let s = text.normalize('NFKC').toLowerCase();
+    // Fold accents for Latin-range characters only; decomposing
+    // everything would also split Japanese kana into base + dakuten.
+    s = [...s]
+        .map((ch) =>
+            ch.codePointAt(0)! < 0x250
+                ? ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                : ch
+        )
+        .join('');
+    return s
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+const EDITION_TOKENS = new Set([
+    'deluxe', 'remaster', 'remastered', 'anniversary', 'expanded',
+    'reissue', 'bonus', 'legacy', 'definitive', 'collectors',
+    'special', 'edition', 'version',
+]);
+
+function yearOf(date: string | null | undefined): string | null {
+    const m = (date || '').match(/\b(19|20)\d{2}\b/);
+    return m ? m[0] : null;
+}
+
+/** Split "Artist - Album" / "Artist / Album" / "Album, by Artist". */
+function splitArtistTitle(text: string): { artist: string; title: string } | null {
+    const by = text.match(/^(.+?),\s*by\s+(.+)$/i);
+    if (by) return { artist: by[2].trim(), title: by[1].trim() };
+    const sep = text.match(/^(.+?)\s+[-–—/／]\s+(.+)$/);
+    if (sep) return { artist: sep[1].trim(), title: sep[2].trim() };
+    return null;
+}
+
+export function isAutoResolvableCandidate(
+    source: AutoResolveSource,
+    candidate: AutoResolveCandidate
+): boolean {
+    // Albums only: singles / EPs / compilations stay manual (Tank
+    // rejects single/EP anyway). Unknown album_type (candidates stored
+    // before this field existed) is not enough to auto-confirm.
+    if (candidate.type !== 'album' || candidate.albumType !== 'album') return false;
+
+    const candArtist = normalizeForAutoResolve(candidate.artist);
+    const candTitle = normalizeForAutoResolve(candidate.name);
+    if (!candArtist || !candTitle) return false;
+
+    // When the source knows the release year, it must match.
+    const sourceYear = yearOf(source.releaseDate);
+    if (sourceYear && yearOf(candidate.releaseDate) !== sourceYear) return false;
+
+    const srcArtist = normalizeForAutoResolve(source.artist);
+    const srcTitle = normalizeForAutoResolve(source.title);
+    const srcQuery = normalizeForAutoResolve(source.searchQuery);
+
+    // Edition guard: edition words on the candidate must also be in
+    // the source text (exact matching below already implies this, but
+    // keep it explicit so a future normalization change cannot quietly
+    // start confirming Deluxe/Remaster twins).
+    const sourceText = `${srcArtist} ${srcTitle} ${srcQuery}`;
+    for (const token of candTitle.split(' ')) {
+        if (EDITION_TOKENS.has(token) && !sourceText.split(' ').includes(token)) {
+            return false;
+        }
+    }
+
+    // 1. Separated artist + title (Apple Music / Bandcamp metadata).
+    if (srcArtist && srcTitle && srcArtist === candArtist && srcTitle === candTitle) {
+        return true;
+    }
+
+    // 2. "Artist - Album" style title/query (AOTY og:title etc.).
+    for (const text of [source.title, source.searchQuery]) {
+        if (!text) continue;
+        const split = splitArtistTitle(cleanPageTitle(text));
+        if (
+            split &&
+            normalizeForAutoResolve(split.artist) === candArtist &&
+            normalizeForAutoResolve(split.title) === candTitle
+        ) {
+            return true;
+        }
+    }
+
+    // 3. Concatenated query (X post first line "Oscar Lindsey/Sunshine"
+    //    -> query "Oscar Lindsey Sunshine" == artist + album).
+    const concat = `${candArtist} ${candTitle}`;
+    if ((srcQuery && srcQuery === concat) || (srcTitle && srcTitle === concat)) {
+        return true;
+    }
+
+    return false;
 }

@@ -13,8 +13,12 @@ import {
     enrichConfirmedRows,
     fetchLinkMetadata,
     fetchXPostMetadata,
+    findRowBySpotifyId,
     linkInboxDb,
+    pickAutoResolveCandidate,
     resolveRedirect,
+    searchCandidates,
+    type LinkInboxCandidate,
     type LinkInboxRow,
     type LinkMetadata,
     type XPostMetadata,
@@ -26,10 +30,13 @@ import {
 // DIVE > Inbox > リンク. Spec: docs/specs/app-spec.md (リンクInbox).
 //
 // POST /api/link-inbox  { title?, text?, url?, source? }
-//   Saves one row. Spotify links are confirmed immediately; other
-//   services only get lightweight metadata here (og:title / oEmbed /
-//   iTunes lookup) — Spotify candidate search happens later, one row
-//   at a time, from the list UI (two-stage, quota-friendly).
+//   Saves one row. Spotify links are confirmed immediately. Other
+//   services get lightweight metadata (og:title / oEmbed / iTunes
+//   lookup), then one Spotify candidate search: when the top
+//   candidate matches artist + album exactly (strict, see parse.ts
+//   isAutoResolvableCandidate) the row is auto-confirmed, otherwise
+//   the candidates are stored for the list UI picker. Search failure
+//   never fails the save; the list UI searches again later.
 // GET  /api/link-inbox?status=pending
 //   Rows newest-updated first, plus total count.
 // ---------------------------------------------------------------------------
@@ -242,19 +249,85 @@ export async function POST(req: NextRequest) {
                     : 'アーティスト（対象外）'
                 : meta?.unsupportedReason || null;
 
+        // --- One candidate search + strict auto-resolve ------------------
+        // Unresolved rows get a single Spotify search here. Only an
+        // exact artist + album match (album_type 'album', year match
+        // when known, no edition drift) confirms the row; Tank add
+        // stays a manual UI action. Any failure (no token, quota,
+        // timeout) just saves the row unresolved, as before.
+        let candidates: LinkInboxCandidate[] | null = null;
+        let autoCandidate: LinkInboxCandidate | null = null;
+        const searchQuery = meta?.searchQuery || title || null;
+        if (!spotifyRef && !unsupportedReason && searchQuery) {
+            try {
+                const result = await searchCandidates(
+                    searchQuery,
+                    meta?.candidateType || null
+                );
+                if (!('error' in result)) {
+                    candidates = result.candidates;
+                    autoCandidate = pickAutoResolveCandidate(
+                        {
+                            artist: meta?.artist || null,
+                            title: meta?.title || title || xPost?.title || null,
+                            searchQuery,
+                            releaseDate: meta?.releaseDate || null,
+                        },
+                        candidates
+                    );
+                }
+            } catch {
+                candidates = null;
+                autoCandidate = null;
+            }
+        }
+
+        if (autoCandidate) {
+            // Same duplicate rule as a directly shared Spotify link:
+            // never create a second row for a confirmed id.
+            const dup = await findRowBySpotifyId(autoCandidate.id);
+            if (dup) {
+                if (dup.status === 'dismissed') {
+                    const { data, error } = await linkInboxDb
+                        .from('link_inbox')
+                        .update({
+                            status: 'pending',
+                            dismissed_at: null,
+                            updated_at: new Date().toISOString(),
+                        })
+                        .eq('id', dup.id)
+                        .select('*')
+                        .single();
+                    if (error) throw error;
+                    return NextResponse.json({
+                        item: data,
+                        duplicate: true,
+                        restored: true,
+                        auto_resolved: true,
+                    });
+                }
+                return NextResponse.json({
+                    item: dup,
+                    duplicate: true,
+                    auto_resolved: true,
+                });
+            }
+        }
+
         const row = {
             source_url: sourceUrl,
-            title: meta?.title || title || xPost?.title || null,
+            title: autoCandidate?.name || meta?.title || title || xPost?.title || null,
             raw_text: text || xPost?.text || null,
-            artist_name: meta?.artist || null,
-            image_url: meta?.image || null,
-            release_date: meta?.releaseDate || null,
-            search_query: meta?.searchQuery || title || null,
+            artist_name: autoCandidate?.artist || meta?.artist || null,
+            image_url: autoCandidate?.image || meta?.image || null,
+            release_date: autoCandidate?.release_date || meta?.releaseDate || null,
+            search_query: searchQuery,
             candidate_type: meta?.candidateType || null,
-            spotify_id: spotifyRef?.id || null,
-            spotify_type: spotifyRef?.type || null,
+            spotify_id: spotifyRef?.id || autoCandidate?.id || null,
+            spotify_type: spotifyRef?.type || (autoCandidate ? 'album' : null),
             source_service: service,
             unsupported_reason: unsupportedReason,
+            candidates,
             status: 'pending',
             source,
         };
@@ -266,7 +339,11 @@ export async function POST(req: NextRequest) {
             .single();
         if (error) throw error;
 
-        return NextResponse.json({ item: data, duplicate: false });
+        return NextResponse.json({
+            item: data,
+            duplicate: false,
+            auto_resolved: !!autoCandidate,
+        });
     } catch (error: any) {
         console.error('Link inbox POST failed:', error);
         return NextResponse.json(

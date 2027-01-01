@@ -7,7 +7,8 @@ import { ExternalLink, EyeOff, Loader2, Plus, Search, Trash2 } from 'lucide-reac
 // Links shared from X / AOTY / Apple Music / YouTube / Spotify etc.
 // Confirmed Spotify rows can go straight to AlbumTank; unresolved rows
 // show Spotify candidates (searched one row at a time on view, or via
-// 検索し直す) and only become tankable after the user picks one.
+// 検索し直す). A strict exact artist + album match auto-confirms
+// (toast shown); anything else waits for the user to pick a candidate.
 
 const SERVICE_LABEL: Record<string, string> = {
     spotify: 'Spotify',
@@ -91,14 +92,17 @@ export default function LinkInboxTab({
         setItems((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     }, []);
 
-    // Two-stage search, stage 2: unresolved rows without candidates are
-    // searched one at a time when the list is shown (quota-friendly).
+    // Unresolved rows are candidate-searched one at a time when the
+    // list is shown (quota-friendly). Rows that already carry stored
+    // candidates only get the offline auto-resolve check (auto_only,
+    // no Spotify call). An exact artist + album match comes back
+    // auto-confirmed; Tank add stays manual.
     useEffect(() => {
         const targets = items.filter(
             (r) =>
                 !r.spotify_id &&
                 !r.unsupported_reason &&
-                !r.candidates &&
+                (!r.candidates || r.candidates.length > 0) &&
                 (r.search_query || r.title || r.source_service === 'x') &&
                 !autoSearchedRef.current.has(r.id)
         );
@@ -109,11 +113,21 @@ export default function LinkInboxTab({
                 if (cancelled) break;
                 autoSearchedRef.current.add(row.id);
                 try {
-                    const data = await postJson(`/api/link-inbox/${row.id}/search`);
-                    if (!cancelled) patchItem(row.id, { candidates: data.candidates });
+                    const data = await postJson(`/api/link-inbox/${row.id}/search`, {
+                        auto_only: !!(row.candidates && row.candidates.length > 0),
+                    });
+                    if (cancelled) break;
+                    patchItem(row.id, data.item || { candidates: data.candidates });
+                    if (data.auto_resolved) {
+                        setToast({
+                            message: `「${data.item?.title || row.title || 'リンク'}」を自動確定しました`,
+                        });
+                    }
                 } catch {
-                    // Leave candidates unset; 検索し直す stays available.
-                    if (!cancelled) patchItem(row.id, { candidates: [] });
+                    // Leave candidates as-is; 検索し直す stays available.
+                    if (!cancelled && !row.candidates) {
+                        patchItem(row.id, { candidates: [] });
+                    }
                 }
             }
         })();
@@ -173,8 +187,15 @@ export default function LinkInboxTab({
         try {
             const query = (queryInput[row.id] ?? row.search_query ?? row.title ?? '').trim();
             const data = await postJson(`/api/link-inbox/${row.id}/search`, { query });
-            patchItem(row.id, { candidates: data.candidates, search_query: query });
-            if ((data.candidates || []).length === 0) {
+            patchItem(
+                row.id,
+                data.item || { candidates: data.candidates, search_query: query }
+            );
+            if (data.auto_resolved) {
+                setToast({
+                    message: `「${data.item?.title || row.title || 'リンク'}」を自動確定しました`,
+                });
+            } else if ((data.candidates || []).length === 0) {
                 setToast({ message: '候補が見つかりませんでした' });
             }
         } catch (e: any) {

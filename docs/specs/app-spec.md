@@ -168,11 +168,22 @@
   クエリが無い既存のX行は候補検索時にoEmbed取得を試みる）。
   プレイリスト／アーティスト／YouTubeプレイリストは保存するが
   Tank対象外バッジ
-- 候補検索は2段階分離: 受け口では軽いメタ取得（og:title / YouTube oEmbed /
-  iTunes Search API lookup）まで。Spotify検索は一覧表示時（未確定行を
-  1件ずつ）または「検索し直す」時に `POST /api/link-inbox/:id/search` で
-  実行し `candidates`（最大5件）に保存。候補1件でも自動確定・自動Tankなし。
-  候補選択（`/:id/resolve`）で確定してTankへ進む
+- 候補検索と自動確定（2027-01-01本人の決定で変更）: 受け口では軽い
+  メタ取得（og:title / YouTube oEmbed / iTunes Search API lookup）の後、
+  未確定行に1回だけSpotify候補検索を行い `candidates`（最大5件、
+  `album_type` 付き）に保存する。一覧表示時（未確定行を1件ずつ。
+  候補保存済みの行はSpotifyを叩かず保存済み候補で判定）または
+  「検索し直す」時の `POST /api/link-inbox/:id/search` でも同じ判定を
+  効かせる。候補1位が厳しい完全一致条件を満たす場合のみ候補選択なしで
+  自動確定する（Tank追加は手動のまま）。条件: 正規化（全角半角・大小・
+  ラテン文字アクセント・記号・空白を畳む。ただしDeluxe/Remaster等の
+  エディション表記は畳まない）後に、共有元アーティスト名＋アルバム名と
+  候補が完全一致（分離メタ／「Artist - Album」形式／クエリ連結のいずれか）、
+  候補が `album_type: album`（シングル/EP/コンピ・曲候補・種別不明は対象外）、
+  共有元に発売年が分かる場合は年も一致。条件を満たさなければ従来通り
+  候補選択（`/:id/resolve`）で確定してTankへ進む。検索失敗・トークン不可・
+  クォータ時は未確定で保存し共有は失敗させない（リトライなし）。
+  自動確定で既存確定行と重複する場合は行を増やさない（dismissedなら復帰）
 - Tank: `POST /api/link-inbox/:id/tank` が既存 `/api/album-tank` の
   ハンドラを直接呼ぶ（ルールは既存のまま）。未再生0曲は `tanked` にして
   「未再生0曲（追加なし）」表示。シングル/EPはpendingのまま422。

@@ -6,11 +6,13 @@ import {
     buildXSearchQuery,
     cleanPageTitle,
     cleanYouTubeTitle,
+    isAutoResolvableCandidate,
     isXPostUrl,
     parseAppleMusic,
     parseXOEmbedHtml,
     parseYouTube,
     xPostTitle,
+    type AutoResolveSource,
     type SourceService,
     type SpotifyType,
 } from './parse';
@@ -33,6 +35,9 @@ export interface LinkInboxCandidate {
     artist: string;
     image: string | null;
     release_date: string | null;
+    /** Spotify album_type ('album' | 'single' | 'compilation' | ...).
+     *  Absent on candidates stored before auto-resolve existed. */
+    album_type?: string | null;
 }
 
 export interface LinkInboxRow {
@@ -413,6 +418,7 @@ export async function searchCandidates(
         artist: (a.artists || []).map((x: any) => x.name).join(', '),
         image: a.images?.[0]?.url || null,
         release_date: a.release_date || null,
+        album_type: a.album_type || null,
     });
     const toTrack = (t: any): LinkInboxCandidate => ({
         id: t.id,
@@ -421,6 +427,7 @@ export async function searchCandidates(
         artist: (t.artists || []).map((x: any) => x.name).join(', '),
         image: t.album?.images?.[0]?.url || null,
         release_date: t.album?.release_date || null,
+        album_type: t.album?.album_type || null,
     });
 
     try {
@@ -445,6 +452,44 @@ export async function searchCandidates(
         // Quota / rate limit: do not retry (spec §0)
         return { error: e?.message || 'Spotify search failed', status: 502 };
     }
+}
+
+// ---------------------------------------------------------------------------
+// Auto-resolve: strict exact match of the top candidate confirms the
+// row without a manual pick (Tank add stays manual). See parse.ts
+// isAutoResolvableCandidate for the exact conditions.
+// ---------------------------------------------------------------------------
+
+export function pickAutoResolveCandidate(
+    source: AutoResolveSource,
+    candidates: LinkInboxCandidate[] | null | undefined
+): LinkInboxCandidate | null {
+    const top = (candidates || [])[0];
+    if (!top) return null;
+    return isAutoResolvableCandidate(source, {
+        name: top.name,
+        artist: top.artist,
+        type: top.type,
+        albumType: top.album_type ?? null,
+        releaseDate: top.release_date,
+    })
+        ? top
+        : null;
+}
+
+/** Existing row already confirmed to this Spotify id, if any. */
+export async function findRowBySpotifyId(
+    spotifyId: string,
+    excludeId?: string
+): Promise<LinkInboxRow | null> {
+    const { data, error } = await linkInboxDb
+        .from('link_inbox')
+        .select('*')
+        .eq('spotify_id', spotifyId)
+        .limit(5);
+    if (error) throw error;
+    const rows = (data || []) as LinkInboxRow[];
+    return rows.find((r) => r.id !== excludeId) || null;
 }
 
 // ---------------------------------------------------------------------------
