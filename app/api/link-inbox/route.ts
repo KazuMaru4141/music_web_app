@@ -15,6 +15,7 @@ import {
     fetchXPostMetadata,
     findRowBySpotifyId,
     linkInboxDb,
+    mergeSourceIntoRow,
     pickAutoResolveCandidate,
     resolveRedirect,
     searchCandidates,
@@ -23,6 +24,7 @@ import {
     type LinkMetadata,
     type XPostMetadata,
 } from '@/lib/link-inbox/server';
+import { isOriginKind, ORIGIN_KINDS, type InboxSourceEntry } from '@/lib/link-inbox/unified';
 
 // ---------------------------------------------------------------------------
 // Link inbox: "後でチェック" links shared from anywhere (X / AOTY /
@@ -49,21 +51,56 @@ export async function GET(req: NextRequest) {
     if (!['pending', 'tanked', 'dismissed'].includes(status)) {
         return NextResponse.json({ error: 'invalid status' }, { status: 400 });
     }
+    const origin = req.nextUrl.searchParams.get('origin') || 'all';
+    if (origin !== 'all' && !isOriginKind(origin)) {
+        return NextResponse.json({ error: 'invalid origin' }, { status: 400 });
+    }
+    const week = req.nextUrl.searchParams.get('week');
+    if (week && !/^\d{4}-\d{2}-\d{2}$/.test(week)) {
+        return NextResponse.json({ error: 'invalid week' }, { status: 400 });
+    }
 
-    const { data, error, count } = await linkInboxDb
+    let query = linkInboxDb
         .from('link_inbox')
         .select('*', { count: 'exact' })
-        .eq('status', status)
+        .eq('status', status);
+    if (origin !== 'all') query = query.contains('origin_kinds', [origin]);
+    if (week) query = query.eq('origin_week', week);
+    const { data, error, count } = await query
+        .order('priority', { ascending: false })
         .order('updated_at', { ascending: false })
-        .limit(200);
+        .limit(500);
 
     if (error) {
         console.error('Link inbox fetch failed:', error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // Per-origin pending counts for the filter chips. Merged rows
+    // count toward every origin they carry (array containment).
+    const originCounts: Record<string, number> = {};
+    await Promise.all(
+        ORIGIN_KINDS.map(async (kind) => {
+            const { count: kindCount } = await linkInboxDb
+                .from('link_inbox')
+                .select('id', { count: 'exact', head: true })
+                .eq('status', 'pending')
+                .contains('origin_kinds', [kind]);
+            originCounts[kind] = kindCount ?? 0;
+        })
+    );
+    const { count: pendingTotal } = await linkInboxDb
+        .from('link_inbox')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending');
+    originCounts.all = pendingTotal ?? 0;
+
     const rows = await enrichConfirmedRows((data || []) as LinkInboxRow[]);
-    return NextResponse.json({ total: count ?? rows.length, items: rows });
+    return NextResponse.json({
+        total: count ?? rows.length,
+        items: rows,
+        origin_counts: originCounts,
+    });
 }
 
 export async function POST(req: NextRequest) {
@@ -208,21 +245,20 @@ export async function POST(req: NextRequest) {
         }
 
         if (existing) {
-            if (existing.status === 'dismissed') {
-                const { data, error } = await linkInboxDb
-                    .from('link_inbox')
-                    .update({
-                        status: 'pending',
-                        dismissed_at: null,
-                        updated_at: new Date().toISOString(),
-                    })
-                    .eq('id', existing.id)
-                    .select('*')
-                    .single();
-                if (error) throw error;
-                return NextResponse.json({ item: data, duplicate: true, restored: true });
-            }
-            return NextResponse.json({ item: existing, duplicate: true });
+            const entry: InboxSourceEntry = {
+                kind: 'link',
+                detail: service,
+                at: new Date().toISOString(),
+            };
+            const { item, outcome } = await mergeSourceIntoRow(existing, entry, {
+                originDetail: service,
+            });
+            return NextResponse.json({
+                item,
+                duplicate: true,
+                restored: outcome === 'restored',
+                outcome,
+            });
         }
 
         // --- Lightweight metadata for non-Spotify links ------------------
@@ -284,31 +320,24 @@ export async function POST(req: NextRequest) {
 
         if (autoCandidate) {
             // Same duplicate rule as a directly shared Spotify link:
-            // never create a second row for a confirmed id.
+            // never create a second row for a confirmed id. Merge the
+            // link origin into the existing row (dismissed revives,
+            // because this is the user's explicit share).
             const dup = await findRowBySpotifyId(autoCandidate.id);
             if (dup) {
-                if (dup.status === 'dismissed') {
-                    const { data, error } = await linkInboxDb
-                        .from('link_inbox')
-                        .update({
-                            status: 'pending',
-                            dismissed_at: null,
-                            updated_at: new Date().toISOString(),
-                        })
-                        .eq('id', dup.id)
-                        .select('*')
-                        .single();
-                    if (error) throw error;
-                    return NextResponse.json({
-                        item: data,
-                        duplicate: true,
-                        restored: true,
-                        auto_resolved: true,
-                    });
-                }
+                const entry: InboxSourceEntry = {
+                    kind: 'link',
+                    detail: service,
+                    at: new Date().toISOString(),
+                };
+                const { item, outcome } = await mergeSourceIntoRow(dup, entry, {
+                    originDetail: service,
+                });
                 return NextResponse.json({
-                    item: dup,
+                    item,
                     duplicate: true,
+                    restored: outcome === 'restored',
+                    outcome,
                     auto_resolved: true,
                 });
             }
@@ -330,6 +359,17 @@ export async function POST(req: NextRequest) {
             candidates,
             status: 'pending',
             source,
+            origin_kind: 'link' as const,
+            origin_kinds: ['link' as const],
+            origin_detail: service,
+            origin_week: null,
+            reason: null,
+            priority: 2,
+            sources: [
+                { kind: 'link' as const, detail: service, at: new Date().toISOString() },
+            ],
+            ingest_key: null,
+            checklist_item_id: null,
         };
 
         const { data, error } = await linkInboxDb
