@@ -6,6 +6,7 @@ import {
     type LinkInboxRow,
 } from '@/lib/link-inbox/server';
 import { TANKS, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
+import { syncTankedRowsToCheck, type CheckSyncInput } from '@/lib/link-inbox/check-sync';
 
 // POST /api/inbox/bulk { action: 'tank' | 'dismiss', ids: [...] }
 // Bulk triage for the unified inbox. Tank routes each row by origin
@@ -13,7 +14,9 @@ import { TANKS, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
 // delegates to the existing /api/album-tank handler once per Tank,
 // marking rows tanked per result; single/EP and errors stay pending
 // and are reported per row. Dismiss only touches pending rows.
-// Check連携 (checklist upsert) is phase 3 and intentionally absent.
+// Check連携 (phase 3 案A): Tanked albums upsert into checklist_items
+// after the Tank add; positions are assigned sequentially per week
+// (max position +連番, one insert) and existing judgments are kept.
 
 const MAX_IDS = 200;
 
@@ -69,6 +72,7 @@ export async function POST(req: NextRequest) {
         // action === 'tank': group by routed Tank, one delegate
         // call per Tank (at most two).
         const results: any[] = [];
+        const checkInputs: CheckSyncInput[] = [];
         const groups: Record<TankKind, { albumIds: string[]; trackIds: string[]; rowBySpotifyId: Map<string, LinkInboxRow> }> = {
             pick: { albumIds: [], trackIds: [], rowBySpotifyId: new Map() },
             catch: { albumIds: [], trackIds: [], rowBySpotifyId: new Map() },
@@ -81,6 +85,7 @@ export async function POST(req: NextRequest) {
             }
             const tank = tankForOrigins(row.origin_kinds, row.sources);
             if (row.status === 'tanked') {
+                checkInputs.push({ row, added: 0 });
                 results.push({ id, outcome: 'already_tanked', added: 0, tank, tank_name: TANKS[tank].name });
                 continue;
             }
@@ -143,6 +148,7 @@ export async function POST(req: NextRequest) {
                     continue;
                 }
                 tankedRowIds.push(row.id);
+                checkInputs.push({ row, added });
                 totalAdded += added;
                 tankSummary[tank].tanked += 1;
                 tankSummary[tank].added += added;
@@ -167,8 +173,11 @@ export async function POST(req: NextRequest) {
             if (updateError) throw updateError;
         }
 
+        const check = await syncTankedRowsToCheck(checkInputs);
+
         return NextResponse.json({
             tanked: tankedRowIds.length,
+            check,
             total_added: totalAdded,
             tanks: {
                 pick: { ...tankSummary.pick, tank_name: TANKS.pick.name },
