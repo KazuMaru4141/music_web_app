@@ -291,7 +291,9 @@
   サーバー検証は500枚上限・spotify_id形式・文字列長・image_urlは
   httpsのみ。`origin_kind` はサーバーで playlist_manual 固定
   （経路偽装防止）。合体・除外は確定時点のDBで再判定し、dismissedは
-  蒸し返さない。`origin_detail` はプレイリスト名＋ID、
+  蒸し返さない。`origin_detail` はプレイリスト名のみ（IDは表示に出さず
+  `ingest_key` 側に保持。旧行の「名前 (ID)」も表示時に名前だけへ整形し、
+  reasonと名前が重複する場合は1行に畳む）、
   `ingest_key` は `playlist_manual:<playlist_id>:<spotify_id>`
 - 共有導線: Spotifyプレイリストの共有は対象外行を作らず、`/share` から
   `/discover?tab=inbox&import=<url>` の取り込みプレビューへ誘導する。

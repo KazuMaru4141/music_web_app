@@ -200,3 +200,39 @@ export function tankForOrigins(
     for (const entry of sources || []) kinds.add(entry.kind);
     return SELF_CHOSEN_KINDS.some((k) => kinds.has(k)) ? 'pick' : 'catch';
 }
+
+/**
+ * Display name for an origin detail. Early playlist_manual rows stored
+ * "Name (spotifyPlaylistId)"; the ID also lives in ingest_key, so the
+ * row display shows the name only. Applied at display time so existing
+ * rows are fixed without rewriting them, and to every origin kind in
+ * case a producer passes the same shape.
+ */
+export function originDetailName(
+    detail: string | null | undefined
+): string | null {
+    const name = (detail || '')
+        .replace(/\s*[(（][A-Za-z0-9]{22}[)）]\s*$/, '')
+        .trim();
+    return name && !/^[A-Za-z0-9]{22}$/.test(name) ? name : null;
+}
+
+/**
+ * One-line origin label: detail name + reason, without repeating the
+ * name when the reason already contains it (e.g. detail
+ * "2026_Power Pop_80" + reason "プレイリスト『2026_Power Pop_80』から取り込み"
+ * shows the reason only). Spotify IDs in parentheses are stripped
+ * from the reason too.
+ */
+export function originLineLabel(
+    detail: string | null | undefined,
+    reason: string | null | undefined
+): string | null {
+    const name = originDetailName(detail);
+    const cleanReason = (reason || '')
+        .replace(/\s*[(（][A-Za-z0-9]{22}[)）]/g, '')
+        .trim();
+    if (name && cleanReason.includes(name)) return cleanReason;
+    const parts = [name, cleanReason].filter(Boolean);
+    return parts.length > 0 ? parts.join(' ／ ') : null;
+}

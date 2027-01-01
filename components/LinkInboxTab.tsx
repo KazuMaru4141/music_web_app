@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, CheckSquare, ExternalLink, EyeOff, ListPlus, Loader2, MoreHorizontal, Play, Plus, Search, Square, Trash2, X } from 'lucide-react';
-import { TANKS, otherTank, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
+import { TANKS, originDetailName, originLineLabel, otherTank, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
 
 // Unified inbox (DIVE > Inbox). One list for every origin: shared
 // links plus machine-ingested rows (persona / playlist / watch /
@@ -502,7 +502,7 @@ export default function LinkInboxTab({
         const kinds: string[] = Array.isArray(row.origin_kinds) && row.origin_kinds.length > 0
             ? row.origin_kinds
             : [row.origin_kind || 'link'];
-        const detailLabel = row.origin_detail && !kinds.includes('link') ? row.origin_detail : null;
+        const originLine = originLineLabel(kinds.includes('link') ? null : row.origin_detail, row.reason);
         const routedTank = tankForOrigins(row.origin_kinds, row.sources);
         const altTank = otherTank(routedTank);
         const isPlaylistRow = row.spotify_type === 'playlist';
@@ -580,9 +580,9 @@ export default function LinkInboxTab({
                                 </span>
                             )}
                         </span>
-                        {(detailLabel || row.reason) && (
+                        {originLine && (
                             <span className="mt-0.5 block text-[11px] leading-snug text-white/40">
-                                {[detailLabel, row.reason].filter(Boolean).join(' ／ ')}
+                                {originLine}
                             </span>
                         )}
                     </span>
@@ -788,7 +788,7 @@ export default function LinkInboxTab({
     const groups: { key: string; label: string; rows: any[] }[] = [];
     for (const row of items) {
         const week = row.origin_week || null;
-        const detail = origin === 'persona' ? row.origin_detail || null : null;
+        const detail = origin === 'persona' ? originDetailName(row.origin_detail) : null;
         const key = `${week || 'none'}|${detail || ''}`;
         const label = week
             ? `${week}週${detail ? ` ／ ${detail}` : ''}`

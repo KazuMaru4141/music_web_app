@@ -144,7 +144,8 @@ async function confirm(body: any) {
     }
     const { playlistId, playlistName, items } = validated;
     const now = new Date().toISOString();
-    const originDetail = `${playlistName} (${playlistId})`;
+    // Name only: the playlist ID stays in ingest_key, not the display.
+    const originDetail = playlistName;
     const reason = `プレイリスト『${playlistName}』から取り込み`;
     const results: any[] = [];
     const counts: Record<string, number> = {};
