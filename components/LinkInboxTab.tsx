@@ -508,7 +508,7 @@ export default function LinkInboxTab({
         const isPlaylistRow = row.spotify_type === 'playlist';
         return (
             <div key={row.id} className="relative py-2.5 border-b border-white/[0.06] last:border-b-0">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-1 sm:flex-nowrap sm:items-center">
                     {selectMode && !tanked && (
                         <button
                             onClick={() => toggleSelected(row.id)}
@@ -526,7 +526,7 @@ export default function LinkInboxTab({
                             <img src={row.image_url} alt="" className="w-full h-full object-cover" />
                         ) : null}
                     </span>
-                    <span className="flex-1 min-w-0">
+                    <span className="min-w-[180px] flex-1">
                         {confirmed ? (
                             <button
                                 onClick={() => onPlay(row)}
@@ -581,12 +581,12 @@ export default function LinkInboxTab({
                             )}
                         </span>
                         {originLine && (
-                            <span className="mt-0.5 block text-[11px] leading-snug text-white/40">
+                            <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-white/40">
                                 {originLine}
                             </span>
                         )}
                     </span>
-                    <span className="flex items-center gap-1 shrink-0">
+                    <span className="ml-auto flex shrink-0 items-center gap-1">
                         {row.source_url && (
                             <a
                                 href={row.source_url}
@@ -706,7 +706,7 @@ export default function LinkInboxTab({
                     </div>
                 )}
                 {isPlaylistRow && (
-                    <div className="mt-2 ml-[60px]">
+                    <div className="mt-2 sm:ml-[60px]">
                         <button
                             onClick={() => openImport(row.source_url || `https://open.spotify.com/playlist/${row.spotify_id}`)}
                             className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[11px] text-white/70 hover:text-white/95 transition"
@@ -717,7 +717,7 @@ export default function LinkInboxTab({
                     </div>
                 )}
                 {!confirmed && !unsupported && (
-                    <div className="mt-2 ml-[60px]">
+                    <div className="mt-2 sm:ml-[60px]">
                         {Array.isArray(row.candidates) && row.candidates.length > 0 && (
                             <div className="space-y-1">
                                 {row.candidates.map((c: any) => (
@@ -801,8 +801,8 @@ export default function LinkInboxTab({
     return (
         <div className="pb-28">
             <div className="max-w-3xl mx-auto">
-                <div className="mt-1 flex items-center justify-between gap-2">
-                    <p className="min-w-0 text-xs text-white/40">
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <p className="w-full text-xs text-white/40 sm:w-auto sm:min-w-0 sm:flex-1">
                         候補を選ぶとTankへ
                         {items.length > 0 ? ` ／ ${items.length}件` : ''}
                     </p>
