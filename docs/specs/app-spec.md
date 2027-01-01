@@ -208,3 +208,54 @@
   リダイレクト3回まで、4秒タイムアウト、512KB上限）。失敗しても保存は成功
 - 第2段階（未着手）: Chrome拡張（右クリック送信・XのTankボタン）。
   Inbox統一か直接Tankかは着手前に最終確認。X自動収集は既定OFF・保留
+
+### Inbox統合 フェーズ1（受け口＋UI、2027-01-01）
+
+- 目的: 全経路（共有リンク／ペルソナ抽出／公式プレイリスト抽出／
+  新譜監視／Apple RSS／プレイリスト手動取り込み）の候補を
+  `link_inbox` 1テーブル・1行=1アルバムに集約し、DIVE > Inbox の
+  単一一覧＋経路フィルタチップで捌く。フェーズ1は受け口とUIのみで、
+  生産者の接続（投入先変更）はフェーズ2以降。既存の「新譜（旧）」
+  セグメント（`new_releases`）はフェーズ4まで併存する
+- 経路: `origin_kind`（代表経路）＋`origin_kinds text[]`（合体した
+  全経路、GIN索引）。フィルタは配列包含で、合体行は含まれる全経路に
+  出る。代表経路は `link` / `playlist_manual` が合体したときに昇格し、
+  機械経路同士では変えない。`origin_detail`（ペルソナ名／プレイリスト名等）、
+  `origin_week`（週の月曜）、`reason`（選出理由、追記式）、
+  `priority`（spotlight・合体経路数等で加点、一覧はpriority降順→
+  更新日時降順、上限500件）、`sources jsonb`（出どころ履歴）、
+  `ingest_key`（冪等キー）、`checklist_item_id`（フェーズ3 Check連携用、
+  今回は保持のみ）、`archived_at` / `archived_from`
+- 機械投入: `POST /api/inbox/ingest`（`origin_kind` は
+  persona / playlist / watch / apple、最大200件）。Spotify APIは
+  叩かず保存と合体判定のみ。未確定行は一覧表示時の遅延自動確定
+  （最大10件/回、429・クォータ検知でその回の残りを止める）で確定する。
+  項目ごとに created / merged / already_tanked / dismissed_kept /
+  restored / error を返す。認証は既存水準（`LINK_INBOX_TOKEN` 設定時は
+  Bearer必須）
+- 合体ルール: ingest_key → spotify_id → source_url → 未確定行との
+  アーティスト＋タイトル完全一致の順で既存行を探す。pendingは
+  出どころ・理由を追記して浮上、tankedは履歴記録のみ、dismissedは
+  link再共有のときだけpending復帰（機械投入・手動取り込みでは
+  蒸し返さない）、archivedは `archived_from` で分岐（tanked由来は
+  履歴のみ、dismissed由来はlink含みのみ復帰）
+- 後追い合体: 遅延自動確定・手動候補選択で確定したIDを既存行が
+  持っていたら、未確定行を既存行へ合体して消す（状態別分岐は上と同じ。
+  復帰判定は未確定行側の経路で行う）
+- 済み掃除は論理アーカイブ化（`status='archived'`）。済み件数は
+  archivedを数えない。個別ゴミ箱削除は物理削除のまま（再共有で
+  新規行として戻る）。UIの見た目・操作は不変
+- 一括操作: `POST /api/inbox/bulk`（tank / dismiss、最大200件）。
+  Tankは既存 `/api/album-tank` ルールのまま1回で委譲し、部分失敗を
+  行ごとに返す。Check連携はフェーズ3
+- アーティストミュート: `POST /api/inbox/mute`。`muted_artists` へ
+  記録し、同アーティストのpending行を一括dismiss（経路を問わない）
+- UI: 経路チップ（全部／リンク／ペルソナ／プレイリスト／監視／
+  Apple／手動取り込み、件数付き）、出どころバッジ、reason表示、
+  週グループ見出し＋グループ一括スルー（ペルソナ絞り込み時は
+  ペルソナ別サブグループ）、複数選択一括Tank/スルー、行タップ再生、
+  アーティストミュート
+- SQL: `docs/specs/inbox-unification.sql`（再実行可能。プレビューを
+  開く前に実行する。新カラム参照のため未実行だと一覧APIがエラーになる）
+- やらないこと（フェーズ1）: 生産者接続、プレイリスト手動取り込みと
+  Tank振り分け/NewTank（1.5）、Check連携（3）、自動Tank投入（全経路手動）

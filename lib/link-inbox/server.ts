@@ -16,6 +16,21 @@ import {
     type SourceService,
     type SpotifyType,
 } from './parse';
+import {
+    appendReason,
+    appendSource,
+    computePriority,
+    decideMergeOutcome,
+    isExactArtistTitleMatch,
+    mergeOriginKinds,
+    representativeOrigin,
+    type InboxSourceEntry,
+    type InboxStatus,
+    type MergeOutcome,
+    type OriginKind,
+} from './unified';
+
+export type { InboxSourceEntry, MergeOutcome, OriginKind } from './unified';
 
 // Server-only helpers for the link inbox.
 // link_inbox has RLS enabled with no policies, so only the service role
@@ -55,7 +70,20 @@ export interface LinkInboxRow {
     source_service: SourceService | null;
     unsupported_reason: string | null;
     candidates: LinkInboxCandidate[] | null;
-    status: 'pending' | 'tanked' | 'dismissed';
+    status: InboxStatus;
+    // Unified inbox (phase 1). Null only on rows created before the
+    // backfill SQL ran; new rows always initialize origin fields.
+    origin_kind: OriginKind | null;
+    origin_kinds: OriginKind[] | null;
+    origin_detail: string | null;
+    origin_week: string | null;
+    reason: string | null;
+    priority: number | null;
+    sources: InboxSourceEntry[] | null;
+    ingest_key: string | null;
+    checklist_item_id: number | null;
+    archived_at: string | null;
+    archived_from: string | null;
     source: string | null;
     created_at: string;
     updated_at: string;
@@ -624,14 +652,224 @@ export async function countDoneLinkInboxRows(): Promise<DoneLinkInboxCounts> {
     return { tanked, dismissed, total: tanked + dismissed };
 }
 
-// Hard-delete every tanked + dismissed row. The status filter is the
-// guard: pending rows can never match, so un-triaged links are safe.
+// Archive every tanked + dismissed row (logical delete). The status
+// filter is the guard: pending rows can never match. Archived rows
+// stay for dedupe so machine re-ingest cannot resurrect dismissed /
+// tanked albums as pending (unified inbox spec §2.3). The individual
+// trash delete stays a hard delete.
 export async function cleanupDoneLinkInboxRows(): Promise<number> {
-    const { data, error } = await linkInboxDb
-        .from('link_inbox')
-        .delete()
-        .in('status', ['tanked', 'dismissed'])
-        .select('id');
-    if (error) throw error;
-    return (data || []).length;
+    const now = new Date().toISOString();
+    let archived = 0;
+    for (const status of ['tanked', 'dismissed'] as const) {
+        const { data, error } = await linkInboxDb
+            .from('link_inbox')
+            .update({ status: 'archived', archived_at: now, archived_from: status, updated_at: now })
+            .eq('status', status)
+            .select('id');
+        if (error) throw error;
+        archived += (data || []).length;
+    }
+    return archived;
+}
+
+// ---------------------------------------------------------------------------
+// Unified inbox merge (phase 1): one row per album across origins.
+// ---------------------------------------------------------------------------
+
+export interface MergeIntoRowOptions {
+    reason?: string | null;
+    originDetail?: string | null;
+    originWeek?: string | null;
+    checklistItemId?: number | null;
+    /** Fill display metadata only where the existing row lacks it. */
+    /** Kinds that count as "incoming" for the dismissed-revival rule.
+     *  Defaults to the merged entry's kind; confirm-merge passes the
+     *  unresolved row's kinds so a pre-existing link origin on the
+     *  surviving row cannot revive it by itself. */
+    outcomeKinds?: OriginKind[];
+    fillMetadata?: Partial<
+        Pick<LinkInboxRow, 'title' | 'artist_name' | 'image_url' | 'release_date' | 'source_url'>
+    >;
+}
+
+/**
+ * Merge one incoming source into an existing row, applying the
+ * status rules (pending merges and floats up, tanked only records
+ * history, dismissed only returns for an explicit link re-share,
+ * archived follows archived_from). Returns the updated row and the
+ * outcome for the caller / ingest response.
+ */
+export async function mergeSourceIntoRow(
+    existing: LinkInboxRow,
+    entry: InboxSourceEntry,
+    options: MergeIntoRowOptions = {}
+): Promise<{ item: LinkInboxRow; outcome: Exclude<MergeOutcome, 'created'> }> {
+    const kinds = mergeOriginKinds(existing.origin_kinds, [entry.kind]);
+    const sources = appendSource(existing.sources, entry);
+    const outcome = decideMergeOutcome(existing.status, existing.archived_from, options.outcomeKinds || [entry.kind]);
+    const representative = representativeOrigin(existing.origin_kind, kinds);
+
+    const patch: Record<string, unknown> = {
+        origin_kinds: kinds,
+        origin_kind: representative,
+        sources,
+        reason: appendReason(existing.reason, options.reason ?? entry.reason),
+        priority: computePriority(kinds, sources),
+    };
+    if (options.originDetail && (representative === entry.kind || !existing.origin_detail)) {
+        patch.origin_detail = options.originDetail;
+    }
+    if (options.originWeek) patch.origin_week = options.originWeek;
+    if (options.checklistItemId && !existing.checklist_item_id) {
+        patch.checklist_item_id = options.checklistItemId;
+    }
+    if (options.fillMetadata) {
+        for (const [key, value] of Object.entries(options.fillMetadata)) {
+            if (value && !(existing as any)[key]) patch[key] = value;
+        }
+    }
+    if (outcome === 'restored') {
+        patch.status = 'pending';
+        patch.dismissed_at = null;
+        patch.archived_at = null;
+        patch.archived_from = null;
+    }
+    const item = await updateLinkInboxRow(existing.id, patch);
+    return { item, outcome };
+}
+
+export interface IngestItemInput {
+    spotify_id?: string | null;
+    spotify_type?: 'album' | 'track' | null;
+    album_type?: string | null;
+    artist_name?: string | null;
+    title?: string | null;
+    image_url?: string | null;
+    release_date?: string | null;
+    source_url?: string | null;
+    origin_detail?: string | null;
+    reason?: string | null;
+    spotlight?: boolean;
+    ingest_key?: string | null;
+    checklist_item_id?: number | null;
+    search_query?: string | null;
+}
+
+/**
+ * Find the existing row an ingest item belongs to, in spec order:
+ * ingest_key -> spotify_id -> source_url -> exact artist+title match
+ * against unresolved rows (or, for unresolved items, confirmed rows).
+ * Exact matching is strict; ambiguous rows stay separate.
+ */
+export async function findRowForIngestItem(
+    item: IngestItemInput
+): Promise<LinkInboxRow | null> {
+    const by = async (column: string, value: string) => {
+        const { data, error } = await linkInboxDb
+            .from('link_inbox')
+            .select('*')
+            .eq(column, value)
+            .limit(5);
+        if (error) throw error;
+        return ((data || []) as LinkInboxRow[])[0] || null;
+    };
+    if (item.ingest_key) {
+        const hit = await by('ingest_key', item.ingest_key);
+        if (hit) return hit;
+    }
+    if (item.spotify_id) {
+        const hit = await findRowBySpotifyId(item.spotify_id);
+        if (hit) return hit;
+    }
+    if (item.source_url) {
+        const hit = await by('source_url', item.source_url);
+        if (hit) return hit;
+    }
+    if (item.artist_name && item.title) {
+        // Confirmed incoming vs unresolved existing, and vice versa.
+        let query = linkInboxDb.from('link_inbox').select('*');
+        query = item.spotify_id
+            ? query.is('spotify_id', null)
+            : query.not('spotify_id', 'is', null);
+        const { data, error } = await query
+            .order('updated_at', { ascending: false })
+            .limit(500);
+        if (error) throw error;
+        const hit = ((data || []) as LinkInboxRow[]).find((row) =>
+            isExactArtistTitleMatch(
+                { artist: row.artist_name, title: row.title, searchQuery: row.search_query },
+                { artist: item.artist_name, title: item.title }
+            )
+        );
+        if (hit) return hit;
+    }
+    return null;
+}
+
+/**
+ * Confirm an unresolved row to a Spotify id, merging into an
+ * existing row when that id is already in the inbox (後追い合体).
+ * Used by both delayed auto-resolve and manual candidate picks, so
+ * a late confirmation can never create a duplicate row. When merged,
+ * the unresolved row is deleted and the surviving row is returned
+ * with merged: true and the merge outcome.
+ */
+export async function confirmRowWithMerge(
+    row: LinkInboxRow,
+    spotifyId: string,
+    spotifyType: 'album' | 'track',
+    metadata: Partial<
+        Pick<LinkInboxRow, 'title' | 'artist_name' | 'image_url' | 'release_date'>
+    > = {},
+    candidates?: LinkInboxCandidate[] | null
+): Promise<{ item: LinkInboxRow; merged: boolean; outcome: MergeOutcome }> {
+    const dup = await findRowBySpotifyId(spotifyId, row.id);
+    if (!dup || dup.spotify_type !== spotifyType) {
+        const item = await updateLinkInboxRow(row.id, {
+            spotify_id: spotifyId,
+            spotify_type: spotifyType,
+            unsupported_reason: null,
+            ...(candidates !== undefined ? { candidates } : {}),
+            ...metadata,
+        });
+        return { item, merged: false, outcome: 'merged' };
+    }
+
+    // The unresolved row's origins count as "the incoming item" for
+    // the status rules (e.g. a link-origin row revives a dismissed
+    // row; a machine-origin row does not).
+    const incomingKinds = mergeOriginKinds(row.origin_kinds, []);
+    let surviving = dup;
+    let outcome: Exclude<MergeOutcome, 'created'> = 'merged';
+    for (const entry of row.sources && row.sources.length > 0
+        ? row.sources
+        : [
+              {
+                  kind: (row.origin_kind || 'link') as OriginKind,
+                  detail: row.origin_detail,
+                  week: row.origin_week,
+                  at: row.created_at,
+                  reason: row.reason,
+                  ingest_key: row.ingest_key,
+              } satisfies InboxSourceEntry,
+          ]) {
+        const merged = await mergeSourceIntoRow(surviving, entry, {
+            outcomeKinds: incomingKinds,
+            reason: row.reason,
+            originDetail: row.origin_detail,
+            originWeek: row.origin_week,
+            checklistItemId: row.checklist_item_id,
+            fillMetadata: {
+                title: metadata.title || row.title,
+                artist_name: metadata.artist_name || row.artist_name,
+                image_url: metadata.image_url || row.image_url,
+                release_date: metadata.release_date || row.release_date,
+                source_url: row.source_url,
+            },
+        });
+        surviving = merged.item;
+        outcome = merged.outcome;
+    }
+    await deleteLinkInboxRow(row.id);
+    return { item: surviving, merged: true, outcome };
 }

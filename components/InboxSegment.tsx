@@ -5,12 +5,14 @@ import Chip from '@/components/Chip';
 import InboxTab from '@/components/InboxTab';
 import LinkInboxTab from '@/components/LinkInboxTab';
 
-// DIVE > Inbox segment switch: 新譜 (watcher finds, existing InboxTab)
-// / リンク (shared links, LinkInboxTab). The pending link count sits
-// next to the リンク segment only (not on the bottom tab bar).
+// DIVE > Inbox. Phase 1 of inbox unification: the unified list
+// (LinkInboxTab, all origins with filter chips) is the main view;
+// the old 新譜 segment (new_releases watcher finds) coexists until
+// phase 4 retires it. The unified pending count sits next to the
+// Inbox segment only (not on the bottom tab bar).
 
 export default function InboxSegment() {
-    const [segment, setSegment] = useState<'releases' | 'links'>('releases');
+    const [segment, setSegment] = useState<'releases' | 'links'>('links');
     const [pendingCount, setPendingCount] = useState<number | null>(null);
 
     useEffect(() => {
@@ -31,14 +33,14 @@ export default function InboxSegment() {
     return (
         <div>
             <div className="max-w-3xl mx-auto flex items-center gap-2 mb-2">
-                <Chip active={segment === 'releases'} onClick={() => setSegment('releases')}>
-                    新譜
-                </Chip>
                 <Chip active={segment === 'links'} onClick={() => setSegment('links')}>
-                    リンク
+                    Inbox
                     {pendingCount !== null && pendingCount > 0 && (
                         <span className="ml-1 tabular-nums text-white/50">{pendingCount}</span>
                     )}
+                </Chip>
+                <Chip active={segment === 'releases'} onClick={() => setSegment('releases')}>
+                    新譜（旧）
                 </Chip>
             </div>
             {segment === 'releases' ? (

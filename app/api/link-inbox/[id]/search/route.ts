@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isXPostUrl } from '@/lib/link-inbox/parse';
 import {
     checkLinkInboxAuth,
+    confirmRowWithMerge,
     fetchXPostMetadata,
-    findRowBySpotifyId,
     getLinkInboxRow,
     pickAutoResolveCandidate,
     searchCandidates,
@@ -77,23 +77,31 @@ export async function POST(
         // rows are never created by auto-resolve).
         const tryAutoResolve = async (
             candidates: LinkInboxCandidate[]
-        ): Promise<LinkInboxRow | null> => {
+        ): Promise<{ item: LinkInboxRow; merged: boolean; outcome: string } | null> => {
             const auto = pickAutoResolveCandidate(source, candidates);
             if (!auto) return null;
-            const dup = await findRowBySpotifyId(auto.id, id);
-            if (dup) return null;
-            return updateLinkInboxRow(id, {
-                ...patch,
-                candidates,
-                search_query: query,
-                spotify_id: auto.id,
-                spotify_type: 'album',
-                unsupported_reason: null,
-                title: auto.name,
-                artist_name: auto.artist,
-                image_url: auto.image,
-                release_date: auto.release_date,
-            });
+            // 後追い合体: if another row already holds this id, merge
+            // into it instead of confirming a duplicate.
+            const result = await confirmRowWithMerge(
+                { ...row, ...patch } as LinkInboxRow,
+                auto.id,
+                'album',
+                {
+                    title: auto.name,
+                    artist_name: auto.artist,
+                    image_url: auto.image,
+                    release_date: auto.release_date,
+                },
+                candidates
+            );
+            if (!result.merged && (patch.title || patch.raw_text)) {
+                const item = await updateLinkInboxRow(id, {
+                    ...patch,
+                    search_query: query,
+                });
+                return { item, merged: false, outcome: result.outcome };
+            }
+            return result;
         };
 
         // Stored candidates with album_type can be judged offline.
@@ -103,11 +111,14 @@ export async function POST(
             stored.length > 0 &&
             stored[0].album_type !== undefined
         ) {
-            const item = await tryAutoResolve(stored);
+            const resolved = await tryAutoResolve(stored);
             return NextResponse.json({
-                item: item || row,
+                item: resolved?.item || row,
                 candidates: stored,
-                auto_resolved: !!item,
+                auto_resolved: !!resolved,
+                merged: resolved?.merged || false,
+                outcome: resolved?.outcome,
+                merged_from: resolved?.merged ? id : undefined,
             });
         }
 
@@ -115,12 +126,15 @@ export async function POST(
         if ('error' in result) {
             return NextResponse.json({ error: result.error }, { status: result.status });
         }
-        const autoItem = await tryAutoResolve(result.candidates);
-        if (autoItem) {
+        const autoResolved = await tryAutoResolve(result.candidates);
+        if (autoResolved) {
             return NextResponse.json({
-                item: autoItem,
+                item: autoResolved.item,
                 candidates: result.candidates,
                 auto_resolved: true,
+                merged: autoResolved.merged,
+                outcome: autoResolved.outcome,
+                merged_from: autoResolved.merged ? id : undefined,
             });
         }
         const item = await updateLinkInboxRow(id, {

@@ -1,0 +1,160 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { POST as albumTankPost } from '@/app/api/album-tank/route';
+import {
+    checkLinkInboxAuth,
+    linkInboxDb,
+    type LinkInboxRow,
+} from '@/lib/link-inbox/server';
+
+// POST /api/inbox/bulk { action: 'tank' | 'dismiss', ids: [...] }
+// Bulk triage for the unified inbox. Tank delegates to the existing
+// /api/album-tank handler in one call (album_ids + track_ids) and
+// marks rows tanked per result; single/EP and errors stay pending
+// and are reported per row. Dismiss only touches pending rows.
+// Check連携 (checklist upsert) is phase 3 and intentionally absent.
+
+const MAX_IDS = 200;
+
+export async function POST(req: NextRequest) {
+    const denied = checkLinkInboxAuth(req);
+    if (denied) return denied;
+    try {
+        const body = await req.json().catch(() => ({}));
+        const action = body?.action;
+        const ids: string[] = Array.isArray(body?.ids)
+            ? [...new Set<string>(body.ids.filter((x: unknown): x is string => typeof x === 'string'))]
+            : [];
+        if ((action !== 'tank' && action !== 'dismiss') || ids.length === 0 || ids.length > MAX_IDS) {
+            return NextResponse.json(
+                { error: `action (tank|dismiss) and ids (1-${MAX_IDS}) required` },
+                { status: 400 }
+            );
+        }
+
+        const { data, error } = await linkInboxDb
+            .from('link_inbox')
+            .select('*')
+            .in('id', ids);
+        if (error) throw error;
+        const rows = (data || []) as LinkInboxRow[];
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        const now = new Date().toISOString();
+
+        if (action === 'dismiss') {
+            const targets = rows.filter((r) => r.status === 'pending');
+            if (targets.length > 0) {
+                const { error: updateError } = await linkInboxDb
+                    .from('link_inbox')
+                    .update({ status: 'dismissed', dismissed_at: now, updated_at: now })
+                    .in('id', targets.map((r) => r.id))
+                    .eq('status', 'pending');
+                if (updateError) throw updateError;
+            }
+            const dismissedIds = new Set(targets.map((r) => r.id));
+            return NextResponse.json({
+                dismissed: targets.length,
+                results: ids.map((id) => ({
+                    id,
+                    outcome: dismissedIds.has(id)
+                        ? 'dismissed'
+                        : byId.has(id)
+                          ? 'skipped'
+                          : 'not_found',
+                })),
+            });
+        }
+
+        // action === 'tank'
+        const results: any[] = [];
+        const albumIds: string[] = [];
+        const trackIds: string[] = [];
+        const rowBySpotifyId = new Map<string, LinkInboxRow>();
+        for (const id of ids) {
+            const row = byId.get(id);
+            if (!row) {
+                results.push({ id, outcome: 'not_found', added: 0 });
+                continue;
+            }
+            if (row.status === 'tanked') {
+                results.push({ id, outcome: 'already_tanked', added: 0 });
+                continue;
+            }
+            if (row.status !== 'pending' || !row.spotify_id ||
+                (row.spotify_type !== 'album' && row.spotify_type !== 'track')) {
+                results.push({ id, outcome: 'skipped', added: 0, error: '未確定のためTankへ送れません' });
+                continue;
+            }
+            rowBySpotifyId.set(row.spotify_id, row);
+            if (row.spotify_type === 'album') albumIds.push(row.spotify_id);
+            else trackIds.push(row.spotify_id);
+        }
+
+        if (albumIds.length === 0 && trackIds.length === 0) {
+            return NextResponse.json({ tanked: 0, total_added: 0, results });
+        }
+
+        const tankReq = new NextRequest(new URL('/api/album-tank', req.nextUrl.origin), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ album_ids: albumIds, track_ids: trackIds }),
+        });
+        const tankRes = await albumTankPost(tankReq);
+        const tankData = await tankRes.json().catch(() => ({}));
+        if (tankRes.status === 401) {
+            return NextResponse.json({ error: 'DeepDiveに再ログインして' }, { status: 401 });
+        }
+        if (!tankRes.ok) {
+            return NextResponse.json(
+                { error: tankData?.error || 'AlbumTank failed' },
+                { status: 502 }
+            );
+        }
+
+        const tankedRowIds: string[] = [];
+        let totalAdded = 0;
+        for (const result of tankData.results || []) {
+            const spotifyId = result.album_id || result.track_id;
+            const row = spotifyId ? rowBySpotifyId.get(spotifyId) : undefined;
+            if (!row) continue;
+            const added = typeof result.added === 'number' ? result.added : 0;
+            const isTypeSkip =
+                result.status === 'skipped' &&
+                typeof result.reason === 'string' &&
+                result.reason.startsWith('type is');
+            if (result.status === 'error' || isTypeSkip) {
+                results.push({
+                    id: row.id,
+                    outcome: 'error',
+                    added: 0,
+                    error: isTypeSkip
+                        ? `シングル/EPのためAlbumTank対象外です（${result.reason}）`
+                        : result.reason || 'AlbumTank failed',
+                });
+                continue;
+            }
+            tankedRowIds.push(row.id);
+            totalAdded += added;
+            results.push({
+                id: row.id,
+                outcome: 'tanked',
+                added,
+                zero_unrated: row.spotify_type === 'album' && added === 0,
+                already: row.spotify_type === 'track' && added === 0,
+            });
+        }
+
+        if (tankedRowIds.length > 0) {
+            const { error: updateError } = await linkInboxDb
+                .from('link_inbox')
+                .update({ status: 'tanked', tanked_at: now, updated_at: now })
+                .in('id', tankedRowIds)
+                .eq('status', 'pending');
+            if (updateError) throw updateError;
+        }
+
+        return NextResponse.json({ tanked: tankedRowIds.length, total_added: totalAdded, results });
+    } catch (error: any) {
+        console.error('Inbox bulk failed:', error);
+        return NextResponse.json({ error: error?.message || 'bulk failed' }, { status: 500 });
+    }
+}

@@ -1,14 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, EyeOff, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { Ban, CheckSquare, ExternalLink, EyeOff, Loader2, Play, Plus, Search, Square, Trash2 } from 'lucide-react';
 
-// Link inbox (DIVE > Inbox > リンク).
-// Links shared from X / AOTY / Apple Music / YouTube / Spotify etc.
-// Confirmed Spotify rows can go straight to AlbumTank; unresolved rows
-// show Spotify candidates (searched one row at a time on view, or via
-// 検索し直す). A strict exact artist + album match auto-confirms
-// (toast shown); anything else waits for the user to pick a candidate.
+// Unified inbox (DIVE > Inbox). One list for every origin: shared
+// links plus machine-ingested rows (persona / playlist / watch /
+// apple / playlist_manual), filtered by origin chips. Confirmed
+// Spotify rows can go straight to AlbumTank; unresolved rows show
+// Spotify candidates. Candidate search + strict auto-resolve run
+// lazily on view, at most 10 rows per view, stopping on quota
+// errors; Tank add stays manual.
+
+const ORIGIN_LABEL: Record<string, string> = {
+    link: 'リンク',
+    persona: 'ペルソナ',
+    playlist: 'プレイリスト',
+    watch: '監視',
+    apple: 'Apple',
+    playlist_manual: '手動取り込み',
+};
+const ORIGIN_FILTERS = ['all', 'link', 'persona', 'playlist', 'watch', 'apple', 'playlist_manual'];
 
 const SERVICE_LABEL: Record<string, string> = {
     spotify: 'Spotify',
@@ -48,6 +59,11 @@ export default function LinkInboxTab({
     // null = count not loaded yet / failed; the button stays usable.
     const [doneCount, setDoneCount] = useState<number | null>(null);
     const [cleaning, setCleaning] = useState(false);
+    const [origin, setOrigin] = useState('all');
+    const [originCounts, setOriginCounts] = useState<Record<string, number>>({});
+    const [selectMode, setSelectMode] = useState(false);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [bulkBusy, setBulkBusy] = useState(false);
     const autoSearchedRef = useRef<Set<string>>(new Set());
 
     const reportCount = useCallback(
@@ -60,7 +76,7 @@ export default function LinkInboxTab({
     const load = useCallback(() => {
         setLoading(true);
         setError('');
-        fetch('/api/link-inbox?status=pending')
+        fetch(`/api/link-inbox?status=pending${origin !== 'all' ? `&origin=${origin}` : ''}`)
             .then(async (res) => {
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Failed to load');
@@ -68,7 +84,8 @@ export default function LinkInboxTab({
             })
             .then((data) => {
                 setItems(data.items || []);
-                onPendingCountChange?.(data.total ?? (data.items || []).length);
+                setOriginCounts(data.origin_counts || {});
+                onPendingCountChange?.(data.origin_counts?.all ?? data.total ?? (data.items || []).length);
             })
             .catch((e) => setError(e.message || 'Failed to load'))
             .finally(() => setLoading(false));
@@ -78,7 +95,7 @@ export default function LinkInboxTab({
                 if (data && typeof data.total === 'number') setDoneCount(data.total);
             })
             .catch(() => {});
-    }, [onPendingCountChange]);
+    }, [onPendingCountChange, origin]);
 
     useEffect(() => { load(); }, [load]);
 
@@ -109,7 +126,9 @@ export default function LinkInboxTab({
         if (targets.length === 0) return;
         let cancelled = false;
         (async () => {
-            for (const row of targets) {
+            // At most 10 lazy searches per view; the rest wait for
+            // the next time the list is opened.
+            for (const row of targets.slice(0, 10)) {
                 if (cancelled) break;
                 autoSearchedRef.current.add(row.id);
                 try {
@@ -117,14 +136,22 @@ export default function LinkInboxTab({
                         auto_only: !!(row.candidates && row.candidates.length > 0),
                     });
                     if (cancelled) break;
+                    if (data.merged) {
+                        // 後追い合体: this row folded into an existing
+                        // one; reload to show the surviving row state.
+                        load();
+                        break;
+                    }
                     patchItem(row.id, data.item || { candidates: data.candidates });
                     if (data.auto_resolved) {
                         setToast({
                             message: `「${data.item?.title || row.title || 'リンク'}」を自動確定しました`,
                         });
                     }
-                } catch {
-                    // Leave candidates as-is; 検索し直す stays available.
+                } catch (e: any) {
+                    // Quota / rate limit: stop this round entirely
+                    // instead of retrying row after row.
+                    if (/429|quota|rate/i.test(e?.message || '')) break;
                     if (!cancelled && !row.candidates) {
                         patchItem(row.id, { candidates: [] });
                     }
@@ -132,7 +159,7 @@ export default function LinkInboxTab({
             }
         })();
         return () => { cancelled = true; };
-    }, [items, patchItem]);
+    }, [items, patchItem, load]);
 
     const onTank = async (row: any) => {
         if (busyId) return;
@@ -172,6 +199,22 @@ export default function LinkInboxTab({
                 spotify_id: candidate.id,
                 spotify_type: candidate.type,
             });
+            if (data.merged) {
+                setBusyId(null);
+                if (data.item?.status === 'pending') {
+                    setToast({ message: '既存の行に合体しました' });
+                    await onTank(data.item);
+                } else {
+                    setToast({
+                        message:
+                            data.item?.status === 'tanked'
+                                ? 'すでにTank済みの盤でした'
+                                : 'スルー済みの盤でした（復活させません）',
+                    });
+                }
+                load();
+                return;
+            }
             patchItem(row.id, data.item);
             setBusyId(null);
             await onTank({ ...row, ...data.item });
@@ -187,6 +230,11 @@ export default function LinkInboxTab({
         try {
             const query = (queryInput[row.id] ?? row.search_query ?? row.title ?? '').trim();
             const data = await postJson(`/api/link-inbox/${row.id}/search`, { query });
+            if (data.merged) {
+                setToast({ message: '既存の行に合体しました' });
+                load();
+                return;
+            }
             patchItem(
                 row.id,
                 data.item || { candidates: data.candidates, search_query: query }
@@ -293,14 +341,94 @@ export default function LinkInboxTab({
         }
     };
 
+
+    const toggleSelected = (id: string) => {
+        setSelected((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const onBulk = async (action: 'tank' | 'dismiss', ids?: string[]) => {
+        const targetIds = ids || [...selected];
+        if (bulkBusy || targetIds.length === 0) return;
+        setBulkBusy(true);
+        try {
+            const data = await postJson('/api/inbox/bulk', { action, ids: targetIds });
+            if (action === 'tank') {
+                const failed = (data.results || []).filter((r: any) => r.outcome === 'error');
+                setToast({
+                    message: `Tankへ${data.tanked ?? 0}件（${data.total_added ?? 0}曲）${failed.length ? ` ／ 失敗${failed.length}件` : ''}`,
+                });
+            } else {
+                setToast({ message: `${data.dismissed ?? 0}件をスルーしました` });
+            }
+            setSelected(new Set());
+            setSelectMode(false);
+            load();
+        } catch (e: any) {
+            alert(`一括操作に失敗しました: ${e.message}`);
+        } finally {
+            setBulkBusy(false);
+        }
+    };
+
+    const onPlay = async (row: any) => {
+        if (!row.spotify_id) return;
+        try {
+            await postJson('/api/player/control', {
+                action: 'play_context',
+                context_uri: `spotify:${row.spotify_type}:${row.spotify_id}`,
+            });
+            setToast({ message: `「${row.title || 'アルバム'}」を再生します` });
+        } catch (e: any) {
+            alert(`再生できませんでした: ${e.message}`);
+        }
+    };
+
+    const onMuteArtist = async (row: any) => {
+        if (!row.artist_name || busyId) return;
+        if (!window.confirm(`${row.artist_name} をミュートしますか？
+このアーティストの未処理分はすべてスルーされます。`)) return;
+        setBusyId(row.id);
+        try {
+            const data = await postJson('/api/inbox/mute', {
+                artist_name: row.artist_name,
+                spotify_id: row.spotify_id,
+                spotify_type: row.spotify_type,
+            });
+            setToast({ message: `${row.artist_name} をミュート（${data.dismissed ?? 0}件スルー）` });
+            load();
+        } catch (e: any) {
+            alert(`ミュートできませんでした: ${e.message}`);
+        } finally {
+            setBusyId(null);
+        }
+    };
+
     const renderRow = (row: any) => {
         const confirmed = !!row.spotify_id && (row.spotify_type === 'album' || row.spotify_type === 'track');
         const unsupported = !!row.unsupported_reason;
         const tanked = tankedLabel[row.id];
         const serviceLabel = SERVICE_LABEL[row.source_service || 'other'] || 'リンク';
+        const kinds: string[] = Array.isArray(row.origin_kinds) && row.origin_kinds.length > 0
+            ? row.origin_kinds
+            : [row.origin_kind || 'link'];
+        const detailLabel = row.origin_detail && !kinds.includes('link') ? row.origin_detail : null;
         return (
             <div key={row.id} className="py-2.5 border-b border-white/[0.06] last:border-b-0">
                 <div className="flex items-center gap-3">
+                    {selectMode && !tanked && (
+                        <button
+                            onClick={() => toggleSelected(row.id)}
+                            aria-label={selected.has(row.id) ? '選択を外す' : '選択する'}
+                            className="flex min-h-8 min-w-8 items-center justify-center text-white/55 hover:text-white/90 transition"
+                        >
+                            {selected.has(row.id) ? <CheckSquare size={16} /> : <Square size={16} />}
+                        </button>
+                    )}
                     <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/15 bg-white/[0.04]">
                         {row.image_url ? (
                             // Jacket hosts vary by source service; plain img
@@ -310,9 +438,22 @@ export default function LinkInboxTab({
                         ) : null}
                     </span>
                     <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-bold truncate">
-                            {row.title || row.search_query || row.source_url || '(タイトルなし)'}
-                        </span>
+                        {confirmed ? (
+                            <button
+                                onClick={() => onPlay(row)}
+                                title="タップで再生"
+                                className="flex max-w-full items-center gap-1.5 text-left text-sm font-bold hover:text-white/85 transition"
+                            >
+                                <Play size={12} className="shrink-0 text-white/45" />
+                                <span className="truncate">
+                                    {row.title || row.search_query || row.source_url || '(タイトルなし)'}
+                                </span>
+                            </button>
+                        ) : (
+                            <span className="block text-sm font-bold truncate">
+                                {row.title || row.search_query || row.source_url || '(タイトルなし)'}
+                            </span>
+                        )}
                         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-white/50">
                             <span className="min-w-0 truncate">
                                 {row.artist_name ? `${row.artist_name} ・ ` : ''}
@@ -321,6 +462,19 @@ export default function LinkInboxTab({
                                     <span className="tabular-nums"> ・ {String(row.release_date).slice(0, 4)}</span>
                                 ) : null}
                             </span>
+                            {kinds.map((kind) => (
+                                <span
+                                    key={kind}
+                                    className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-1.5 py-px text-[11px] text-white/60"
+                                >
+                                    {ORIGIN_LABEL[kind] || kind}
+                                </span>
+                            ))}
+                            {typeof row.priority === 'number' && row.priority >= 10 && (
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200/25 bg-amber-950/50 px-1.5 py-px text-[11px] text-amber-200/85">
+                                    Pick
+                                </span>
+                            )}
                             {confirmed && (
                                 <span className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-1.5 py-px text-[11px] text-white/60">
                                     {row.spotify_type}
@@ -337,6 +491,11 @@ export default function LinkInboxTab({
                                 </span>
                             )}
                         </span>
+                        {(detailLabel || row.reason) && (
+                            <span className="mt-0.5 block text-[11px] leading-snug text-white/40">
+                                {[detailLabel, row.reason].filter(Boolean).join(' ／ ')}
+                            </span>
+                        )}
                     </span>
                     <span className="flex items-center gap-1 shrink-0">
                         {row.source_url && (
@@ -369,6 +528,17 @@ export default function LinkInboxTab({
                                 className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
                             >
                                 <EyeOff size={14} />
+                            </button>
+                        )}
+                        {!tanked && row.artist_name && (
+                            <button
+                                onClick={() => onMuteArtist(row)}
+                                disabled={busyId !== null}
+                                aria-label="アーティストをミュート"
+                                title="アーティストをミュート"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition disabled:opacity-40"
+                            >
+                                <Ban size={14} />
                             </button>
                         )}
                         <button
@@ -455,14 +625,38 @@ export default function LinkInboxTab({
         );
     };
 
+    // Week groups (origin_week); persona filter subgroups by persona.
+    const groups: { key: string; label: string; rows: any[] }[] = [];
+    for (const row of items) {
+        const week = row.origin_week || null;
+        const detail = origin === 'persona' ? row.origin_detail || null : null;
+        const key = `${week || 'none'}|${detail || ''}`;
+        const label = week
+            ? `${week}週${detail ? ` ／ ${detail}` : ''}`
+            : detail || '週なし（リンク等）';
+        const group = groups.find((g) => g.key === key);
+        if (group) group.rows.push(row);
+        else groups.push({ key, label, rows: [row] });
+    }
+
     return (
         <div className="pb-28">
             <div className="max-w-3xl mx-auto">
                 <div className="mt-1 flex items-center justify-between gap-2">
                     <p className="min-w-0 text-xs text-white/40">
-                        共有されたリンク ／ 候補を選ぶとTankへ
+                        候補を選ぶとTankへ
                         {items.length > 0 ? ` ／ ${items.length}件` : ''}
                     </p>
+                    <button
+                        onClick={() => {
+                            setSelectMode((prev) => !prev);
+                            setSelected(new Set());
+                        }}
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition"
+                    >
+                        <CheckSquare size={12} />
+                        {selectMode ? '選択をやめる' : '選択'}
+                    </button>
                     <button
                         onClick={onCleanup}
                         disabled={cleaning || doneCount === 0}
@@ -479,6 +673,45 @@ export default function LinkInboxTab({
                         )}
                     </button>
                 </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {ORIGIN_FILTERS.map((kind) => (
+                        <button
+                            key={kind}
+                            onClick={() => setOrigin(kind)}
+                            className={`flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] transition ${
+                                origin === kind
+                                    ? 'border-white/35 bg-white/[0.12] text-white/95'
+                                    : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/85'
+                            }`}
+                        >
+                            {kind === 'all' ? '全部' : ORIGIN_LABEL[kind]}
+                            <span className="tabular-nums text-white/40">
+                                {originCounts[kind] ?? 0}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+                {selectMode && (
+                    <div className="mt-2 flex items-center gap-2">
+                        <span className="text-xs text-white/50 tabular-nums">{selected.size}件選択中</span>
+                        <button
+                            onClick={() => onBulk('tank')}
+                            disabled={bulkBusy || selected.size === 0}
+                            className="flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/70 hover:text-white/95 transition disabled:opacity-40"
+                        >
+                            {bulkBusy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
+                            まとめてTankへ
+                        </button>
+                        <button
+                            onClick={() => onBulk('dismiss')}
+                            disabled={bulkBusy || selected.size === 0}
+                            className="flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/70 hover:text-white/95 transition disabled:opacity-40"
+                        >
+                            <EyeOff size={12} />
+                            まとめてスルー
+                        </button>
+                    </div>
+                )}
                 {loading ? (
                     <div className="flex items-center justify-center py-16 text-white/50">
                         <Loader2 size={20} className="animate-spin mr-2" />
@@ -488,10 +721,39 @@ export default function LinkInboxTab({
                     <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
                 ) : items.length === 0 ? (
                     <p className="mt-8 text-sm text-white/40">
-                        リンクInboxは空です。XやAOTY等から「共有 → DeepDive」で送れます。
+                        {origin === 'all'
+                            ? 'Inboxは空です。XやAOTY等から「共有 → DeepDive」で送れます。'
+                            : 'この経路の未処理分はありません。'}
                     </p>
                 ) : (
-                    <div className="mt-2">{items.map(renderRow)}</div>
+                    <div className="mt-2">
+                        {groups.map((group) => (
+                            <div key={group.key}>
+                                <div className="mt-4 flex items-center justify-between gap-2 first:mt-1">
+                                    <p className="text-xs font-bold text-white/45">
+                                        {group.label}
+                                        <span className="ml-1.5 font-normal tabular-nums text-white/35">
+                                            {group.rows.length}件
+                                        </span>
+                                    </p>
+                                    <button
+                                        onClick={() =>
+                                            onBulk(
+                                                'dismiss',
+                                                group.rows.filter((r) => !tankedLabel[r.id]).map((r) => r.id)
+                                            )
+                                        }
+                                        disabled={bulkBusy}
+                                        className="flex h-6 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 text-[11px] text-white/55 hover:text-white/90 transition disabled:opacity-40"
+                                    >
+                                        <EyeOff size={11} />
+                                        このグループをスルー
+                                    </button>
+                                </div>
+                                {group.rows.map(renderRow)}
+                            </div>
+                        ))}
+                    </div>
                 )}
             </div>
 
