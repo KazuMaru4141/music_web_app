@@ -3,10 +3,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import {
     buildSearchQuery,
+    buildXSearchQuery,
     cleanPageTitle,
     cleanYouTubeTitle,
+    isXPostUrl,
     parseAppleMusic,
+    parseXOEmbedHtml,
     parseYouTube,
+    xPostTitle,
     type SourceService,
     type SpotifyType,
 } from './parse';
@@ -318,6 +322,43 @@ async function fetchYouTubeMetadata(url: string): Promise<Partial<LinkMetadata>>
     };
 }
 
+export interface XPostMetadata {
+    /** Post body text from the official oEmbed API */
+    text: string;
+    /** Links inside the post body (t.co cards etc.) */
+    urls: string[];
+    title: string | null;
+    searchQuery: string | null;
+}
+
+/**
+ * Fetch an X post body via the official oEmbed API. The X app share
+ * sheet only sends the post URL (embedded Spotify cards are not
+ * included), so this is how the artist/album text is recovered.
+ * The post page itself is never fetched. Failure returns null and
+ * must never fail a save.
+ */
+export async function fetchXPostMetadata(url: string): Promise<XPostMetadata | null> {
+    if (!isXPostUrl(url)) return null;
+    const text = await safeFetchText(
+        `https://publish.twitter.com/oembed?url=${encodeURIComponent(url)}&omit_script=true`
+    );
+    if (!text) return null;
+    try {
+        const data = JSON.parse(text);
+        const content = typeof data?.html === 'string' ? parseXOEmbedHtml(data.html) : null;
+        if (!content) return null;
+        return {
+            text: content.text,
+            urls: content.urls,
+            title: xPostTitle(content.text),
+            searchQuery: buildXSearchQuery(content.text) || null,
+        };
+    } catch {
+        return null;
+    }
+}
+
 export async function fetchLinkMetadata(
     url: string,
     service: SourceService,
@@ -327,8 +368,12 @@ export async function fetchLinkMetadata(
     try {
         if (service === 'apple_music') meta = await fetchAppleMetadata(url);
         else if (service === 'youtube' || service === 'youtube_music') meta = await fetchYouTubeMetadata(url);
-        else if (service !== 'x') meta = await fetchOgMetadata(url);
-        // service 'x': never fetch the post page (spec §0)
+        else if (service === 'x') {
+            // Official oEmbed body only; the post page itself is never
+            // fetched (spec §0). Inner links are resolved by the caller.
+            const x = await fetchXPostMetadata(url);
+            if (x) meta = { title: x.title, searchQuery: x.searchQuery };
+        } else meta = await fetchOgMetadata(url);
     } catch {
         meta = {};
     }

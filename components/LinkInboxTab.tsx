@@ -89,7 +89,7 @@ export default function LinkInboxTab({
                 !r.spotify_id &&
                 !r.unsupported_reason &&
                 !r.candidates &&
-                (r.search_query || r.title) &&
+                (r.search_query || r.title || r.source_service === 'x') &&
                 !autoSearchedRef.current.has(r.id)
         );
         if (targets.length === 0) return;
@@ -215,24 +215,26 @@ export default function LinkInboxTab({
                         <span className="block text-sm font-bold truncate">
                             {row.title || row.search_query || row.source_url || '(タイトルなし)'}
                         </span>
-                        <span className="block text-xs text-white/50 truncate">
-                            {row.artist_name ? `${row.artist_name} ・ ` : ''}
-                            {serviceLabel}
-                            {row.release_date ? (
-                                <span className="tabular-nums"> ・ {String(row.release_date).slice(0, 4)}</span>
-                            ) : null}
+                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-white/50">
+                            <span className="min-w-0 truncate">
+                                {row.artist_name ? `${row.artist_name} ・ ` : ''}
+                                {serviceLabel}
+                                {row.release_date ? (
+                                    <span className="tabular-nums"> ・ {String(row.release_date).slice(0, 4)}</span>
+                                ) : null}
+                            </span>
                             {confirmed && (
-                                <span className="ml-2 rounded-full border border-white/15 bg-white/[0.04] px-1.5 py-px text-[11px] text-white/60">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-1.5 py-px text-[11px] text-white/60">
                                     {row.spotify_type}
                                 </span>
                             )}
                             {unsupported && (
-                                <span className="ml-2 rounded-full border border-amber-200/25 bg-amber-950/50 px-1.5 py-px text-[11px] text-amber-200/85">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200/25 bg-amber-950/50 px-1.5 py-px text-[11px] text-amber-200/85">
                                     {row.unsupported_reason}
                                 </span>
                             )}
                             {tanked && (
-                                <span className="ml-2 rounded-full border border-emerald-200/20 bg-emerald-950/60 px-1.5 py-px text-[11px] text-emerald-200/80">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-emerald-200/20 bg-emerald-950/60 px-1.5 py-px text-[11px] text-emerald-200/80">
                                     {tanked}
                                 </span>
                             )}

@@ -12,9 +12,12 @@ import {
     checkLinkInboxAuth,
     enrichConfirmedRows,
     fetchLinkMetadata,
+    fetchXPostMetadata,
     linkInboxDb,
     resolveRedirect,
     type LinkInboxRow,
+    type LinkMetadata,
+    type XPostMetadata,
 } from '@/lib/link-inbox/server';
 
 // ---------------------------------------------------------------------------
@@ -126,6 +129,61 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        // --- X post body via official oEmbed ----------------------------
+        // The X app share sheet sends only the post URL; embedded
+        // Spotify cards are not included. Recover the body text (and
+        // any links inside it) through oEmbed. The post page itself
+        // is never fetched. Failure just leaves the row unresolved.
+        let xPost: XPostMetadata | null = null;
+        if (!spotifyRef) {
+            const xUrl = urls.find((u) => isXPostUrl(u));
+            if (xUrl && (!sourceUrl || isXPostUrl(sourceUrl))) {
+                xPost = await fetchXPostMetadata(xUrl);
+                if (xPost) {
+                    let fallback: { url: string; service: SourceService } | null = null;
+                    for (const u of xPost.urls) {
+                        const ref = parseSpotifyRef(u);
+                        if (ref) {
+                            spotifyRef = ref;
+                            sourceUrl = u;
+                            service = 'spotify';
+                            break;
+                        }
+                        if (!isShortLink(u)) {
+                            if (!fallback && !isXPostUrl(u) && classifyService(u) !== 'x') {
+                                fallback = { url: u, service: classifyService(u) };
+                            }
+                            continue;
+                        }
+                        const resolved = await resolveRedirect(u);
+                        const resolvedRef = resolved ? parseSpotifyRef(resolved) : null;
+                        if (resolvedRef && resolved) {
+                            spotifyRef = resolvedRef;
+                            sourceUrl = resolved;
+                            service = 'spotify';
+                            break;
+                        }
+                        // pic.twitter.com cards resolve back to x.com; ignore.
+                        if (
+                            resolved &&
+                            !fallback &&
+                            classifyService(resolved) !== 'x'
+                        ) {
+                            fallback = { url: resolved, service: classifyService(resolved) };
+                        }
+                    }
+                    if (!spotifyRef && fallback) {
+                        sourceUrl = fallback.url;
+                        service = fallback.service;
+                    }
+                    if (!spotifyRef && !fallback) {
+                        sourceUrl = xUrl;
+                        service = 'x';
+                    }
+                }
+            }
+        }
+
         // --- Duplicate check ---------------------------------------------
         const dupQuery = linkInboxDb.from('link_inbox').select('*');
         let existing: LinkInboxRow | null = null;
@@ -161,9 +219,20 @@ export async function POST(req: NextRequest) {
         }
 
         // --- Lightweight metadata for non-Spotify links ------------------
-        let meta = null;
-        if (!spotifyRef && sourceUrl && service !== 'x') {
-            meta = await fetchLinkMetadata(sourceUrl, service, title || null);
+        let meta: LinkMetadata | null = null;
+        if (!spotifyRef && sourceUrl) {
+            meta =
+                service === 'x' && xPost
+                    ? {
+                          title: xPost.title,
+                          artist: null,
+                          image: null,
+                          releaseDate: null,
+                          searchQuery: xPost.searchQuery,
+                          candidateType: null,
+                          unsupportedReason: null,
+                      }
+                    : await fetchLinkMetadata(sourceUrl, service, title || null);
         }
 
         const unsupportedReason =
@@ -175,8 +244,8 @@ export async function POST(req: NextRequest) {
 
         const row = {
             source_url: sourceUrl,
-            title: meta?.title || title || null,
-            raw_text: text || null,
+            title: meta?.title || title || xPost?.title || null,
+            raw_text: text || xPost?.text || null,
             artist_name: meta?.artist || null,
             image_url: meta?.image || null,
             release_date: meta?.releaseDate || null,

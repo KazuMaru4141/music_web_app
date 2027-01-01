@@ -161,8 +161,13 @@
   Service Workerは現状なし（キャッシュ競合なし）
 - 受け口: `POST /api/link-inbox`。Spotifyリンク（intlロケール・URI含む）は
   ID確定。`spotify.link` / `t.co` はリダイレクトを辿ってSpotifyか確認。
-  X投稿ページ自体は取得しない。プレイリスト／アーティスト／YouTube
-  プレイリストは保存するがTank対象外バッジ
+  X投稿ページ自体は取得しない。公式oEmbedで本文のみ取得する
+  （Xアプリ共有は投稿URLのみで埋め込みSpotifyカードを含まないため。
+  本文内リンクは既存の解決ロジックへ回し、無ければ本文1行目を
+  title / search_query の材料にする。取得失敗時は未確定で保存。
+  クエリが無い既存のX行は候補検索時にoEmbed取得を試みる）。
+  プレイリスト／アーティスト／YouTubeプレイリストは保存するが
+  Tank対象外バッジ
 - 候補検索は2段階分離: 受け口では軽いメタ取得（og:title / YouTube oEmbed /
   iTunes Search API lookup）まで。Spotify検索は一覧表示時（未確定行を
   1件ずつ）または「検索し直す」時に `POST /api/link-inbox/:id/search` で

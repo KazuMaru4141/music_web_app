@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isXPostUrl } from '@/lib/link-inbox/parse';
 import {
     checkLinkInboxAuth,
+    fetchXPostMetadata,
     getLinkInboxRow,
     searchCandidates,
     updateLinkInboxRow,
@@ -24,12 +26,31 @@ export async function POST(
         if (row.spotify_id) {
             return NextResponse.json({ error: 'already resolved' }, { status: 400 });
         }
-        const query =
+        let query =
             (typeof body?.query === 'string' && body.query.trim()) ||
             row.search_query ||
             row.title ||
             '';
-        if (!query) {
+        // Rows shared from X before oEmbed support (or when it failed
+        // at save time) may only carry the post URL. Recover the body
+        // text now so the candidate search has something to work with.
+        // Existing title/search_query values are never overwritten.
+        const patch: Record<string, unknown> = {};
+        if (
+            (!query || /^https?:\/\//i.test(query)) &&
+            row.source_url &&
+            isXPostUrl(row.source_url)
+        ) {
+            const xPost = await fetchXPostMetadata(row.source_url);
+            if (xPost?.searchQuery) {
+                query = xPost.searchQuery;
+                if (!row.title || /^https?:\/\//i.test(row.title)) {
+                    patch.title = xPost.title;
+                }
+                if (!row.raw_text) patch.raw_text = xPost.text;
+            }
+        }
+        if (!query || /^https?:\/\//i.test(query)) {
             return NextResponse.json({ error: '検索クエリがありません' }, { status: 400 });
         }
         const result = await searchCandidates(query, row.candidate_type);
@@ -37,6 +58,7 @@ export async function POST(
             return NextResponse.json({ error: result.error }, { status: result.status });
         }
         const item = await updateLinkInboxRow(id, {
+            ...patch,
             candidates: result.candidates,
             search_query: query,
         });

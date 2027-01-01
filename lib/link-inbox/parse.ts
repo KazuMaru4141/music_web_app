@@ -177,6 +177,82 @@ export function cleanYouTubeTitle(title: string, channel?: string | null): strin
 }
 
 // ---------------------------------------------------------------------------
+// X post oEmbed (official embed API; the post page itself is never fetched)
+// ---------------------------------------------------------------------------
+
+export interface XPostContent {
+    /** Post body text, lines preserved */
+    text: string;
+    /** Links inside the post body (t.co etc.), excluding the post itself */
+    urls: string[];
+}
+
+function decodeEntities(s: string): string {
+    return s
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+}
+
+/**
+ * Extract the post body from X oEmbed html:
+ * <blockquote class="twitter-tweet"><p lang="ja" dir="ltr">BODY</p>
+ * &mdash; name (@handle) <a href=".../status/<id>?ref_src=...">date</a>
+ * </blockquote>
+ * Only the <p> body is used; the author/date tail is dropped.
+ */
+export function parseXOEmbedHtml(html: string): XPostContent | null {
+    const p = (html || '').match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    if (!p) return null;
+    const inner = p[1];
+    const urls: string[] = [];
+    for (const m of inner.matchAll(/href=["']([^"']+)["']/gi)) {
+        const href = decodeEntities(m[1]);
+        if (/^https?:\/\//i.test(href) && !urls.includes(href)) urls.push(href);
+    }
+    const text = decodeEntities(
+        inner
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<[^>]+>/g, '')
+    )
+        .split('\n')
+        .map((line) => line.trim())
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    if (!text && urls.length === 0) return null;
+    return { text, urls };
+}
+
+/**
+ * Turn an X post body into a Spotify search query. The first line is
+ * usually "Artist/Album" or "Artist - Album"; later lines are prose.
+ * URLs (t.co cards, pic links) and hashtags are dropped.
+ */
+export function buildXSearchQuery(text: string): string {
+    const firstLine = (text || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => line && !/^https?:\/\//i.test(line));
+    if (!firstLine) return '';
+    return firstLine
+        .replace(/https?:\/\/\S+/gi, ' ')
+        .replace(/#[^\s#]+/g, ' ')
+        .replace(/[/／|｜]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/** First meaningful line of a post body, for display as the row title. */
+export function xPostTitle(text: string): string | null {
+    const line = (text || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .find((l) => l && !/^https?:\/\//i.test(l));
+    return line ? line.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim() || null : null;
+}
+
+// ---------------------------------------------------------------------------
 // Search query building
 // ---------------------------------------------------------------------------
 
