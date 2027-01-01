@@ -5,7 +5,7 @@ import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 // POST /api/best-relisten { year, from, to, per_album?, dry_run? }
 // Annual-best re-listen picks: for albums ranked from..to (score desc,
 // eligibility window Dec 1 prev year .. Nov 30), take each album's
-// most popular ★3/★4 tracks (default 2) and add them to AlbumTank.
+// most popular ★3/★4 tracks (default 2) and add them to PickTank.
 // dry_run defaults to true.
 const ALBUM_TANK_PLAYLIST_ID = '6rLNo5wRAXwDSzyGwQQRsB';
 

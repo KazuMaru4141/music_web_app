@@ -5,11 +5,13 @@ import {
     linkInboxDb,
     type LinkInboxRow,
 } from '@/lib/link-inbox/server';
+import { TANKS, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
 
 // POST /api/inbox/bulk { action: 'tank' | 'dismiss', ids: [...] }
-// Bulk triage for the unified inbox. Tank delegates to the existing
-// /api/album-tank handler in one call (album_ids + track_ids) and
-// marks rows tanked per result; single/EP and errors stay pending
+// Bulk triage for the unified inbox. Tank routes each row by origin
+// (phase 1.5: self-chosen -> PickTank, machine -> CatchTank) and
+// delegates to the existing /api/album-tank handler once per Tank,
+// marking rows tanked per result; single/EP and errors stay pending
 // and are reported per row. Dismiss only touches pending rows.
 // Check連携 (checklist upsert) is phase 3 and intentionally absent.
 
@@ -64,83 +66,96 @@ export async function POST(req: NextRequest) {
             });
         }
 
-        // action === 'tank'
+        // action === 'tank': group by routed Tank, one delegate
+        // call per Tank (at most two).
         const results: any[] = [];
-        const albumIds: string[] = [];
-        const trackIds: string[] = [];
-        const rowBySpotifyId = new Map<string, LinkInboxRow>();
+        const groups: Record<TankKind, { albumIds: string[]; trackIds: string[]; rowBySpotifyId: Map<string, LinkInboxRow> }> = {
+            pick: { albumIds: [], trackIds: [], rowBySpotifyId: new Map() },
+            catch: { albumIds: [], trackIds: [], rowBySpotifyId: new Map() },
+        };
         for (const id of ids) {
             const row = byId.get(id);
             if (!row) {
                 results.push({ id, outcome: 'not_found', added: 0 });
                 continue;
             }
+            const tank = tankForOrigins(row.origin_kinds, row.sources);
             if (row.status === 'tanked') {
-                results.push({ id, outcome: 'already_tanked', added: 0 });
+                results.push({ id, outcome: 'already_tanked', added: 0, tank, tank_name: TANKS[tank].name });
                 continue;
             }
             if (row.status !== 'pending' || !row.spotify_id ||
                 (row.spotify_type !== 'album' && row.spotify_type !== 'track')) {
-                results.push({ id, outcome: 'skipped', added: 0, error: '未確定のためTankへ送れません' });
+                results.push({ id, outcome: 'skipped', added: 0, tank, error: '未確定のためTankへ送れません' });
                 continue;
             }
-            rowBySpotifyId.set(row.spotify_id, row);
-            if (row.spotify_type === 'album') albumIds.push(row.spotify_id);
-            else trackIds.push(row.spotify_id);
-        }
-
-        if (albumIds.length === 0 && trackIds.length === 0) {
-            return NextResponse.json({ tanked: 0, total_added: 0, results });
-        }
-
-        const tankReq = new NextRequest(new URL('/api/album-tank', req.nextUrl.origin), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ album_ids: albumIds, track_ids: trackIds }),
-        });
-        const tankRes = await albumTankPost(tankReq);
-        const tankData = await tankRes.json().catch(() => ({}));
-        if (tankRes.status === 401) {
-            return NextResponse.json({ error: 'DeepDiveに再ログインして' }, { status: 401 });
-        }
-        if (!tankRes.ok) {
-            return NextResponse.json(
-                { error: tankData?.error || 'AlbumTank failed' },
-                { status: 502 }
-            );
+            const group = groups[tank];
+            group.rowBySpotifyId.set(row.spotify_id, row);
+            if (row.spotify_type === 'album') group.albumIds.push(row.spotify_id);
+            else group.trackIds.push(row.spotify_id);
         }
 
         const tankedRowIds: string[] = [];
         let totalAdded = 0;
-        for (const result of tankData.results || []) {
-            const spotifyId = result.album_id || result.track_id;
-            const row = spotifyId ? rowBySpotifyId.get(spotifyId) : undefined;
-            if (!row) continue;
-            const added = typeof result.added === 'number' ? result.added : 0;
-            const isTypeSkip =
-                result.status === 'skipped' &&
-                typeof result.reason === 'string' &&
-                result.reason.startsWith('type is');
-            if (result.status === 'error' || isTypeSkip) {
+        const tankSummary: Record<TankKind, { tanked: number; added: number }> = {
+            pick: { tanked: 0, added: 0 },
+            catch: { tanked: 0, added: 0 },
+        };
+        for (const tank of ['pick', 'catch'] as TankKind[]) {
+            const group = groups[tank];
+            if (group.albumIds.length === 0 && group.trackIds.length === 0) continue;
+            const tankReq = new NextRequest(new URL('/api/album-tank', req.nextUrl.origin), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ album_ids: group.albumIds, track_ids: group.trackIds, tank }),
+            });
+            const tankRes = await albumTankPost(tankReq);
+            const tankData = await tankRes.json().catch(() => ({}));
+            if (tankRes.status === 401) {
+                return NextResponse.json({ error: 'DeepDiveに再ログインして' }, { status: 401 });
+            }
+            if (!tankRes.ok) {
+                return NextResponse.json(
+                    { error: tankData?.error || `${TANKS[tank].name} failed` },
+                    { status: 502 }
+                );
+            }
+            for (const result of tankData.results || []) {
+                const spotifyId = result.album_id || result.track_id;
+                const row = spotifyId ? group.rowBySpotifyId.get(spotifyId) : undefined;
+                if (!row) continue;
+                const added = typeof result.added === 'number' ? result.added : 0;
+                const isTypeSkip =
+                    result.status === 'skipped' &&
+                    typeof result.reason === 'string' &&
+                    result.reason.startsWith('type is');
+                if (result.status === 'error' || isTypeSkip) {
+                    results.push({
+                        id: row.id,
+                        outcome: 'error',
+                        added: 0,
+                        tank,
+                        tank_name: TANKS[tank].name,
+                        error: isTypeSkip
+                            ? `シングル/EPのためTank対象外です（${result.reason}）`
+                            : result.reason || `${TANKS[tank].name} failed`,
+                    });
+                    continue;
+                }
+                tankedRowIds.push(row.id);
+                totalAdded += added;
+                tankSummary[tank].tanked += 1;
+                tankSummary[tank].added += added;
                 results.push({
                     id: row.id,
-                    outcome: 'error',
-                    added: 0,
-                    error: isTypeSkip
-                        ? `シングル/EPのためAlbumTank対象外です（${result.reason}）`
-                        : result.reason || 'AlbumTank failed',
+                    outcome: 'tanked',
+                    added,
+                    tank,
+                    tank_name: TANKS[tank].name,
+                    zero_unrated: row.spotify_type === 'album' && added === 0,
+                    already: row.spotify_type === 'track' && added === 0,
                 });
-                continue;
             }
-            tankedRowIds.push(row.id);
-            totalAdded += added;
-            results.push({
-                id: row.id,
-                outcome: 'tanked',
-                added,
-                zero_unrated: row.spotify_type === 'album' && added === 0,
-                already: row.spotify_type === 'track' && added === 0,
-            });
         }
 
         if (tankedRowIds.length > 0) {
@@ -152,7 +167,15 @@ export async function POST(req: NextRequest) {
             if (updateError) throw updateError;
         }
 
-        return NextResponse.json({ tanked: tankedRowIds.length, total_added: totalAdded, results });
+        return NextResponse.json({
+            tanked: tankedRowIds.length,
+            total_added: totalAdded,
+            tanks: {
+                pick: { ...tankSummary.pick, tank_name: TANKS.pick.name },
+                catch: { ...tankSummary.catch, tank_name: TANKS.catch.name },
+            },
+            results,
+        });
     } catch (error: any) {
         console.error('Inbox bulk failed:', error);
         return NextResponse.json({ error: error?.message || 'bulk failed' }, { status: 500 });

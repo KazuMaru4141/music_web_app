@@ -6,13 +6,13 @@ import { supabase } from '@/lib/supabase';
 // POST /api/artist-tank
 // Body: { artist_ids: string[] }
 //
-// Adds up to the top-3 popular unrated tracks of each artist to AlbumTank.
+// Adds up to the top-3 popular unrated tracks of each artist to PickTank.
 // The artist version of POST /api/album-tank, with the same picking rules:
 //   - only tracks whose album has album_type = 'album' are eligible
 //     (singles / EPs / compilations are excluded)
 //   - only unrated tracks are eligible (no songs row, or songs.rating = 0)
 //   - tracks shorter than 1 minute are excluded
-//   - tracks already in AlbumTank are not added again
+//   - tracks already in PickTank are not added again
 //   - if fewer than 3 unrated tracks remain, only those are added
 //     (rated tracks are never used to fill up to 3)
 // Extra rule for artists: Spotify's top tracks can list the same song
@@ -122,6 +122,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, total_added: totalAdded, results });
     } catch (error: any) {
         console.error('ArtistTank API Error:', error);
-        return NextResponse.json({ error: error.message || 'Failed to add to AlbumTank' }, { status: 500 });
+        return NextResponse.json({ error: error.message || 'Failed to add to PickTank' }, { status: 500 });
     }
 }

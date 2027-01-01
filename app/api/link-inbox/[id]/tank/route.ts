@@ -5,15 +5,19 @@ import {
     getLinkInboxRow,
     updateLinkInboxRow,
 } from '@/lib/link-inbox/server';
+import { TANKS, isTankKind, tankForOrigins, type TankKind } from '@/lib/link-inbox/unified';
 
-// POST /api/link-inbox/:id/tank
-// Hand the confirmed album/track to the existing /api/album-tank rules
+// POST /api/link-inbox/:id/tank  Body: { tank?: 'pick' | 'catch' }
+// Routes by origin (phase 1.5): link / playlist_manual rows go to
+// PickTank, machine origins to CatchTank; an explicit tank in the
+// body overrides (the row's "別Tankへ追加" menu). Hand the confirmed
+// album/track to the existing /api/album-tank rules
 // (album: top-3 popular unrated, >=1min, no backfill; track: as-is)
 // by invoking that route handler directly, then mark the row tanked.
 //
 // Outcomes:
 //   added > 0                     -> tanked, { added }
-//   already in AlbumTank (track)  -> tanked, { added: 0, already: true }
+//   already in the Tank (track)   -> tanked, { added: 0, already: true }
 //   no unrated tracks (album)     -> tanked, { added: 0, zero_unrated: true }
 //                                    (UI shows 未再生0曲（追加なし）)
 //   single/EP skipped by tank API -> stays pending, 422 with reason
@@ -34,14 +38,19 @@ export async function POST(
                 { status: 400 }
             );
         }
+        const body = await req.json().catch(() => ({}));
+        const tank: TankKind = isTankKind(body?.tank)
+            ? body.tank
+            : tankForOrigins(row.origin_kinds, row.sources);
+        const tankName = TANKS[tank].name;
         if (row.status === 'tanked') {
-            return NextResponse.json({ item: row, added: 0, already: true });
+            return NextResponse.json({ item: row, added: 0, already: true, tank, tank_name: tankName });
         }
 
         const payload =
             row.spotify_type === 'album'
-                ? { album_ids: [row.spotify_id] }
-                : { track_ids: [row.spotify_id] };
+                ? { album_ids: [row.spotify_id], tank }
+                : { track_ids: [row.spotify_id], tank };
         const tankReq = new NextRequest(new URL('/api/album-tank', req.nextUrl.origin), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -58,7 +67,7 @@ export async function POST(
         }
         if (!tankRes.ok) {
             return NextResponse.json(
-                { error: data?.error || 'AlbumTank failed' },
+                { error: data?.error || `${tankName} failed` },
                 { status: 502 }
             );
         }
@@ -66,7 +75,7 @@ export async function POST(
         const result = (data.results || [])[0] || {};
         if (result.status === 'error') {
             return NextResponse.json(
-                { error: result.reason || 'AlbumTank failed' },
+                { error: result.reason || `${tankName} failed` },
                 { status: 502 }
             );
         }
@@ -78,7 +87,7 @@ export async function POST(
             // single / EP: album mode refuses. Keep pending so the user
             // can dismiss it or re-search; do not silently drop it.
             return NextResponse.json(
-                { error: `シングル/EPのためAlbumTank対象外です（${result.reason}）` },
+                { error: `シングル/EPのためTank対象外です（${result.reason}）` },
                 { status: 422 }
             );
         }
@@ -93,7 +102,7 @@ export async function POST(
             status: 'tanked',
             tanked_at: new Date().toISOString(),
         });
-        return NextResponse.json({ item, added, zero_unrated: zeroUnrated, already });
+        return NextResponse.json({ item, added, zero_unrated: zeroUnrated, already, tank, tank_name: tankName });
     } catch (error: any) {
         console.error('Link inbox tank failed:', error);
         return NextResponse.json({ error: error?.message || 'tank failed' }, { status: 500 });

@@ -3,18 +3,18 @@
 import { useState } from 'react';
 import { Plus, Check, Loader2 } from 'lucide-react';
 
-// "go to album tank" button for the NowPlaying deck.
-// Adds the top-3 popular tracks of the given album to AlbumTank
+// "go to pick tank" button for the NowPlaying deck.
+// Adds the top-3 popular tracks of the given album to PickTank
 // via POST /api/album-tank (albums only, >= 1 min, no duplicates).
 //
 // Usage in components/NowPlaying.tsx, next to the heart button:
-//   <AlbumTankButton
+//   <PickTankButton
 //     key={track.album_id}
 //     albumId={track.album_id}
 //     className="(same className as the heart / trophy round button)"
 //   />
 // The key={album_id} makes the button reset when the album changes.
-export default function AlbumTankButton({
+export default function PickTankButton({
     albumId,
     className,
 }: {
@@ -33,7 +33,7 @@ export default function AlbumTankButton({
                 body: JSON.stringify({ album_ids: [albumId] }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || 'AlbumTank failed');
+            if (!res.ok) throw new Error(data.error || 'PickTank failed');
             const result = (data.results || [])[0];
             if (result?.status === 'added') {
                 setState('done');
@@ -43,7 +43,7 @@ export default function AlbumTankButton({
             }
         } catch (e: any) {
             setState('idle');
-            alert(`AlbumTankに追加できませんでした: ${e.message}`);
+            alert(`PickTankに追加できませんでした: ${e.message}`);
         }
     };
 
@@ -52,7 +52,7 @@ export default function AlbumTankButton({
             onClick={onClick}
             disabled={state === 'busy'}
             className={className}
-            title="go to album tank（人気上位3曲をAlbumTankへ）"
+            title="go to pick tank（人気上位3曲をPickTankへ）"
         >
             {state === 'busy' ? (
                 <Loader2 size={18} className="animate-spin" />

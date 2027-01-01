@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { supabase } from '@/lib/supabase';
+import { TANKS, isTankKind, type TankKind } from '@/lib/link-inbox/unified';
 
 // ---------------------------------------------------------------------------
 // POST /api/album-tank
-// Body: { album_ids: string[] } and/or { track_ids: string[] }
+// Body: { album_ids: string[] } and/or { track_ids: string[] },
+//       tank?: 'pick' | 'catch' (default 'pick')
 //
 // Album mode: adds up to the top-3 popular unrated tracks of each album
-// to AlbumTank.
+// to the target Tank (PickTank = self-chosen, CatchTank = machine-
+// gathered new releases; phase 1.5 routing by origin). Direct adds
+// without a tank field land in PickTank, as before.
 // Rules:
 //   - albums only (singles / EPs are skipped)
 //   - only unrated tracks are eligible (no songs row, or songs.rating = 0)
 //   - tracks shorter than 1 minute are excluded
-//   - tracks already in AlbumTank are not added again
+//   - tracks already in the target Tank are not added again
 // On success, albums that exist in new_releases get added_to_tank_at set.
 //
 // Track mode (added 2026-12-07): adds the explicitly picked tracks
@@ -20,7 +24,7 @@ import { supabase } from '@/lib/supabase';
 // so rated tracks are allowed; only the duplicate check applies.
 // ---------------------------------------------------------------------------
 
-const ALBUM_TANK_PLAYLIST_ID = '6rLNo5wRAXwDSzyGwQQRsB';
+const PICK_TANK_PLAYLIST_ID = TANKS.pick.playlistId;
 const MIN_DURATION_MS = 60_000;
 const TOP_N = 3;
 
@@ -36,12 +40,12 @@ export async function OPTIONS() {
     return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
-async function fetchTankTrackIds(): Promise<Set<string>> {
+async function fetchTankTrackIds(playlistId: string): Promise<Set<string>> {
     const ids = new Set<string>();
     let offset = 0;
     const limit = 100;
     for (;;) {
-        const res = await spotifyApi.getPlaylistTracks(ALBUM_TANK_PLAYLIST_ID, { limit, offset });
+        const res = await spotifyApi.getPlaylistTracks(playlistId, { limit, offset });
         const items = res.body.items || [];
         for (const item of items) {
             if (item.track?.id) ids.add(item.track.id);
@@ -79,6 +83,9 @@ async function fetchRatedTrackIds(albumId: string): Promise<Set<string>> {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
+        const tank: TankKind = isTankKind(body?.tank) ? body.tank : 'pick';
+        const tankPlaylistId = TANKS[tank].playlistId;
+        const tankName = TANKS[tank].name;
         const album_ids = Array.isArray(body?.album_ids) ? body.album_ids : [];
         const track_ids = Array.isArray(body?.track_ids) ? body.track_ids : [];
         if (album_ids.length === 0 && track_ids.length === 0) {
@@ -91,7 +98,7 @@ export async function POST(req: NextRequest) {
         }
         spotifyApi.setAccessToken(accessToken);
 
-        const tankIds = await fetchTankTrackIds();
+        const tankIds = await fetchTankTrackIds(tankPlaylistId);
         const results: any[] = [];
         let totalAdded = 0;
 
@@ -100,13 +107,13 @@ export async function POST(req: NextRequest) {
             const fresh = track_ids.filter((id: string) => !tankIds.has(id));
             for (const id of track_ids) {
                 if (!fresh.includes(id)) {
-                    results.push({ track_id: id, status: 'skipped', added: 0, reason: 'すでにAlbumTankに入っています' });
+                    results.push({ track_id: id, status: 'skipped', added: 0, reason: `すでに${tankName}に入っています` });
                 }
             }
             if (fresh.length > 0) {
                 try {
                     await spotifyApi.addTracksToPlaylist(
-                        ALBUM_TANK_PLAYLIST_ID,
+                        tankPlaylistId,
                         fresh.map((id: string) => `spotify:track:${id}`)
                     );
                     for (const id of fresh) {
@@ -153,7 +160,7 @@ export async function POST(req: NextRequest) {
                 }
 
                 const uris = picked.map((t) => t.uri);
-                await spotifyApi.addTracksToPlaylist(ALBUM_TANK_PLAYLIST_ID, uris);
+                await spotifyApi.addTracksToPlaylist(tankPlaylistId, uris);
                 picked.forEach((t) => tankIds.add(t.id));
                 totalAdded += picked.length;
 
@@ -169,14 +176,14 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        return NextResponse.json({ success: true, total_added: totalAdded, results }, { headers: CORS_HEADERS });
+        return NextResponse.json({ success: true, tank, tank_name: tankName, playlist_id: tankPlaylistId, total_added: totalAdded, results }, { headers: CORS_HEADERS });
     } catch (error: any) {
-        console.error('AlbumTank API Error:', error);
-        return NextResponse.json({ error: error.message || 'Failed to add to AlbumTank' }, { status: 500, headers: CORS_HEADERS });
+        console.error('Tank API Error:', error);
+        return NextResponse.json({ error: error.message || 'Failed to add to Tank' }, { status: 500, headers: CORS_HEADERS });
     }
 }
 
-// GET /api/album-tank?limit=50&offset=0 — list AlbumTank tracks (iPod screen)
+// GET /api/album-tank?limit=50&offset=0 — list PickTank tracks (iPod screen)
 export async function GET(req: NextRequest) {
     const token = await getValidAccessToken();
     if (!token) return NextResponse.json({ error: 'no token' }, { status: 401 });
@@ -184,8 +191,8 @@ export async function GET(req: NextRequest) {
     const limit = Math.min(100, Math.max(1, Number(req.nextUrl.searchParams.get('limit')) || 50));
     const offset = Math.max(0, Number(req.nextUrl.searchParams.get('offset')) || 0);
     try {
-        const ALLOWED = new Set([ALBUM_TANK_PLAYLIST_ID, '3froBa03Iq2n9QrBfcTfgL', '6Vhjo1N45ciwBWorczP9e5', '38oF3oTWsjjL0nTENu7VbL']);
-        const pid = req.nextUrl.searchParams.get('playlist_id') || ALBUM_TANK_PLAYLIST_ID;
+        const ALLOWED = new Set([PICK_TANK_PLAYLIST_ID, TANKS.catch.playlistId, '3froBa03Iq2n9QrBfcTfgL', '6Vhjo1N45ciwBWorczP9e5', '38oF3oTWsjjL0nTENu7VbL']);
+        const pid = req.nextUrl.searchParams.get('playlist_id') || PICK_TANK_PLAYLIST_ID;
         if (!ALLOWED.has(pid)) return NextResponse.json({ error: 'not allowed' }, { status: 400 });
         const res = await spotifyApi.getPlaylistTracks(pid, { limit, offset });
         const tracks = (res.body.items || [])

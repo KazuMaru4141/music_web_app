@@ -121,13 +121,13 @@ export default function IpodPage() {
         setScreen('list');
       } else if (name === 'プレイリスト') {
         setItems([
-          { title: 'AlbumTank', sub: '曲リストを開く', id: 'tank' },
+          { title: 'PickTank', sub: '曲リストを開く', id: 'tank' },
           { title: 'DailyBlend', sub: '毎日20曲ブレンド', id: '3froBa03Iq2n9QrBfcTfgL' },
           { title: 'RecentNotRated', sub: '直近ハート付き未聴曲', id: '6Vhjo1N45ciwBWorczP9e5' },
           { title: 'RecentFeatured', sub: '直近ハート付き未評価', id: '38oF3oTWsjjL0nTENu7VbL' },
         ]);
         setScreen('list');
-      } else if (name === 'AlbumTank') {
+      } else if (name === 'PickTank') {
         const d = await (await fetch('/api/album-tank?limit=100', { cache: 'no-store' })).json();
         setItems((d.tracks || []).map((t: any) => ({ title: t.name, sub: `${t.artist} ・ ${t.album}`, image: t.image, id: t.id })));
         setScreen('list');
@@ -198,7 +198,7 @@ export default function IpodPage() {
         setItems((d.tracks || []).map((t: any) => ({ title: t.name, sub: `${t.artist} ・ ${t.album}`, image: t.image, id: t.id })));
         setScreen('list');
         return;
-      } else if (['AlbumTank', 'DailyBlend', 'RecentNotRated', 'RecentFeatured', 'キュー'].includes(title)) {
+      } else if (['PickTank', 'DailyBlend', 'RecentNotRated', 'RecentFeatured', 'キュー'].includes(title)) {
         await fetch('/api/player/play-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: `spotify:track:${it.id}` }) }).catch(() => {});
       } else {
         await fetch('/api/player/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'play_context', context_uri: `spotify:album:${it.id}` }) }).catch(() => {});

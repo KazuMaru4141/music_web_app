@@ -26,7 +26,7 @@ export function isOriginKind(value: unknown): value is OriginKind {
     return typeof value === 'string' && (ORIGIN_KINDS as string[]).includes(value);
 }
 
-/** Kinds that mean "the user chose this themselves" (AlbumTank side). */
+/** Kinds that mean "the user chose this themselves" (PickTank side). */
 export const SELF_CHOSEN_KINDS: OriginKind[] = ['link', 'playlist_manual'];
 
 export interface InboxSourceEntry {
@@ -160,4 +160,43 @@ export function isExactArtistTitleMatch(
     const concat = `${bArtist} ${bTitle}`;
     const aQuery = normalizeForAutoResolve(a.searchQuery);
     return (!!aQuery && aQuery === concat) || (!!aTitle && aTitle === concat);
+}
+
+
+// ---------------------------------------------------------------------------
+// Tank routing (phase 1.5): PickTank vs CatchTank, by origin.
+// PickTank  = albums the user chose themselves (link / playlist_manual /
+//             direct adds). Formerly AlbumTank, same playlist.
+// CatchTank = new releases gathered in bulk by machine origins
+//             (persona / playlist / watch / apple).
+// A merged row goes to PickTank when any of its origins is self-chosen.
+// ---------------------------------------------------------------------------
+
+export type TankKind = 'pick' | 'catch';
+
+export const TANKS: Record<TankKind, { name: string; playlistId: string }> = {
+    pick: { name: 'PickTank', playlistId: '6rLNo5wRAXwDSzyGwQQRsB' },
+    catch: { name: 'CatchTank', playlistId: '5Cnz7cbqCvN9uvB48wZKr6' },
+};
+
+export function isTankKind(value: unknown): value is TankKind {
+    return value === 'pick' || value === 'catch';
+}
+
+export function otherTank(tank: TankKind): TankKind {
+    return tank === 'pick' ? 'catch' : 'pick';
+}
+
+/**
+ * Route a row to a Tank from its origins. origin_kinds is the merged
+ * set; sources are consulted too so rows whose origin_kinds predates
+ * a merge still route by their full history.
+ */
+export function tankForOrigins(
+    originKinds: readonly string[] | null | undefined,
+    sources?: readonly InboxSourceEntry[] | null
+): TankKind {
+    const kinds = new Set<string>(originKinds || []);
+    for (const entry of sources || []) kinds.add(entry.kind);
+    return SELF_CHOSEN_KINDS.some((k) => kinds.has(k)) ? 'pick' : 'catch';
 }

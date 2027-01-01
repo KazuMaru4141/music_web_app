@@ -7,7 +7,7 @@ import Chip from '@/components/Chip';
 
 // "これから" tab: upcoming release calendar (next ~45 days).
 // Data lives in upcoming_releases, fed by the weekly collector.
-// Rows whose Spotify album id is resolved get an AlbumTank button.
+// Rows whose Spotify album id is resolved get an PickTank button.
 
 type Release = {
     id: number;
