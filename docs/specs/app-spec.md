@@ -179,6 +179,12 @@
   401はpendingのまま「DeepDiveに再ログインして」
 - スルー: `/:id/dismiss`（行は残す）＋Undoトースト（`/:id/restore`）。
   dismissed済みの再送はpendingに戻して一覧先頭へ（`updated_at desc`）
+- 削除: 各行のゴミ箱ボタン（確定・未確定どちらも、確認ダイアログあり）で
+  `DELETE /api/link-inbox/:id` 完全削除。スルーと違い行を残さないため、
+  同じリンクの再共有は新規行として入る
+- 済み一括掃除: 一覧ヘッダーの「済みを掃除」ボタン（件数表示・確認
+  ダイアログあり）。`GET /api/link-inbox/cleanup` で tanked + dismissed
+  件数を取得し、`POST` で一括完全削除。pending行は対象外（status条件で保証）
 - DB: `link_inbox`（`source_service` で出どころ表示、`source` は送信経路）。
   RLS有効・ポリシー無し、サーバー側service roleのみ。SQLは
   `docs/specs/link-inbox.sql`
