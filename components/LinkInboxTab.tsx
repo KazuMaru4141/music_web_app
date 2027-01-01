@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, EyeOff, Loader2, Plus, Search } from 'lucide-react';
+import { ExternalLink, EyeOff, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 
 // Link inbox (DIVE > Inbox > リンク).
 // Links shared from X / AOTY / Apple Music / YouTube / Spotify etc.
@@ -43,6 +43,10 @@ export default function LinkInboxTab({
     const [tankedLabel, setTankedLabel] = useState<Record<string, string>>({});
     const [queryInput, setQueryInput] = useState<Record<string, string>>({});
     const [toast, setToast] = useState<{ message: string; undoId?: string } | null>(null);
+    // tanked + dismissed rows still in the table (済みを掃除 target).
+    // null = count not loaded yet / failed; the button stays usable.
+    const [doneCount, setDoneCount] = useState<number | null>(null);
+    const [cleaning, setCleaning] = useState(false);
     const autoSearchedRef = useRef<Set<string>>(new Set());
 
     const reportCount = useCallback(
@@ -67,6 +71,12 @@ export default function LinkInboxTab({
             })
             .catch((e) => setError(e.message || 'Failed to load'))
             .finally(() => setLoading(false));
+        fetch('/api/link-inbox/cleanup')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data && typeof data.total === 'number') setDoneCount(data.total);
+            })
+            .catch(() => {});
     }, [onPendingCountChange]);
 
     useEffect(() => { load(); }, [load]);
@@ -125,6 +135,7 @@ export default function LinkInboxTab({
                 reportCount(items, next);
                 return next;
             });
+            setDoneCount((prev) => (prev === null ? prev : prev + 1));
             setToast({
                 message: data.zero_unrated
                     ? '未再生の追加対象がありませんでした'
@@ -179,6 +190,7 @@ export default function LinkInboxTab({
             reportCount(next, tankedLabel);
             return next;
         });
+        setDoneCount((prev) => (prev === null ? prev : prev + 1));
         setToast({ message: `「${row.title || 'リンク'}」をスルーしました`, undoId: row.id });
         try {
             await postJson(`/api/link-inbox/${row.id}/dismiss`);
@@ -191,8 +203,73 @@ export default function LinkInboxTab({
         if (!toast?.undoId) return;
         const id = toast.undoId;
         setToast(null);
+        setDoneCount((prev) => (prev === null ? prev : Math.max(0, prev - 1)));
         await postJson(`/api/link-inbox/${id}/restore`).catch(() => {});
         load();
+    };
+
+    // Hard delete: the row is gone for good (re-sharing the same link
+    // creates a fresh row). Confirm first, no Undo.
+    const onDelete = async (row: any) => {
+        if (busyId) return;
+        const name = row.title || row.search_query || 'このリンク';
+        if (!window.confirm(`「${name}」を削除しますか？\n同じリンクを再共有すれば、またInboxに入ります。`)) return;
+        setBusyId(row.id);
+        try {
+            const res = await fetch(`/api/link-inbox/${row.id}`, { method: 'DELETE' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+            const wasTanked = !!tankedLabel[row.id];
+            setTankedLabel((prev) => {
+                const next = { ...prev };
+                delete next[row.id];
+                return next;
+            });
+            setItems((prev) => {
+                const next = prev.filter((x) => x.id !== row.id);
+                reportCount(next, tankedLabel);
+                return next;
+            });
+            if (wasTanked) {
+                setDoneCount((prev) => (prev === null ? prev : Math.max(0, prev - 1)));
+            }
+            setToast({ message: '削除しました' });
+        } catch (e: any) {
+            alert(`削除できませんでした: ${e.message}`);
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    // 済み一括掃除: tanked + dismissed rows only. Pending rows are
+    // never deleted (server-side status filter).
+    const onCleanup = async () => {
+        if (cleaning) return;
+        const countText = doneCount !== null ? `${doneCount}件` : '';
+        if (
+            !window.confirm(
+                `Tank済み・スルー済みの${countText}をまとめて削除しますか？\nまだ捌いていないリンクは消えません。`
+            )
+        )
+            return;
+        setCleaning(true);
+        try {
+            const data = await postJson('/api/link-inbox/cleanup');
+            // Rows tanked during this session are still on screen with a
+            // Tank済み badge; they were just deleted, so drop them too.
+            setItems((prev) => {
+                const next = prev.filter((x) => !tankedLabel[x.id]);
+                reportCount(next, tankedLabel);
+                return next;
+            });
+            setTankedLabel({});
+            setDoneCount(0);
+            setToast({ message: `済み${data.deleted ?? 0}件を削除しました` });
+        } catch (e: any) {
+            alert(`掃除できませんでした: ${e.message}`);
+        } finally {
+            setCleaning(false);
+        }
     };
 
     const renderRow = (row: any) => {
@@ -273,6 +350,19 @@ export default function LinkInboxTab({
                                 <EyeOff size={14} />
                             </button>
                         )}
+                        <button
+                            onClick={() => onDelete(row)}
+                            disabled={busyId !== null}
+                            aria-label="削除"
+                            title="削除"
+                            className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-red-300 transition disabled:opacity-40"
+                        >
+                            {busyId === row.id ? (
+                                <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                                <Trash2 size={14} />
+                            )}
+                        </button>
                     </span>
                 </div>
 
@@ -347,10 +437,27 @@ export default function LinkInboxTab({
     return (
         <div className="pb-28">
             <div className="max-w-3xl mx-auto">
-                <p className="mt-1 text-xs text-white/40">
-                    共有されたリンク ／ 候補を選ぶとTankへ
-                    {items.length > 0 ? ` ／ ${items.length}件` : ''}
-                </p>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                    <p className="min-w-0 text-xs text-white/40">
+                        共有されたリンク ／ 候補を選ぶとTankへ
+                        {items.length > 0 ? ` ／ ${items.length}件` : ''}
+                    </p>
+                    <button
+                        onClick={onCleanup}
+                        disabled={cleaning || doneCount === 0}
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition disabled:opacity-40"
+                    >
+                        {cleaning ? (
+                            <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                            <Trash2 size={12} />
+                        )}
+                        済みを掃除
+                        {doneCount !== null && doneCount > 0 && (
+                            <span className="tabular-nums text-white/40">{doneCount}</span>
+                        )}
+                    </button>
+                </div>
                 {loading ? (
                     <div className="flex items-center justify-center py-16 text-white/50">
                         <Loader2 size={20} className="animate-spin mr-2" />

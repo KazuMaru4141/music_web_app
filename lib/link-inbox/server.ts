@@ -543,3 +543,50 @@ export async function updateLinkInboxRow(
     if (error) throw error;
     return data as LinkInboxRow;
 }
+
+// Hard delete one row (any status). Returns false when no row matched.
+// Unlike dismiss, nothing is kept, so re-sharing the same link later
+// creates a fresh pending row.
+export async function deleteLinkInboxRow(id: string): Promise<boolean> {
+    const { data, error } = await linkInboxDb
+        .from('link_inbox')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
+    if (error) throw error;
+    return !!data;
+}
+
+export interface DoneLinkInboxCounts {
+    tanked: number;
+    dismissed: number;
+    total: number;
+}
+
+// Counts for the 済みを掃除 confirm dialog. Head-only count queries,
+// no row fetch (and no Spotify enrichment) needed.
+export async function countDoneLinkInboxRows(): Promise<DoneLinkInboxCounts> {
+    const countFor = async (status: 'tanked' | 'dismissed'): Promise<number> => {
+        const { count, error } = await linkInboxDb
+            .from('link_inbox')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', status);
+        if (error) throw error;
+        return count ?? 0;
+    };
+    const [tanked, dismissed] = await Promise.all([countFor('tanked'), countFor('dismissed')]);
+    return { tanked, dismissed, total: tanked + dismissed };
+}
+
+// Hard-delete every tanked + dismissed row. The status filter is the
+// guard: pending rows can never match, so un-triaged links are safe.
+export async function cleanupDoneLinkInboxRows(): Promise<number> {
+    const { data, error } = await linkInboxDb
+        .from('link_inbox')
+        .delete()
+        .in('status', ['tanked', 'dismissed'])
+        .select('id');
+    if (error) throw error;
+    return (data || []).length;
+}
