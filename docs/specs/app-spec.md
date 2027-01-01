@@ -149,3 +149,45 @@
   「Deep Dive: Weekly Branch」20曲を全置換。説明文は `YYYY/MM/DD更新｜Seed: ...`
 - 選出履歴は `branch_weekly_history`（RLS有効・ポリシー無し、service roleのみ）
 - 認証: `CRON_SECRET` 設定時は `x-cron-secret` ヘッダ必須（未設定時はスキップ）
+
+### リンクInbox（第1段階、2027-01-01）
+
+- 目的: 「後でチェック」リンクの受け口をDeepDive自身にする。X / AOTY /
+  Apple Music / YouTube / Bandcamp / Spotify等、共有できるもの全部が
+  `link_inbox` テーブルに溜まり、DIVE > Inbox >「リンク」セグメントで捌く
+  （既存の新譜Inboxとは別。セグメント横にpending件数を小さく表示）
+- 送る側: PWA `share_target`（manifest、`/share` ページ）。結果表示のみで
+  判断UIなし。POST後は `history.replaceState` でクエリを消し二重送信防止。
+  Service Workerは現状なし（キャッシュ競合なし）
+- 受け口: `POST /api/link-inbox`。Spotifyリンク（intlロケール・URI含む）は
+  ID確定。`spotify.link` / `t.co` はリダイレクトを辿ってSpotifyか確認。
+  X投稿ページ自体は取得しない。公式oEmbedで本文のみ取得する
+  （Xアプリ共有は投稿URLのみで埋め込みSpotifyカードを含まないため。
+  本文内リンクは既存の解決ロジックへ回し、無ければ本文1行目を
+  title / search_query の材料にする。取得失敗時は未確定で保存。
+  クエリが無い既存のX行は候補検索時にoEmbed取得を試みる）。
+  プレイリスト／アーティスト／YouTubeプレイリストは保存するが
+  Tank対象外バッジ
+- 候補検索は2段階分離: 受け口では軽いメタ取得（og:title / YouTube oEmbed /
+  iTunes Search API lookup）まで。Spotify検索は一覧表示時（未確定行を
+  1件ずつ）または「検索し直す」時に `POST /api/link-inbox/:id/search` で
+  実行し `candidates`（最大5件）に保存。候補1件でも自動確定・自動Tankなし。
+  候補選択（`/:id/resolve`）で確定してTankへ進む
+- Tank: `POST /api/link-inbox/:id/tank` が既存 `/api/album-tank` の
+  ハンドラを直接呼ぶ（ルールは既存のまま）。未再生0曲は `tanked` にして
+  「未再生0曲（追加なし）」表示。シングル/EPはpendingのまま422。
+  401はpendingのまま「DeepDiveに再ログインして」
+- スルー: `/:id/dismiss`（行は残す）＋Undoトースト（`/:id/restore`）。
+  dismissed済みの再送はpendingに戻して一覧先頭へ（`updated_at desc`）
+- DB: `link_inbox`（`source_service` で出どころ表示、`source` は送信経路）。
+  RLS有効・ポリシー無し、サーバー側service roleのみ。SQLは
+  `docs/specs/link-inbox.sql`
+- 認証: アプリ独自セッションは無くCookieはSpotifyトークンのみのため、
+  同一オリジンPOSTはOrigin/Refererホスト一致で検証（厳密な認証ではない）。
+  第2段階Chrome拡張向けに `LINK_INBOX_TOKEN`（Bearer、設定時は
+  `source:"extension"` に必須）で保護できる構造。残課題は既存API全般と
+  同じ無認証水準で、URLを知る第三者の直接POSTは防げない
+- 外部URL取得はSSRF対策（http/httpsのみ、プライベートIP拒否、
+  リダイレクト3回まで、4秒タイムアウト、512KB上限）。失敗しても保存は成功
+- 第2段階（未着手）: Chrome拡張（右クリック送信・XのTankボタン）。
+  Inbox統一か直接Tankかは着手前に最終確認。X自動収集は既定OFF・保留
