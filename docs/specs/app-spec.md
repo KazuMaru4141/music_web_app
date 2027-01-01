@@ -304,3 +304,19 @@
 - やらないこと（フェーズ1.5）: 生産者接続（フェーズ2以降）、Check連携
   （フェーズ3）、自動Tank投入、cron変更（掃除APIが両Tank対応のため
   既存cronのままで両Tank掃除が効く）
+
+### Inbox統合 フェーズ2（土曜プレイリスト抽出→Inbox投入、2027-01-01）
+
+- 生産者接続の第1弾: 土曜プレイリスト抽出（weekly_pipeline.py）の
+  投入先をチェックリスト登録から `POST /api/inbox/ingest`
+  （`origin_kind='playlist'`）へ差し替える。直近7日のアルバムからの
+  「今週の新譜 Top2」生成は従来通り併走する
+- 投入項目: `origin_week` はその週の金曜、`ingest_key` は
+  `playlist:<week>:<spotify_id>`（冪等。再実行で二重投入しない）、
+  `origin_detail` と `reason` は収録公式プレイリスト名
+- 前提API: `POST /api/playlist-albums` が各アルバムに `image_url`
+  （ジャケット）と `track_ids`（そのアルバムに属する曲ID、重複なし）を
+  返す。`track_ids` で収録公式プレイリスト名を特定し、Inbox行の
+  ジャケット表示に `image_url` を使う
+- 失敗分は処理済みにしない: ingestに失敗したアルバムは処理済みとして
+  記録せず、次回実行で再投入を試みる

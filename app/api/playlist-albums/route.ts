@@ -43,7 +43,8 @@ export async function POST(req: NextRequest) {
             const res = await spotifyApi.getPlaylistTracks(playlistId, { limit, offset });
             const items = res.body.items || [];
             for (const item of items) {
-                const album = (item as any).track?.album;
+                const track = (item as any).track;
+                const album = track?.album;
                 if (!album) continue;
                 tracksTotal += 1;
                 if (album.album_type !== 'album') continue;
@@ -55,7 +56,15 @@ export async function POST(req: NextRequest) {
                         artist_id: album.artists?.[0]?.id || null,
                         release_date: album.release_date || null,
                         total_tracks: album.total_tracks ?? null,
+                        image_url: album.images?.[0]?.url ?? null,
+                        track_ids: [] as string[],
                     });
+                }
+                if (track.id) {
+                    const entry = albums.get(album.id);
+                    if (!entry.track_ids.includes(track.id)) {
+                        entry.track_ids.push(track.id);
+                    }
                 }
             }
             if (items.length < limit) break;
