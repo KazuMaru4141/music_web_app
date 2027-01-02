@@ -979,6 +979,54 @@ export async function getAlbumDisplayRatings(
         songs = songsRes.data;
     }
 
+    // Ratings can be split across duplicate edition rows of the same
+    // work (one row per Spotify edition, each holding some rated
+    // songs). Merge the other editions' songs in by title so a track
+    // rated under another edition does not show as unrated here, and
+    // take the highest stored score among the editions.
+    let mergedScore: number | null = (albumRow as any)?.score ?? null;
+    try {
+        const titleKey = albumTitle ? normalizeAlbumTitle(albumTitle) : '';
+        if (titleKey && artistId) {
+            const { data: candAlbums } = await supabase
+                .from('albums')
+                .select('id, title, score')
+                .eq('artist_id', artistId);
+            const others = (candAlbums || []).filter((a: any) =>
+                a.id !== canonicalId &&
+                normalizeAlbumTitle(a.title || '') === titleKey);
+            if (others.length > 0) {
+                const trackKeys = new Set(
+                    tracks.map(t => normalizeTrackTitle(t.name)).filter(Boolean));
+                const { data: otherSongs } = await supabase
+                    .from('songs')
+                    .select('id, title, rating, excluded, album_id')
+                    .in('album_id', others.map((a: any) => a.id));
+                const byAlbum = new Map<string, any[]>();
+                for (const row of otherSongs || []) {
+                    const list = byAlbum.get(row.album_id) || [];
+                    list.push(row);
+                    byAlbum.set(row.album_id, list);
+                }
+                for (const a of others) {
+                    const rows = byAlbum.get(a.id) || [];
+                    const keys = new Set(rows.map((r: any) =>
+                        normalizeTrackTitle(r.title || '')).filter(Boolean));
+                    const shared = [...keys].filter(k => trackKeys.has(k)).length;
+                    const overlap = shared /
+                        Math.max(trackKeys.size, keys.size, 1);
+                    if (overlap < 0.6) continue;
+                    songs = [...(songs || []), ...rows];
+                    if ((a.score || 0) > (mergedScore || 0)) {
+                        mergedScore = a.score;
+                    }
+                }
+            }
+        }
+    } catch (e) {
+        console.error('Edition rating merge failed:', e);
+    }
+
     if (songs && songs.length > 0) {
         const byId = new Map<string, number>();
         const excludedTitles = new Set<string>();
@@ -1006,7 +1054,7 @@ export async function getAlbumDisplayRatings(
         }
     }
 
-    return { ratings, excluded, score: (albumRow as any)?.score ?? null };
+    return { ratings, excluded, score: mergedScore };
 }
 
 /**
