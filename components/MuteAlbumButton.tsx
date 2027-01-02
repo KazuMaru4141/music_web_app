@@ -77,7 +77,7 @@ export default function MuteAlbumButton({
             {busy ? (
                 <Loader2 size={18} className="animate-spin" />
             ) : (
-                <Ban size={18} color={muted ? '#f87171' : 'currentColor'} />
+                <Ban size={18} color={muted ? 'var(--md-amber)' : 'currentColor'} />
             )}
         </button>
     );
