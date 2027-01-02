@@ -985,6 +985,7 @@ export async function getAlbumDisplayRatings(
     // rated under another edition does not show as unrated here, and
     // take the highest stored score among the editions.
     let mergedScore: number | null = (albumRow as any)?.score ?? null;
+    let mergedEditions = false;
     try {
         const titleKey = albumTitle ? normalizeAlbumTitle(albumTitle) : '';
         if (titleKey && artistId) {
@@ -1017,6 +1018,7 @@ export async function getAlbumDisplayRatings(
                         Math.max(trackKeys.size, keys.size, 1);
                     if (overlap < 0.6) continue;
                     songs = [...(songs || []), ...rows];
+                    mergedEditions = true;
                     if ((a.score || 0) > (mergedScore || 0)) {
                         mergedScore = a.score;
                     }
@@ -1051,6 +1053,23 @@ export async function getAlbumDisplayRatings(
             const titleKey = normalizeTrackTitle(t.name);
             const byTitleRating = titleKey ? (byTitle.get(titleKey) ?? 0) : 0;
             ratings[t.id] = Math.max(byIdRating, byTitleRating);
+        }
+    }
+
+    if (mergedEditions) {
+        // Neither edition row's stored score reflects the merged
+        // ratings; recompute from the merged per-track ratings.
+        const trackPoints: Record<number, number> =
+            { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
+        const included = tracks.filter(t => !excluded[t.id]);
+        const totalPoints = included.reduce(
+            (sum, t) => sum + (trackPoints[ratings[t.id]] || 0), 0);
+        const excludedCount = tracks.length - included.length;
+        const denom = Math.max(
+            (opts?.totalTracks || tracks.length) - excludedCount,
+            included.filter(t => (ratings[t.id] || 0) > 0).length);
+        if (denom > 0) {
+            mergedScore = totalPoints / denom;
         }
     }
 
