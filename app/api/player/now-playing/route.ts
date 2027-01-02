@@ -89,13 +89,19 @@ export async function GET(req: NextRequest) {
             // Stored album score for the HubScreen score ring. Read-only;
             // a missing row or DB failure degrades to null.
             const scoreAlbumId = stored?.canonicalAlbumId || item.album.id;
-            const albumScore = await timed('album_score',
-                getMergedAlbumScore(
+            const albumScore = await timed('album_score', (async () => {
+                const albumTracks = await spotifyApi
+                    .getAlbumTracks(item.album.id, { limit: 50 })
+                    .then(r => r.body.items || [])
+                    .catch(() => []);
+                return getMergedAlbumScore(
                     scoreAlbumId,
                     item.artists[0].id,
                     item.album.name,
-                    item.album.total_tracks
-                ).catch(() => null));
+                    item.album.total_tracks,
+                    albumTracks.map(t => t.name)
+                );
+            })().catch(() => null));
             return withTiming({
                 id: item.id,
                 name: item.name,

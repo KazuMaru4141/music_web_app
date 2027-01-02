@@ -1087,7 +1087,8 @@ export async function getMergedAlbumScore(
     albumId: string,
     artistId: string | null | undefined,
     albumTitle: string | null | undefined,
-    totalTracks: number | null | undefined
+    totalTracks: number | null | undefined,
+    trackTitles?: string[]
 ): Promise<number | null> {
     const titleKey = albumTitle ? normalizeAlbumTitle(albumTitle) : '';
     let albumIds = [albumId];
@@ -1106,10 +1107,17 @@ export async function getMergedAlbumScore(
         .select('title, rating, excluded')
         .in('album_id', albumIds);
     if (error || !songs || songs.length === 0) return null;
+    // Restrict to the playing edition's tracklist when known: other
+    // editions can carry bonus tracks that would inflate the
+    // denominator beyond the playing album's total.
+    const titleFilter = trackTitles && trackTitles.length > 0
+        ? new Set(trackTitles.map(t => normalizeTrackTitle(t)).filter(Boolean))
+        : null;
     const byTitle = new Map<string, { rating: number; excluded: boolean }>();
     for (const row of songs as any[]) {
         const key = normalizeTrackTitle(row.title || '');
         if (!key) continue;
+        if (titleFilter && !titleFilter.has(key)) continue;
         const prev = byTitle.get(key);
         byTitle.set(key, {
             rating: Math.max(prev?.rating || 0, row.rating || 0),
