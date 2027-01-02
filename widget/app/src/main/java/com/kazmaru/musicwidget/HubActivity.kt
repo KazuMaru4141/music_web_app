@@ -908,7 +908,18 @@ private data class NowAlbumMeta(
     val artistId: String,
     val imageUrl: String,
     val score: Double?,
+    val totalTracks: Int = 0,
 )
+
+/** Score points per star, mirroring the web calculation. */
+private fun starPoints(rating: Int?): Double = when (rating) {
+    2 -> 10.0
+    3 -> 60.0
+    4 -> 80.0
+    5 -> 100.0
+    6 -> 120.0
+    else -> 0.0
+}
 
 /** Album jacket, loaded once per URL; plain placeholder until it lands. */
 @Composable
@@ -1132,6 +1143,7 @@ private fun AlbumTracksSheet(
                             artistId = meta?.artistId ?: "",
                             imageUrl = jacketUrl,
                             score = albumScore,
+                            totalTracks = album.optInt("total_tracks", 0),
                         )
                     )
                 }
@@ -1298,6 +1310,36 @@ private fun AlbumTracksSheet(
                                                     )
                                                     ratingById = ratingById +
                                                         (t.id to next)
+                                                    val curScore = albumScore
+                                                    if (curScore != null &&
+                                                        sheetTracks.isNotEmpty()
+                                                    ) {
+                                                        val estimated = (curScore +
+                                                            (starPoints(next) -
+                                                                starPoints(rating)) /
+                                                                sheetTracks.size)
+                                                            .coerceAtLeast(0.0)
+                                                        albumScore = estimated
+                                                        if (resolvedAlbumId
+                                                                .isNotBlank()
+                                                        ) {
+                                                            onResolved(
+                                                                NowAlbumMeta(
+                                                                    albumId =
+                                                                        resolvedAlbumId,
+                                                                    artistId =
+                                                                        meta?.artistId
+                                                                            ?: "",
+                                                                    imageUrl =
+                                                                        jacketUrl,
+                                                                    score = estimated,
+                                                                    totalTracks =
+                                                                        sheetTracks
+                                                                            .size,
+                                                                )
+                                                            )
+                                                        }
+                                                    }
                                                     enqueueSheetRating(t, next, null)
                                                 }
                                                 .padding(horizontal = 2.dp, vertical = 2.dp),
@@ -1426,6 +1468,7 @@ private data class UndoInfo(
     val isExcludedUndo: Boolean,
     val label: String,
     val deadlineMs: Long,
+    val prevScore: Double? = null,
 )
 
 /** Recent tracks from the scrobbler log, newest first, current excluded. */
@@ -1569,6 +1612,11 @@ private fun NowPlayingCard(resumeTick: Int) {
                 val info = revertByRequest[item.requestId] ?: return@forEach
                 if (optimisticByKey[info.track.key] == item.requestId) {
                     ratingByKey = ratingByKey + (info.track.key to info.prevRating)
+                    val parkedMeta = metaByKey[info.track.key]
+                    if (parkedMeta != null && info.prevScore != null) {
+                        metaByKey = metaByKey + (info.track.key to
+                            parkedMeta.copy(score = info.prevScore))
+                    }
                     if (info.isExcludedUndo) {
                         excludedByKey = excludedByKey +
                             (info.track.key to (info.prevExcluded ?: false))
@@ -1651,6 +1699,7 @@ private fun NowPlayingCard(resumeTick: Int) {
             imageUrl = fetched.optString("image", ""),
             score = if (fetched.isNull("album_score")) null
                 else fetched.optDouble("album_score"),
+            totalTracks = fetched.optInt("album_total_tracks", 0),
         ))
         if (optimisticByKey[track.key] == null) {
             ratingByKey = ratingByKey + (track.key to fetched.optInt("rating", 0))
@@ -1681,6 +1730,7 @@ private fun NowPlayingCard(resumeTick: Int) {
             label = label,
             deadlineMs = System.currentTimeMillis() +
                 LauncherConfig.RATING_UNDO_WINDOW_MS,
+            prevScore = metaByKey[track.key]?.score,
         )
         RatingQueue.enqueue(context, request)
         optimisticByKey = optimisticByKey + (track.key to request.requestId)
@@ -1704,6 +1754,17 @@ private fun NowPlayingCard(resumeTick: Int) {
             if (next == 6) "TIMELESS" else "★$next",
         )
         ratingByKey = ratingByKey + (track.key to next)
+        // Optimistic score: estimate from the point delta right away;
+        // the authoritative value replaces it when the queue drains
+        // (and the estimate is reverted if the request parks).
+        val meta = metaByKey[track.key]
+        if (meta?.score != null && meta.totalTracks > 0 && current != null) {
+            val delta = (starPoints(next) - starPoints(current)) /
+                meta.totalTracks
+            metaByKey = metaByKey + (track.key to meta.copy(
+                score = (meta.score + delta).coerceAtLeast(0.0),
+            ))
+        }
     }
 
     fun tapExcluded(track: HubTrack) {
@@ -1732,6 +1793,11 @@ private fun NowPlayingCard(resumeTick: Int) {
             )
         }
         ratingByKey = ratingByKey + (info.track.key to info.prevRating)
+        val undoMeta = metaByKey[info.track.key]
+        if (undoMeta != null && info.prevScore != null) {
+            metaByKey = metaByKey + (info.track.key to
+                undoMeta.copy(score = info.prevScore))
+        }
         if (info.isExcludedUndo) {
             excludedByKey = excludedByKey +
                 (info.track.key to (info.prevExcluded ?: false))
