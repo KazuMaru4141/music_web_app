@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -95,6 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -111,12 +113,13 @@ import java.text.SimpleDateFormat
 import java.util.UUID
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
 // HubScreen (phase 1): dark hardware-style hub replacing the dashboard icon.
 // Three fixed layers, only the app list scrolls:
 //   top    INSTRUMENT + NOW PLAYING (star keys, phase 2b) + PADS
-//          (tap = primary; pull-down second action arrives in phase 3)
+//          (tap = primary; pull-down = secondary, phase 3)
 //   middle app grid (outside-tabs by default) + jump bar
 //   bottom filter chips + search
 // Search focus collapses NOW PLAYING + PADS to widen the result area.
@@ -272,6 +275,36 @@ private fun openSettingsSection(context: Context, section: Int) {
     try { context.startActivity(intent) } catch (e: Exception) { }
 }
 
+/** Presets offered by the empty-pad assignment sheet (phase 3). */
+private fun padPresets(): List<PadSlot> = listOf(
+    PadSlot(
+        "preset_stats", "STATS", "stats library 統計",
+        PadAction(
+            PadActionType.URL,
+            "${LauncherConfig.DEEPDIVE_BASE}/library", "STATS",
+        ),
+        PadAction(
+            PadActionType.URL,
+            "${LauncherConfig.DEEPDIVE_BASE}/awards", "GOAT",
+        ),
+    ),
+    PadSlot(
+        "preset_keep_new", "KEEP新規", "keep memo メモ 新規",
+        PadAction(PadActionType.SHORTCUT, "keep_new_note", "新規メモ"),
+        PadAction(PadActionType.APP, "com.google.android.keep", "Keep起動"),
+    ),
+    PadSlot(
+        "preset_spotify", "SPOTIFY", "spotify search 検索",
+        PadAction(PadActionType.APP, "com.spotify.music", "Spotify起動"),
+        PadAction(PadActionType.SHORTCUT, "spotify_search", "検索"),
+    ),
+    PadSlot(
+        "preset_settings", "設定", "settings 設定 歩数",
+        PadAction(PadActionType.IN_APP, "launcher_settings", "ランチャー設定"),
+        PadAction(PadActionType.IN_APP, "steps", "歩数"),
+    ),
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HubScreen(autoFocusSearch: Boolean) {
@@ -288,6 +321,7 @@ fun HubScreen(autoFocusSearch: Boolean) {
     var sheetApp by remember { mutableStateOf<HubApp?>(null) }
     var showScrobblerSheet by remember { mutableStateOf(false) }
     var showDiagSheet by remember { mutableStateOf(false) }
+    var assignSlot by remember { mutableStateOf<PadSlot?>(null) }
     var steps by remember { mutableStateOf<NobiruStepsResult?>(null) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -395,6 +429,7 @@ fun HubScreen(autoFocusSearch: Boolean) {
         // --- ① INSTRUMENT ---------------------------------------------------
         InstrumentRow(
             steps = steps,
+            resumeTick = resumeTick,
             onStepsClick = { openSettingsSection(context, MainActivity.SECTION_STEPS) },
             onScrobblerClick = { showScrobblerSheet = true },
             onGearClick = { openSettingsSection(context, MainActivity.SECTION_LAUNCHER) },
@@ -412,7 +447,11 @@ fun HubScreen(autoFocusSearch: Boolean) {
                         padsCollapsed = !padsCollapsed
                         LauncherConfig.setPadsCollapsed(context, padsCollapsed)
                     },
-                    onPadClick = { slot -> PadSlots.execute(context, slot.primary) },
+                    onPadAction = { slot, secondary ->
+                        val action = if (secondary) slot.secondary else slot.primary
+                        if (action != null) PadSlots.execute(context, action)
+                    },
+                    onPadLongPress = { slot -> assignSlot = slot },
                 )
             }
         }
@@ -682,6 +721,59 @@ fun HubScreen(autoFocusSearch: Boolean) {
             }
         }
     }
+    assignSlot?.let { slot ->
+        ModalBottomSheet(
+            onDismissRequest = { assignSlot = null },
+            containerColor = HubColors.Surface,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    if (slot.isEmpty) "空きパッドに割り当て" else "パッドの割り当て変更",
+                    color = HubColors.Text, fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(8.dp))
+                padPresets().forEach { preset ->
+                    TextButton(onClick = {
+                        PadSlots.save(
+                            context,
+                            pads.map { if (it.id == slot.id) preset.copy(id = slot.id) else it },
+                        )
+                        assignSlot = null
+                        resumeTick++
+                    }) {
+                        Text(
+                            "${preset.title}（↓ ${preset.secondary?.label ?: "-"}）",
+                            color = HubColors.Text,
+                        )
+                    }
+                }
+                if (!slot.isEmpty) {
+                    TextButton(onClick = {
+                        PadSlots.save(
+                            context,
+                            pads.map {
+                                if (it.id == slot.id) PadSlot(
+                                    slot.id, "", "",
+                                    PadAction(PadActionType.EMPTY, "", "未設定"), null,
+                                ) else it
+                            },
+                        )
+                        assignSlot = null
+                        resumeTick++
+                    }) { Text("未設定に戻す", color = HubColors.LedOrange) }
+                }
+                TextButton(onClick = {
+                    assignSlot = null
+                    openSettingsSection(context, MainActivity.SECTION_LAUNCHER)
+                }) { Text("ランチャー設定を開く", color = HubColors.Muted) }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
     if (showDiagSheet) {
         ModalBottomSheet(onDismissRequest = { showDiagSheet = false }, containerColor = HubColors.Surface) {
             Column(
@@ -703,6 +795,7 @@ fun HubScreen(autoFocusSearch: Boolean) {
 @Composable
 private fun InstrumentRow(
     steps: NobiruStepsResult?,
+    resumeTick: Int,
     onStepsClick: () -> Unit,
     onScrobblerClick: () -> Unit,
     onGearClick: () -> Unit,
@@ -712,11 +805,20 @@ private fun InstrumentRow(
     val stepCount = steps?.steps
     val reached = (stepCount ?: 0) >= LauncherConfig.STEP_GOAL
     val distanceKm = (stepCount ?: 0) * LauncherConfig.STEP_LENGTH_M / 1000.0
-    val lastAlive = remember {
-        context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE).getLong("last_alive", 0)
+    // Re-read on resume and every 15s: the dot must turn green right
+    // after notification access is granted, without reopening the hub.
+    var lastAlive by remember { mutableStateOf(0L) }
+    var dotNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(resumeTick) {
+        while (true) {
+            lastAlive = context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+                .getLong("last_alive", 0)
+            dotNowMs = System.currentTimeMillis()
+            delay(15_000)
+        }
     }
     val scrobblerAlive = ScrobblerService.isConnected &&
-        System.currentTimeMillis() - lastAlive < 5 * 60_000
+        dotNowMs - lastAlive < 5 * 60_000
 
     Row(
         modifier = Modifier.fillMaxWidth()
@@ -1396,7 +1498,8 @@ private fun PadsSection(
     pads: List<PadSlot>,
     collapsed: Boolean,
     onToggleCollapse: () -> Unit,
-    onPadClick: (PadSlot) -> Unit,
+    onPadAction: (PadSlot, Boolean) -> Unit,
+    onPadLongPress: (PadSlot) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(
@@ -1419,41 +1522,126 @@ private fun PadsSection(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         rowPads.forEach { slot ->
-                            Box(
-                                modifier = Modifier.weight(1f).height(52.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (slot.isEmpty) HubColors.Bg else HubColors.Surface2
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (slot.isEmpty) HubColors.Border else HubColors.Border,
-                                        RoundedCornerShape(10.dp),
-                                    )
-                                    .clickable(enabled = !slot.isEmpty) { onPadClick(slot) }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                            ) {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    Text(
-                                        if (slot.isEmpty) "未設定" else slot.title,
-                                        color = if (slot.isEmpty) HubColors.Muted else HubColors.Text,
-                                        fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    slot.secondary?.let { second ->
-                                        Text(
-                                            "↓ ${second.label}",
-                                            color = HubColors.Muted, fontSize = 9.sp,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
+                            PadButton(
+                                slot = slot,
+                                modifier = Modifier.weight(1f),
+                                onAction = { secondary -> onPadAction(slot, secondary) },
+                                onLongPress = { onPadLongPress(slot) },
+                            )
                         }
                         repeat(4 - rowPads.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * One pad (phase 3): tap = primary, pull down past
+ * PAD_PULL_THRESHOLD_DP and release = secondary. Crossing the
+ * threshold fires a haptic and highlights the secondary label; the
+ * pad face follows the finger a little so the pull is visible.
+ * Long-press (or tapping an empty pad) opens assignment.
+ */
+@Composable
+private fun PadButton(
+    slot: PadSlot,
+    modifier: Modifier,
+    onAction: (Boolean) -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    var pullPx by remember(slot.id) { mutableStateOf(0f) }
+    var armed by remember(slot.id) { mutableStateOf(false) }
+    val hasSecondary = slot.secondary != null &&
+        slot.secondary.type != PadActionType.EMPTY
+    Box(
+        modifier = modifier.height(52.dp)
+            .offset { IntOffset(0, (pullPx * 0.35f).roundToInt()) }
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                when {
+                    armed -> HubColors.Surface2
+                    slot.isEmpty -> HubColors.Bg
+                    else -> HubColors.Surface2
+                }
+            )
+            .border(
+                if (armed) 2.dp else 1.dp,
+                if (armed) HubColors.LedOrange else HubColors.Border,
+                RoundedCornerShape(10.dp),
+            )
+            .pointerInput(slot) {
+                val thresholdPx = LauncherConfig.PAD_PULL_THRESHOLD_DP.dp.toPx()
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitPointerEvent().changes
+                            .firstOrNull { it.pressed } ?: continue
+                        val downPos = down.position
+                        val downTime = down.uptimeMillis
+                        var maxPull = 0f
+                        var up = false
+                        var upTime = downTime
+                        while (!up) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes
+                                .firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                up = true
+                                upTime = change.uptimeMillis
+                            } else {
+                                val dy = change.position.y - downPos.y
+                                if (dy > maxPull) maxPull = dy
+                                pullPx = dy.coerceIn(0f, thresholdPx * 1.6f)
+                                val nowArmed = hasSecondary && dy >= thresholdPx
+                                if (nowArmed && !armed) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.LongPress
+                                    )
+                                }
+                                armed = nowArmed
+                                change.consume()
+                            }
+                        }
+                        val wasArmed = armed
+                        val heldMs = upTime - downTime
+                        pullPx = 0f
+                        armed = false
+                        when {
+                            slot.isEmpty -> onLongPress()
+                            wasArmed -> onAction(true)
+                            heldMs >= 500 && maxPull < thresholdPx -> onLongPress()
+                            maxPull < thresholdPx -> onAction(false)
+                        }
+                    }
+                }
+            }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                if (slot.isEmpty) "未設定" else slot.title,
+                color = if (slot.isEmpty) HubColors.Muted else HubColors.Text,
+                fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f))
+            if (slot.isEmpty) {
+                Text(
+                    "タップで割り当て",
+                    color = HubColors.Muted, fontSize = 9.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            slot.secondary?.let { second ->
+                Text(
+                    "↓ ${second.label}",
+                    color = if (armed) HubColors.LedOrange else HubColors.Muted,
+                    fontSize = 9.sp,
+                    fontWeight = if (armed) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -1465,32 +1653,51 @@ private fun JumpBar(sections: List<String>, onJump: (String) -> Unit, modifier: 
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(HubColors.Surface.copy(alpha = 0.95f))
-            .border(1.dp, HubColors.Border, RoundedCornerShape(12.dp))
-            .pointerInput(sections) {
-                detectTapGestures { offset ->
-                    val idx = (offset.y / size.height * sections.size).toInt()
-                        .coerceIn(0, sections.size - 1)
-                    onJump(sections[idx])
-                }
-            }
-            .pointerInput(sections) {
-                detectVerticalDragGestures { change, _ ->
-                    val idx = (change.position.y / size.height * sections.size).toInt()
-                        .coerceIn(0, sections.size - 1)
-                    onJump(sections[idx])
-                }
-            },
+            .border(1.dp, HubColors.Border, RoundedCornerShape(12.dp)),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // Thin the alphabet so every label fits the bar height: kana and
+        // "#" always show, A-Z collapses to evenly spaced anchors
+        // (e.g. A F K P T Z) that still jump to a real section.
+        val capacity = (maxHeight.value / 15f).toInt().coerceAtLeast(4)
+        val kana = sections.filter { it.length == 1 && it[0] !in 'A'..'Z' && it != "#" }
+        val alpha = sections.filter { it.length == 1 && it[0] in 'A'..'Z' }
+        val hash = sections.filter { it == "#" }
+        val alphaSlots = (capacity - kana.size - hash.size).coerceAtLeast(1)
+        val shownAlpha = if (alpha.size <= alphaSlots) alpha else {
+            (0 until alphaSlots).map { i ->
+                alpha[(i * (alpha.size - 1).toFloat() / (alphaSlots - 1).coerceAtLeast(1))
+                    .roundToInt()]
+            }.distinct()
+        }
+        val shown = kana + shownAlpha + hash
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .pointerInput(shown) {
+                    detectTapGestures { offset ->
+                        val idx = (offset.y / size.height * shown.size).toInt()
+                            .coerceIn(0, shown.size - 1)
+                        onJump(shown[idx])
+                    }
+                }
+                .pointerInput(shown) {
+                    detectVerticalDragGestures { change, _ ->
+                        val idx = (change.position.y / size.height * shown.size).toInt()
+                            .coerceIn(0, shown.size - 1)
+                        onJump(shown[idx])
+                    }
+                },
         ) {
-            sections.forEach { section ->
-                Text(
-                    section, color = HubColors.Muted, fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                )
+            Column(
+                modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                shown.forEach { section ->
+                    Text(
+                        section, color = HubColors.Muted, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    )
+                }
             }
         }
     }

@@ -34,6 +34,8 @@ object LauncherConfig {
     const val NOW_PLAYING_PAUSE_VISIBLE_MS = 15 * 60_000L
     // UNDO window after tapping a rating key.
     const val RATING_UNDO_WINDOW_MS = 6_000L
+    // Pull-down distance that arms a pad's second action (phase 3).
+    const val PAD_PULL_THRESHOLD_DP = 28
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -194,8 +196,8 @@ object LauncherConfig {
 // ---------------------------------------------------------------------------
 // PADS model. Slots are data, not hard-coded UI: the list is stored as JSON
 // in "hub_pads" and can be replaced wholesale; an EMPTY slot renders as an
-// unassigned pad. Phase 1 renders tap = primary only; the pull-down second
-// action arrives in phase 3, the model already carries both.
+// unassigned pad. Tap = primary, pull-down past PAD_PULL_THRESHOLD_DP and
+// release = secondary (phase 3).
 // ---------------------------------------------------------------------------
 
 enum class PadActionType { APP, URL, IN_APP, SHORTCUT, EMPTY }
@@ -255,7 +257,7 @@ object PadSlots {
     /** Music / records focused defaults (agreed 2027-01-02). */
     fun defaults(): List<PadSlot> = listOf(
         PadSlot(
-            "nowplaying", "NOW PLAYING", "deepdive now playing いま",
+            "nowplaying", "DEEPDIVE", "deepdive now playing いま",
             url("${LauncherConfig.DEEPDIVE_BASE}/", "DeepDive"),
             url("${LauncherConfig.DEEPDIVE_BASE}/ipod", "iPod"),
         ),
@@ -280,9 +282,9 @@ object PadSlots {
             url("${LauncherConfig.DEEPDIVE_BASE}/library", "STATS"),
         ),
         PadSlot(
-            "keep", "KEEP", "keep memo メモ 音声",
-            app("com.google.android.keep", "メモ"),
+            "keep", "KEEP", "keep memo メモ 新規",
             app("com.google.android.keep", "Keep起動"),
+            PadAction(PadActionType.SHORTCUT, "keep_new_note", "新規メモ"),
         ),
         PadSlot(
             "lastfm", "LAST.FM", "lastfm scrobbler スクロブル",
@@ -302,8 +304,21 @@ object PadSlots {
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { PadSlot.fromJson(arr.getJSONObject(it)) }
+                .map { migrate(it) }
                 .takeIf { it.isNotEmpty() } ?: defaults()
         } catch (e: Exception) { defaults() }
+    }
+
+    /** Phase 3 label/action adjustments for slots saved by older builds.
+     *  Only the exact old defaults are rewritten; user edits stay. */
+    private fun migrate(slot: PadSlot): PadSlot = when {
+        slot.id == "nowplaying" && slot.title == "NOW PLAYING" ->
+            slot.copy(title = "DEEPDIVE")
+        slot.id == "keep" && slot.secondary?.label == "Keep起動" -> slot.copy(
+            primary = app("com.google.android.keep", "Keep起動"),
+            secondary = PadAction(PadActionType.SHORTCUT, "keep_new_note", "新規メモ"),
+        )
+        else -> slot
     }
 
     fun save(context: Context, slots: List<PadSlot>) {
@@ -312,9 +327,23 @@ object PadSlots {
         LauncherConfig.prefs(context).edit().putString("hub_pads", arr.toString()).apply()
     }
 
-    /** Execute a pad action. URL opens in the browser for now;
-     *  Custom Tabs (dark toolbar) arrives with phase 3. */
+    /** Execute a pad action. URLs open in a Custom Tab with the hub's
+     *  dark toolbar; falls back to a plain VIEW intent (phase 3). */
     fun execute(context: Context, action: PadAction) {
+        if (action.type == PadActionType.URL) {
+            val uri = Uri.parse(action.value)
+            try {
+                val tab = androidx.browser.customtabs.CustomTabsIntent.Builder()
+                    .setToolbarColor(0xFF17171A.toInt())
+                    .setShowTitle(true)
+                    .build()
+                tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                tab.launchUrl(context, uri)
+                return
+            } catch (e: Exception) {
+                // No Custom Tabs provider: fall through to VIEW below.
+            }
+        }
         val intent: Intent = when (action.type) {
             PadActionType.APP -> context.packageManager.getLaunchIntentForPackage(action.value)
             PadActionType.URL -> Intent(Intent.ACTION_VIEW, Uri.parse(action.value))

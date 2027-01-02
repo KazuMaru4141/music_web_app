@@ -214,6 +214,14 @@ fun shortcutIntent(context: Context, id: String): Intent? = when (id) {
     "camera_qr" -> Intent("android.media.action.STILL_IMAGE_CAMERA")
     "line_talk" -> context.packageManager.getLaunchIntentForPackage("jp.naver.line.android")
     "spotify_search" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search"))
+    // Google Keep: share-target intent opens a fresh note editor.
+    "keep_new_note" -> if (context.packageManager
+            .getLaunchIntentForPackage("com.google.android.keep") == null) null
+        else Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            setPackage("com.google.android.keep")
+            putExtra(Intent.EXTRA_TEXT, "")
+        }
     "maps_home" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=home"))
     else -> null
 }
