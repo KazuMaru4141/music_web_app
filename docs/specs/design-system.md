@@ -1,6 +1,6 @@
 # DeepDive デザインシステム
 
-最終更新: 2026-12-31
+最終更新: 2027-01-03
 
 matte-minimal（2026-12-26）の「暖かい黒 × 白の透明度階層 × 金」を正とする。
 新しい見た目を足すための文書ではなく、既存の軸を明文化して
@@ -92,3 +92,29 @@ iPod画面（/ipod）は筐体再現として意図的に個別設計で、共�
   個別に消さない
 - アイコンのみのボタンは aria-label 必須
 - タブは role="tab" / aria-selected（TabBar共通化時に実施）
+
+## Matte Deck（2027-01-03、フェーズ1）
+
+無彩色・マットな音楽機材風へ全面統一する新トーン。Android HubScreen と揃える。
+フェーズ1は共通トークン＋BLK/WHT切替＋NowPlaying＋Queue/Branchシート。
+DIVE/AOTY/GOAT/STATS はフェーズ2で乗せ替える（それまでは `--dd-*` 旧トークンを
+Matte Deck へマッピングしてテーマ追随させる）。iPod画面は対象外。
+
+- トークン: `app/globals.css` の `--md-*`、`data-theme="dark"|"light"`（`<html>`）。
+  localStorage `dd-theme` に永続化し、`app/layout.tsx` のインラインスクリプトで
+  描画前に適用（FOUC対策）。切替UIはヘッダーの `BLK / WHT`（components/ThemeToggle.tsx）。
+- BLK（dark、デフォルト）: bg `#0E0E10` / surface `#17171A` / surface-strong `#202024` /
+  border `#2B2B30` / text `#F2F2F5` / text-sub `#9C9CA5` / LED緑 `#4ADE80` / アンバー `#F59E0B`
+- WHT（light、ウォームストーン）: bg `#E5E5E0` / surface `#F1F1EC` / surface-strong `#DCDCD6` /
+  border `#C5C5BD` / text `#18181B` / text-sub `#626269` / LED緑 `#15803D` / アンバー `#B45309`
+- 質感: 強い影・派手なグラデーション・ネオン発光なし。角丸8〜12px＋1pxボーダー。
+  ジャケット連動アクセント（旧 `--acc-a/b`）は廃止し、緑LED単色＋アンバー補助のみ。
+- 共通パーツ: `.md-key`（角丸スクエアのハードウェアキー）/ `.md-key-on`（緑LED点灯）/
+  `.md-key-amber` / `.md-led`（極小LEDドット）/ `.md-label` / `.md-panel`。
+  数字は `tabular-nums`。
+- NowPlaying: 評価は星でなく `[1]〜[5]` キー（5再タップで TIMELESS=`5★`、アンバー）。
+  アクションは `[LIKE][TANK][INT][MUTE]` 4キー均等幅。TANKは単押し=Album Tank（緑/ALB）、
+  長押し450ms・右クリック=Artist Tank（アンバー/ART、追加専用・今回追加済みLED）。
+  トラック行は数字バッジ（`1〜5`/`5★`/`INT`/`-`）、バッジタップでインライン評価
+  アコーディオン（`[1]〜[5][INT][CLR]`、任意曲採点は `POST /api/player/rate-track`）。
+  Rate & Next と左右手切替は廃止。
