@@ -29,6 +29,6 @@ export async function POST(req: NextRequest) {
     if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    await updateAlbumScore(canonicalId);
-    return NextResponse.json({ excluded: !!body.excluded, canonical_id: canonicalId, target_id: targetId, found_by_id: !!byId });
+    const albumScore = await updateAlbumScore(canonicalId);
+    return NextResponse.json({ excluded: !!body.excluded, canonical_id: canonicalId, target_id: targetId, found_by_id: !!byId, album_score: albumScore });
 }
