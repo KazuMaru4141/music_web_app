@@ -36,7 +36,7 @@ export default function InboxSegment() {
                 <Chip active={segment === 'links'} onClick={() => setSegment('links')}>
                     Inbox
                     {pendingCount !== null && pendingCount > 0 && (
-                        <span className="ml-1 tabular-nums text-white/50">{pendingCount}</span>
+                        <span className="ml-1 tabular-nums text-[var(--md-text-sub)]">{pendingCount}</span>
                     )}
                 </Chip>
                 <Chip active={segment === 'releases'} onClick={() => setSegment('releases')}>

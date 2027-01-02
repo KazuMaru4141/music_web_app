@@ -26,8 +26,8 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
         ? 'h-7 shrink-0 rounded-full border px-2.5 text-[11px] whitespace-nowrap transition'
         : 'rounded-full border px-2.5 py-1 text-[11px] transition';
     const state = active
-        ? 'border-white/50 bg-white/10 text-white/95'
-        : `${tone === 'outline' ? 'border-white/[0.12]' : 'border-white/10'} bg-white/[0.04] ${tone === 'soft' ? 'text-white/55' : 'text-white/50'} hover:text-white/80`;
+        ? 'border-[color-mix(in_srgb,var(--md-led)_65%,var(--md-border))] bg-[color-mix(in_srgb,var(--md-led)_5%,var(--md-surface))] text-[var(--md-text)]'
+        : `${tone === 'outline' ? 'border-[var(--md-border)]' : 'border-[var(--md-border)]'} bg-[var(--md-surface)] ${tone === 'soft' ? 'text-[var(--md-text-sub)]' : 'text-[var(--md-text-sub)]'} hover:text-[var(--md-text)]`;
     return <button ref={ref} type={type} className={`${base} ${state}${className ? ` ${className}` : ''}`} {...props} />;
 });
 

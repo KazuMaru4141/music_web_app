@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Trophy, ArrowLeft, Loader2, Download, Star } from 'lucide-react';
+import { Trophy, ArrowLeft, Loader2, Download } from 'lucide-react';
 import SimilarDigButton from '@/components/SimilarDigButton';
+import ThemeToggle from '@/components/ThemeToggle';
 
 // Annual-best candidates page.
 // Lists albums scored 60+ released in the eligibility window
@@ -121,9 +122,9 @@ export default function BestPage() {
     };
 
     return (
-<main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
+<main className="min-h-screen bg-[var(--md-bg)] text-[var(--md-text)] p-2 md:p-8">
             <div className="max-w-3xl mx-auto">
-                <Link href="/" className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition">
+                <Link href="/" className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-xs text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition">
                     <ArrowLeft size={14} strokeWidth={1.5} /> Back
                 </Link>
 
@@ -133,19 +134,20 @@ export default function BestPage() {
                         AOTY
                     </h1>
                     <span className="flex-1" />
+                    <ThemeToggle />
                     <select
                         value={year}
                         onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                        className="h-8 bg-white/[0.04] border border-white/[0.12] rounded-full px-2.5 text-xs text-white/85 focus:outline-none shrink-0"
+                        className="h-8 bg-[var(--md-surface-strong)] border border-[var(--md-border)] rounded-full px-2.5 text-xs text-[var(--md-text)] focus:outline-none shrink-0"
                     >
                         {years.map((y) => (
-                            <option key={y} value={y} className="bg-[#26221e]">{y}年</option>
+                            <option key={y} value={y} className="bg-[var(--md-surface)]">{y}年</option>
                         ))}
                     </select>
                     <button
                         onClick={downloadMarkdown}
                         disabled={albums.length === 0}
-                        className="flex h-8 items-center gap-1 px-2.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/85 whitespace-nowrap shrink-0 hover:bg-white/[0.08] transition disabled:opacity-40"
+                        className="flex h-8 items-center gap-1 px-2.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-xs text-[var(--md-text)] whitespace-nowrap shrink-0 hover:bg-[var(--md-surface-strong)] transition disabled:opacity-40"
                         title="note用Markdownをダウンロード"
                     >
                         <Download size={13} strokeWidth={1.5} />
@@ -153,20 +155,20 @@ export default function BestPage() {
                     </button>
                 </div>
                 {range && (
-                    <p className="mt-1 text-xs text-white/45 tabular-nums whitespace-nowrap">
+                    <p className="mt-1 text-xs text-[var(--md-text-sub)] tabular-nums whitespace-nowrap">
                         {range.from.slice(0, 4)}/{range.from.slice(5, 7)}〜{range.to.slice(0, 4)}/{range.to.slice(5, 7)} · 60点以上{albums.length > 0 ? ` · ${albums.length}枚` : ''}
                     </p>
                 )}
 
                 {loading ? (
-                    <div className="flex items-center justify-center py-16 text-gray-400">
+                    <div className="flex items-center justify-center py-16 text-[var(--md-text-sub)]">
                         <Loader2 size={20} className="animate-spin mr-2" />
                         <span className="text-sm">読み込み中…</span>
                     </div>
                 ) : error ? (
-                    <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
+                    <p className="mt-8 text-sm text-[var(--md-amber)]">読み込みに失敗しました: {error}</p>
                 ) : albums.length === 0 ? (
-                    <p className="mt-8 text-sm text-gray-500">この期間の候補はまだありません。</p>
+                    <p className="mt-8 text-sm text-[var(--md-text-sub)]">この期間の候補はまだありません。</p>
                 ) : (
                     <div className="mt-3">
                         {albums.map((a, i) => (
@@ -174,20 +176,19 @@ export default function BestPage() {
                                 key={a.id}
                                 onClick={() => openAlbum(a)}
                                 disabled={openingId !== null}
-                                className="w-full flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition text-left disabled:opacity-60"
+                                className="w-full flex items-center gap-3 py-2.5 border-b border-[var(--md-border)] last:border-b-0 hover:bg-[var(--md-surface-strong)] transition text-left disabled:opacity-60"
                             >
-                                <span className={`w-5 text-center text-sm tabular-nums shrink-0 ${i === 0 ? 'text-amber-200/90 font-semibold' : i < 3 ? 'text-white/90 font-semibold' : 'text-white/40'}`}>{i + 1}</span>
-                                <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/15">
+                                <span className={`w-5 text-center text-sm tabular-nums shrink-0 ${i === 0 ? 'text-[var(--md-amber)] font-semibold' : i < 3 ? 'text-[var(--md-text)] font-semibold' : 'text-[var(--md-text-sub)]'}`}>{i + 1}</span>
+                                <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-[var(--md-border)]">
                                     {a.image ? (
                                         <Image src={a.image} alt={a.name} fill className="object-cover rounded-[4px]" />
                                     ) : null}
                                 </span>
                                 <span className="flex-1 min-w-0">
                                     <span className="block text-sm font-bold truncate">{a.name}</span>
-                                    <span className="flex items-baseline gap-1 text-xs text-gray-400"><span className="min-w-0 truncate">{a.artist}</span>{a.release_date ? <span className="shrink-0 text-[11px] text-white/40 tabular-nums">· {a.release_date}</span> : null}</span>
+                                    <span className="flex items-baseline gap-1 text-xs text-[var(--md-text-sub)]"><span className="min-w-0 truncate">{a.artist}</span>{a.release_date ? <span className="shrink-0 text-[11px] text-[var(--md-text-sub)] tabular-nums">· {a.release_date}</span> : null}</span>
                                 </span>
-                                <span className="flex items-center gap-1 shrink-0 text-sm font-semibold tabular-nums text-white/90">
-                                    <Star size={12} strokeWidth={1.5} className="text-amber-200/70" fill="currentColor" fillOpacity={0.3} />
+                                <span className="flex items-center gap-1 shrink-0 text-sm font-semibold tabular-nums text-[var(--md-text)]">
                                     {Number(a.score).toFixed(2)}
                                 </span>
                                 <SimilarDigButton artistName={a.artist} variant="icon" />

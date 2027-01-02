@@ -8,11 +8,11 @@ import AnniversaryTab from '@/components/AnniversaryTab';
 // (/discover), but this URL keeps working as a thin wrapper.
 export default function AnniversaryPage() {
     return (
-        <main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
+        <main className="min-h-screen bg-[var(--md-bg)] text-[var(--md-text)] p-2 md:p-8">
             <div className="flex items-center gap-2 mb-4">
                 <Link
                     href="/"
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[#f5efe6]/30 bg-white/5 text-xs font-bold hover:bg-white/10 transition"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border-2 border-[var(--md-border)] bg-[var(--md-surface)] text-xs font-bold hover:bg-[var(--md-surface)] transition"
                 >
                     <ArrowLeft size={14} /> 戻る
                 </Link>

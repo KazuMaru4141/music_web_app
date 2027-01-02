@@ -526,18 +526,18 @@ export default function LinkInboxTab({
         const altTank = otherTank(routedTank);
         const isPlaylistRow = row.spotify_type === 'playlist';
         return (
-            <div key={row.id} className="relative py-2.5 border-b border-white/[0.06] last:border-b-0">
+            <div key={row.id} className="relative py-2.5 border-b border-[var(--md-border)] last:border-b-0">
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-1 sm:flex-nowrap sm:items-center">
                     {selectMode && !tanked && (
                         <button
                             onClick={() => toggleSelected(row.id)}
                             aria-label={selected.has(row.id) ? '選択を外す' : '選択する'}
-                            className="flex min-h-8 min-w-8 items-center justify-center text-white/55 hover:text-white/90 transition"
+                            className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                         >
                             {selected.has(row.id) ? <CheckSquare size={16} /> : <Square size={16} />}
                         </button>
                     )}
-                    <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/15 bg-white/[0.04]">
+                    <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-[var(--md-border)] bg-[var(--md-surface-strong)]">
                         {row.image_url ? (
                             // Jacket hosts vary by source service; plain img
                             // avoids next/image remotePatterns limits.
@@ -550,9 +550,9 @@ export default function LinkInboxTab({
                             <button
                                 onClick={() => onPlay(row)}
                                 title="タップで再生"
-                                className="flex max-w-full items-center gap-1.5 text-left text-sm font-bold hover:text-white/85 transition"
+                                className="flex max-w-full items-center gap-1.5 text-left text-sm font-bold hover:text-[var(--md-text)] transition"
                             >
-                                <Play size={12} className="shrink-0 text-white/45" />
+                                <Play size={12} className="shrink-0 text-[var(--md-text-sub)]" />
                                 <span className="truncate">
                                     {row.title || row.search_query || row.source_url || '(タイトルなし)'}
                                 </span>
@@ -562,7 +562,7 @@ export default function LinkInboxTab({
                                 {row.title || row.search_query || row.source_url || '(タイトルなし)'}
                             </span>
                         )}
-                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-white/50">
+                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--md-text-sub)]">
                             <span className="min-w-0 truncate">
                                 {row.artist_name ? `${row.artist_name} ・ ` : ''}
                                 {serviceLabel}
@@ -573,34 +573,34 @@ export default function LinkInboxTab({
                             {kinds.map((kind) => (
                                 <span
                                     key={kind}
-                                    className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-1.5 py-px text-[11px] text-white/60"
+                                    className="shrink-0 whitespace-nowrap rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-1.5 py-px text-[11px] text-[var(--md-text-sub)]"
                                 >
                                     {ORIGIN_LABEL[kind] || kind}
                                 </span>
                             ))}
                             {typeof row.priority === 'number' && row.priority >= 10 && (
-                                <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200/25 bg-amber-950/50 px-1.5 py-px text-[11px] text-amber-200/85">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--md-amber)] bg-[color-mix(in_srgb,var(--md-amber)_10%,var(--md-surface))] px-1.5 py-px text-[11px] text-[var(--md-amber)]">
                                     Pick
                                 </span>
                             )}
                             {confirmed && (
-                                <span className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-1.5 py-px text-[11px] text-white/60">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-1.5 py-px text-[11px] text-[var(--md-text-sub)]">
                                     {row.spotify_type}
                                 </span>
                             )}
                             {unsupported && (
-                                <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200/25 bg-amber-950/50 px-1.5 py-px text-[11px] text-amber-200/85">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--md-amber)] bg-[color-mix(in_srgb,var(--md-amber)_10%,var(--md-surface))] px-1.5 py-px text-[11px] text-[var(--md-amber)]">
                                     {row.unsupported_reason}
                                 </span>
                             )}
                             {tanked && (
-                                <span className="shrink-0 whitespace-nowrap rounded-full border border-emerald-200/20 bg-emerald-950/60 px-1.5 py-px text-[11px] text-emerald-200/80">
+                                <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--md-led)] bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))] px-1.5 py-px text-[11px] text-[var(--md-led)]">
                                     {tanked}
                                 </span>
                             )}
                         </span>
                         {originLine && (
-                            <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-white/40">
+                            <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-[var(--md-text-sub)]">
                                 {originLine}
                             </span>
                         )}
@@ -612,7 +612,7 @@ export default function LinkInboxTab({
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label="元リンクを開く"
-                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                             >
                                 <ExternalLink size={14} />
                             </a>
@@ -643,7 +643,7 @@ export default function LinkInboxTab({
                                 disabled={busyId !== null}
                                 aria-label={`${TANKS[routedTank].name}へ`}
                                 title={`${TANKS[routedTank].name}へ（長押しで振り分け先変更）`}
-                                className="flex min-h-8 items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] px-2 text-[11px] text-white/60 hover:text-white/90 transition disabled:opacity-40"
+                                className="flex min-h-8 items-center gap-0.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2 text-[11px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                             >
                                 {busyId === row.id ? (
                                     <Loader2 size={14} className="animate-spin" />
@@ -660,7 +660,7 @@ export default function LinkInboxTab({
                                 onClick={() => setMenuRowId(menuRowId === row.id ? null : row.id)}
                                 aria-label="その他の操作"
                                 title="その他の操作"
-                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                             >
                                 <MoreHorizontal size={14} />
                             </button>
@@ -670,7 +670,7 @@ export default function LinkInboxTab({
                                 onClick={() => onDismiss(row)}
                                 aria-label="スルー"
                                 title="スルー"
-                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                             >
                                 <EyeOff size={14} />
                             </button>
@@ -681,7 +681,7 @@ export default function LinkInboxTab({
                                 disabled={busyId !== null}
                                 aria-label="アーティストをミュート"
                                 title="アーティストをミュート"
-                                className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition disabled:opacity-40"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                             >
                                 <Ban size={14} />
                             </button>
@@ -691,7 +691,7 @@ export default function LinkInboxTab({
                             disabled={busyId !== null}
                             aria-label="削除"
                             title="削除"
-                            className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-red-300 transition disabled:opacity-40"
+                            className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-amber)] transition disabled:opacity-40"
                         >
                             {busyId === row.id ? (
                                 <Loader2 size={14} className="animate-spin" />
@@ -703,22 +703,22 @@ export default function LinkInboxTab({
                 </div>
 
                 {menuRowId === row.id && confirmed && !tanked && (
-                    <div className="absolute right-0 top-11 z-30 min-w-44 rounded-xl border border-white/15 bg-[#26221e] p-1 shadow-xl">
+                    <div className="absolute right-0 top-11 z-30 min-w-44 rounded-xl border border-[var(--md-border)] bg-[var(--md-surface-strong)] p-1 shadow-xl">
                         <button
                             onClick={() => void onTank(row, routedTank)}
-                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-white/85 hover:bg-white/[0.07] transition"
+                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition"
                         >
                             {TANKS[routedTank].name}へ追加
                         </button>
                         <button
                             onClick={() => void onTank(row, altTank)}
-                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-white/85 hover:bg-white/[0.07] transition"
+                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition"
                         >
                             別Tankへ追加（{TANKS[altTank].name}）
                         </button>
                         <button
                             onClick={() => setMenuRowId(null)}
-                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-white/45 hover:bg-white/[0.07] transition"
+                            className="block w-full rounded-lg px-3 py-2 text-left text-xs text-[var(--md-text-sub)] hover:bg-[var(--md-surface-strong)] transition"
                         >
                             閉じる
                         </button>
@@ -728,7 +728,7 @@ export default function LinkInboxTab({
                     <div className="mt-2 sm:ml-[60px]">
                         <button
                             onClick={() => openImport(row.source_url || `https://open.spotify.com/playlist/${row.spotify_id}`)}
-                            className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[11px] text-white/70 hover:text-white/95 transition"
+                            className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-3 text-[11px] text-[var(--md-text)] hover:text-[var(--md-text)] transition"
                         >
                             <ListPlus size={13} />
                             プレイリストを取り込む
@@ -744,9 +744,9 @@ export default function LinkInboxTab({
                                         key={`${c.type}:${c.id}`}
                                         onClick={() => onPickCandidate(row, c)}
                                         disabled={busyId !== null}
-                                        className="w-full flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-left hover:bg-white/[0.07] transition disabled:opacity-40"
+                                        className="w-full flex items-center gap-2.5 rounded-lg border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2 py-1.5 text-left hover:bg-[var(--md-surface-strong)] transition disabled:opacity-40"
                                     >
-                                        <span className="relative w-9 h-9 rounded overflow-hidden shrink-0 border border-white/15 bg-white/[0.04]">
+                                        <span className="relative w-9 h-9 rounded overflow-hidden shrink-0 border border-[var(--md-border)] bg-[var(--md-surface-strong)]">
                                             {c.image ? (
                                                 // eslint-disable-next-line @next/next/no-img-element
                                                 <img src={c.image} alt="" className="w-full h-full object-cover" />
@@ -754,24 +754,24 @@ export default function LinkInboxTab({
                                         </span>
                                         <span className="flex-1 min-w-0">
                                             <span className="block text-sm truncate">{c.name}</span>
-                                            <span className="block text-xs text-white/50 truncate">
+                                            <span className="block text-xs text-[var(--md-text-sub)] truncate">
                                                 {c.artist}
                                                 {c.release_date ? (
                                                     <span className="tabular-nums"> ・ {String(c.release_date).slice(0, 4)}</span>
                                                 ) : null}
-                                                <span className="ml-2 text-[11px] text-white/40">{c.type}</span>
+                                                <span className="ml-2 text-[11px] text-[var(--md-text-sub)]">{c.type}</span>
                                             </span>
                                         </span>
-                                        <span className="text-[11px] text-white/50 shrink-0">選んでTankへ</span>
+                                        <span className="text-[11px] text-[var(--md-text-sub)] shrink-0">選んでTankへ</span>
                                     </button>
                                 ))}
                             </div>
                         )}
                         {Array.isArray(row.candidates) && row.candidates.length === 0 && (
-                            <p className="text-xs text-white/40">候補が見つかりませんでした</p>
+                            <p className="text-xs text-[var(--md-text-sub)]">候補が見つかりませんでした</p>
                         )}
                         {!row.candidates && (
-                            <p className="text-xs text-white/40 flex items-center gap-1.5">
+                            <p className="text-xs text-[var(--md-text-sub)] flex items-center gap-1.5">
                                 <Loader2 size={12} className="animate-spin" /> 候補を検索中…
                             </p>
                         )}
@@ -782,12 +782,12 @@ export default function LinkInboxTab({
                                     setQueryInput((prev) => ({ ...prev, [row.id]: e.target.value }))
                                 }
                                 placeholder="検索クエリ"
-                                className="flex-1 min-w-0 h-8 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs text-white/80 placeholder:text-white/30 outline-none"
+                                className="flex-1 min-w-0 h-8 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-3 text-xs text-[var(--md-text)] placeholder:text-[var(--md-text-sub)] outline-none"
                             />
                             <button
                                 onClick={() => onSearch(row)}
                                 disabled={busyId !== null}
-                                className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition disabled:opacity-40"
+                                className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2.5 text-[11px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                             >
                                 {busyId === row.id ? (
                                     <Loader2 size={12} className="animate-spin" />
@@ -821,13 +821,13 @@ export default function LinkInboxTab({
         <div className="pb-28">
             <div className="max-w-3xl mx-auto">
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <p className="w-full text-xs text-white/40 sm:w-auto sm:min-w-0 sm:flex-1">
+                    <p className="w-full text-xs text-[var(--md-text-sub)] sm:w-auto sm:min-w-0 sm:flex-1">
                         候補を選ぶとTankへ
                         {items.length > 0 ? ` ／ ${items.length}件` : ''}
                     </p>
                     <button
                         onClick={() => openImport()}
-                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition"
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2.5 text-[11px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                     >
                         <ListPlus size={12} />
                         プレイリストから取り込む
@@ -837,7 +837,7 @@ export default function LinkInboxTab({
                             setSelectMode((prev) => !prev);
                             setSelected(new Set());
                         }}
-                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition"
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2.5 text-[11px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                     >
                         <CheckSquare size={12} />
                         {selectMode ? '選択をやめる' : '選択'}
@@ -845,7 +845,7 @@ export default function LinkInboxTab({
                     <button
                         onClick={onCleanup}
                         disabled={cleaning || doneCount === 0}
-                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/60 hover:text-white/90 transition disabled:opacity-40"
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2.5 text-[11px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                     >
                         {cleaning ? (
                             <Loader2 size={12} className="animate-spin" />
@@ -854,7 +854,7 @@ export default function LinkInboxTab({
                         )}
                         済みを掃除
                         {doneCount !== null && doneCount > 0 && (
-                            <span className="tabular-nums text-white/40">{doneCount}</span>
+                            <span className="tabular-nums text-[var(--md-text-sub)]">{doneCount}</span>
                         )}
                     </button>
                 </div>
@@ -865,12 +865,12 @@ export default function LinkInboxTab({
                             onClick={() => setOrigin(kind)}
                             className={`flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] transition ${
                                 origin === kind
-                                    ? 'border-white/35 bg-white/[0.12] text-white/95'
-                                    : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/85'
+                                    ? 'border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text)]'
+                                    : 'border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text-sub)] hover:text-[var(--md-text)]'
                             }`}
                         >
                             {kind === 'all' ? '全部' : ORIGIN_LABEL[kind]}
-                            <span className="tabular-nums text-white/40">
+                            <span className="tabular-nums text-[var(--md-text-sub)]">
                                 {originCounts[kind] ?? 0}
                             </span>
                         </button>
@@ -878,11 +878,11 @@ export default function LinkInboxTab({
                 </div>
                 {selectMode && (
                     <div className="mt-2 flex items-center gap-2">
-                        <span className="text-xs text-white/50 tabular-nums">{selected.size}件選択中</span>
+                        <span className="text-xs text-[var(--md-text-sub)] tabular-nums">{selected.size}件選択中</span>
                         <button
                             onClick={() => onBulk('tank')}
                             disabled={bulkBusy || selected.size === 0}
-                            className="flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/70 hover:text-white/95 transition disabled:opacity-40"
+                            className="flex h-7 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2.5 text-[11px] text-[var(--md-text)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                         >
                             {bulkBusy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
                             まとめてTankへ
@@ -890,7 +890,7 @@ export default function LinkInboxTab({
                         <button
                             onClick={() => onBulk('dismiss')}
                             disabled={bulkBusy || selected.size === 0}
-                            className="flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/70 hover:text-white/95 transition disabled:opacity-40"
+                            className="flex h-7 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2.5 text-[11px] text-[var(--md-text)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                         >
                             <EyeOff size={12} />
                             まとめてスルー
@@ -898,14 +898,14 @@ export default function LinkInboxTab({
                     </div>
                 )}
                 {loading ? (
-                    <div className="flex items-center justify-center py-16 text-white/50">
+                    <div className="flex items-center justify-center py-16 text-[var(--md-text-sub)]">
                         <Loader2 size={20} className="animate-spin mr-2" />
                         <span className="text-sm">読み込み中…</span>
                     </div>
                 ) : error ? (
-                    <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
+                    <p className="mt-8 text-sm text-[var(--md-amber)]">読み込みに失敗しました: {error}</p>
                 ) : items.length === 0 ? (
-                    <p className="mt-8 text-sm text-white/40">
+                    <p className="mt-8 text-sm text-[var(--md-text-sub)]">
                         {origin === 'all'
                             ? 'Inboxは空です。XやAOTY等から「共有 → DeepDive」で送れます。'
                             : 'この経路の未処理分はありません。'}
@@ -915,9 +915,9 @@ export default function LinkInboxTab({
                         {groups.map((group) => (
                             <div key={group.key}>
                                 <div className="mt-4 flex items-center justify-between gap-2 first:mt-1">
-                                    <p className="text-xs font-bold text-white/45">
+                                    <p className="text-xs font-bold text-[var(--md-text-sub)]">
                                         {group.label}
-                                        <span className="ml-1.5 font-normal tabular-nums text-white/35">
+                                        <span className="ml-1.5 font-normal tabular-nums text-[var(--md-text-sub)]">
                                             {group.rows.length}件
                                         </span>
                                     </p>
@@ -930,7 +930,7 @@ export default function LinkInboxTab({
                                             )
                                         }
                                         disabled={bulkBusy}
-                                        className="flex h-6 shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 text-[11px] text-white/55 hover:text-white/90 transition disabled:opacity-40"
+                                        className="flex h-6 shrink-0 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-2 text-[11px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                                     >
                                         <EyeOff size={11} />
                                         このグループをスルー
@@ -945,18 +945,18 @@ export default function LinkInboxTab({
 
             {importOpen && (
                 <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" role="dialog" aria-label="プレイリストから取り込む">
-                    <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-white/15 bg-[#1d1915] p-4 pb-6 sm:rounded-2xl">
+                    <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[var(--md-border)] bg-[var(--md-surface)] p-4 pb-6 sm:rounded-2xl">
                         <div className="flex items-center justify-between gap-2">
                             <p className="text-sm font-bold">プレイリストから取り込む</p>
                             <button
                                 onClick={() => setImportOpen(false)}
                                 aria-label="閉じる"
-                                className="flex min-h-8 min-w-8 items-center justify-center text-white/50 hover:text-white/90 transition"
+                                className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                             >
                                 <X size={16} />
                             </button>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-white/45">
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--md-text-sub)]">
                             Spotifyプレイリストのリンクを貼ると、中身のアルバムを抽出してInboxへ入れます。投入前に内訳を確認できます。
                         </p>
                         <div className="mt-3 flex items-center gap-2">
@@ -967,31 +967,31 @@ export default function LinkInboxTab({
                                     setImportPreview(null);
                                 }}
                                 placeholder="https://open.spotify.com/playlist/…"
-                                className="h-9 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs text-white/85 placeholder:text-white/30 outline-none"
+                                className="h-9 min-w-0 flex-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-3 text-xs text-[var(--md-text)] placeholder:text-[var(--md-text-sub)] outline-none"
                             />
                             <button
                                 onClick={() => void runImportPreview(importUrl)}
                                 disabled={importBusy || !importUrl.trim()}
-                                className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] px-3 text-xs text-white/85 hover:text-white transition disabled:opacity-40"
+                                className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-3 text-xs text-[var(--md-text)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                             >
                                 {importBusy ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
                                 プレビュー
                             </button>
                         </div>
-                        {importError && <p className="mt-3 text-xs text-red-300">{importError}</p>}
+                        {importError && <p className="mt-3 text-xs text-[var(--md-amber)]">{importError}</p>}
                         {importPreview?.official_unreadable && (
-                            <p className="mt-3 rounded-xl border border-amber-200/25 bg-amber-950/40 px-3 py-2.5 text-xs leading-relaxed text-amber-100/85">
+                            <p className="mt-3 rounded-xl border border-[var(--md-amber)] bg-[color-mix(in_srgb,var(--md-amber)_10%,var(--md-surface))] px-3 py-2.5 text-xs leading-relaxed text-[var(--md-amber)]">
                                 {importPreview.message}
                             </p>
                         )}
                         {importPreview && !importPreview.official_unreadable && (
-                            <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-white/65">
-                                <p className="text-sm font-bold text-white/90">{importPreview.playlist_name}</p>
+                            <div className="mt-3 rounded-xl border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-3 py-2.5 text-xs leading-relaxed text-[var(--md-text)]">
+                                <p className="text-sm font-bold text-[var(--md-text)]">{importPreview.playlist_name}</p>
                                 <p className="mt-1 tabular-nums">
                                     {importPreview.tracks_total}曲 → {importPreview.albums_total}枚
                                     （新規{importPreview.counts?.new ?? 0}枚 ／ 既知{importPreview.counts?.known ?? 0}枚）
                                 </p>
-                                <p className="tabular-nums text-white/45">
+                                <p className="tabular-nums text-[var(--md-text-sub)]">
                                     除外：Tank済み{importPreview.counts?.excluded_tanked ?? 0} ／
                                     スルー済み{importPreview.counts?.excluded_dismissed ?? 0} ／
                                     single・EP・compilation{importPreview.counts?.excluded_non_album ?? 0}
@@ -1002,7 +1002,7 @@ export default function LinkInboxTab({
                                 <button
                                     onClick={() => void onImportConfirm()}
                                     disabled={importBusy || !(importPreview.items?.length > 0)}
-                                    className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-emerald-200/25 bg-emerald-950/60 text-xs font-bold text-emerald-100/90 hover:bg-emerald-950/80 transition disabled:opacity-40"
+                                    className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-[var(--md-led)] bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))] text-xs font-bold text-[var(--md-led)] hover:bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))] transition disabled:opacity-40"
                                 >
                                     {importBusy ? <Loader2 size={13} className="animate-spin" /> : <ListPlus size={13} />}
                                     {importPreview.items?.length ?? 0}枚をInboxへ入れる
@@ -1014,10 +1014,10 @@ export default function LinkInboxTab({
             )}
 
             {toast && (
-                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#26221e] border border-white/20 shadow-xl">
+                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-[var(--md-surface-strong)] border border-[var(--md-border)] shadow-xl">
                     <span className="text-sm">{toast.message}</span>
                     {(toast.undoId || toast.undoIds?.length) && (
-                        <button onClick={onUndoDismiss} className="text-sm font-bold text-emerald-300 hover:text-emerald-200">
+                        <button onClick={onUndoDismiss} className="text-sm font-bold text-[var(--md-led)] hover:text-[var(--md-led)]">
                             元に戻す
                         </button>
                     )}

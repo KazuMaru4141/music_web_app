@@ -31,8 +31,7 @@ tank_added: number;
 type WeekInfo = { week: string; total: number; done: number};
 
 const CSS = `
-:root{--bg:#f7f3ec;--card:#fffdf8;--ink:#1e1b16;--ink2:#5c564c;--line:#ddd3c2;--accent:#c2410c;--accent-soft:#fde8dc;--good:#15803d;--good-bg:#dcfce7;--ok:#b45309;--ok-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;--skip:#6d28d9;--skip-bg:#ede9fe}
-@media (prefers-color-scheme: dark){:root{--bg:#171512;--card:#23201b;--ink:#f0eadf;--ink2:#b8b0a1;--line:#3a352c;--accent:#d97742;--accent-soft:rgba(217,119,66,.14);--good:#7fb069;--good-bg:rgba(127,176,105,.14);--ok:#c9a227;--ok-bg:rgba(201,162,39,.13);--bad:#c1666b;--bad-bg:rgba(193,102,107,.13);--skip:#9b8ec4;--skip-bg:rgba(155,142,196,.13)}}
+:root{--bg:var(--md-bg);--card:var(--md-surface);--ink:var(--md-text);--ink2:var(--md-text-sub);--line:var(--md-border);--accent:var(--md-led);--accent-soft:color-mix(in srgb,var(--md-led) 12%,transparent);--good:var(--md-led);--good-bg:color-mix(in srgb,var(--md-led) 12%,transparent);--ok:var(--md-amber);--ok-bg:color-mix(in srgb,var(--md-amber) 12%,transparent);--bad:var(--md-amber);--bad-bg:color-mix(in srgb,var(--md-amber) 18%,transparent);--skip:var(--md-text-sub);--skip-bg:var(--md-surface-strong)}
 .ck-wrap{max-width:880px;margin:0 auto;padding:20px 14px 80px;background:var(--bg);color:var(--ink);min-height:100vh;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.55}
 .ck-wrap.ck-embedded{min-height:0;padding:0 0 40px;background:transparent}
 .ck-kicker{font-size:11px;font-weight:700;letter-spacing:.15em;color:var(--accent)}
@@ -40,11 +39,11 @@ const CSS = `
 .ck-sub{font-size:13px;color:var(--ink2)}
 .ck-actions{display:flex;flex-wrap:nowrap;gap:6px;margin:10px 0;align-items:center}
 .ck-btn{display:inline-flex;align-items:center;gap:4px;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font-size:12px;font-weight:600;cursor:pointer;font:inherit;white-space:nowrap;flex-shrink:0}
-.ck-btn-main{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:var(--ink);font-weight:700}
+.ck-btn-main{background:color-mix(in srgb, var(--md-text) 8%, transparent);border-color:color-mix(in srgb, var(--md-text) 35%, transparent);color:var(--ink);font-weight:700}
 .ck-select{flex:1;min-width:0;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font-size:12px;font-weight:600}
 .ck-stats{margin:8px 0 4px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ck-progress-row{display:flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ck-bar{flex:1;height:4px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+.ck-bar{flex:1;height:4px;border-radius:999px;background:color-mix(in srgb, var(--md-text) 10%, transparent);overflow:hidden}
 .ck-bar-fill{height:100%;background:var(--accent);border-radius:999px}
 .ck-stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
 .ck-stat{text-align:center;font-size:10px;color:var(--ink2);white-space:nowrap}
@@ -66,7 +65,7 @@ const CSS = `
 .ck-row::-webkit-scrollbar{display:none}
 .ck-link-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
 .ck-chip{height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:0 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
-.ck-chip.heard.on{background:rgba(255,255,255,.10);color:var(--ink);border-color:rgba(255,255,255,.45)}
+.ck-chip.heard.on{background:color-mix(in srgb, var(--md-text) 10%, transparent);color:var(--ink);border-color:color-mix(in srgb, var(--md-text) 45%, transparent)}
 .ck-chip.good.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}
 .ck-chip.ok.on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
 .ck-chip.bad.on{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
@@ -74,17 +73,17 @@ const CSS = `
 .ck-chip.tank{border-color:var(--accent);color:var(--accent);font-weight:700}
 .ck-chip.tank.done{background:var(--accent-soft)}
 .ck-chip:disabled{opacity:.55}
-.ck-memo{width:100%;height:28px;margin-top:6px;border:1px solid rgba(255,255,255,.10);border-radius:6px;background:rgba(255,255,255,.03);color:rgba(255,255,255,.85);padding:0 10px;font-size:12px}
-.ck-memo::placeholder{color:rgba(255,255,255,.30)}
+.ck-memo{width:100%;height:28px;margin-top:6px;border:1px solid color-mix(in srgb, var(--md-text) 10%, transparent);border-radius:6px;background:color-mix(in srgb, var(--md-text) 3%, transparent);color:color-mix(in srgb, var(--md-text) 85%, transparent);padding:0 10px;font-size:12px}
+.ck-memo::placeholder{color:color-mix(in srgb, var(--md-text) 30%, transparent)}
 .ck-op-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
-.ck-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex-shrink:0;border:1px solid var(--line);background:var(--card);color:rgba(255,255,255,.45);border-radius:8px;cursor:pointer}
-.ck-icon-btn:hover{color:rgba(255,255,255,.8)}
-.ck-icon-btn.heard.on{background:rgba(255,255,255,.10);color:var(--ink);border-color:rgba(255,255,255,.45)}
+.ck-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex-shrink:0;border:1px solid var(--line);background:var(--card);color:color-mix(in srgb, var(--md-text) 45%, transparent);border-radius:8px;cursor:pointer}
+.ck-icon-btn:hover{color:color-mix(in srgb, var(--md-text) 80%, transparent)}
+.ck-icon-btn.heard.on{background:color-mix(in srgb, var(--md-text) 10%, transparent);color:var(--ink);border-color:color-mix(in srgb, var(--md-text) 45%, transparent)}
 .ck-icon-btn.good.on{background:var(--good-bg);color:var(--good);border-color:var(--good)}
 .ck-icon-btn.ok.on{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
 .ck-icon-btn.bad.on{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
 .ck-icon-btn.skip.on{background:var(--skip-bg);color:var(--skip);border-color:var(--skip)}
-.ck-spotify-btn:hover{color:#7fb069}
+.ck-spotify-btn:hover{color:var(--md-led)}
 .ck-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:all.25s;z-index:10}
 .ck-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 `;
