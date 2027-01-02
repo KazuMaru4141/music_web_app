@@ -3,6 +3,7 @@ package com.kazmaru.musicwidget
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -18,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,7 +85,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -135,6 +142,7 @@ object HubColors {
     val LedGreen = Color(0xFF4ADE80)
     val LedOrange = Color(0xFFFB923C)
     val LedOff = Color(0xFF3A3A40)
+    val Gold = Color(0xFFE8C766)
 }
 
 class HubActivity : ComponentActivity() {
@@ -894,6 +902,487 @@ private fun InstrumentRow(
     }
 }
 
+
+private data class NowAlbumMeta(
+    val albumId: String,
+    val artistId: String,
+    val imageUrl: String,
+    val score: Double?,
+)
+
+/** Album jacket, loaded once per URL; plain placeholder until it lands. */
+@Composable
+private fun AlbumJacket(imageUrl: String?) {
+    val bitmap by produceState<Bitmap?>(null, imageUrl) {
+        value = if (imageUrl.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                }
+                if (connection.responseCode != 200) null
+                else BitmapFactory.decodeStream(connection.inputStream)
+            } catch (e: Exception) { null } finally { connection?.disconnect() }
+        }
+    }
+    Box(
+        modifier = Modifier.size(56.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(HubColors.Surface2)
+            .border(1.dp, HubColors.Border, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text("♪", color = HubColors.Muted, fontSize = 20.sp)
+        }
+    }
+}
+
+/** Album score ring, same idea as the web ScoreRing. */
+@Composable
+private fun ScoreRing(score: Double?) {
+    val ringColor = when {
+        score == null -> HubColors.LedOff
+        score >= 80 -> HubColors.Gold
+        score >= 60 -> HubColors.LedGreen
+        else -> HubColors.Muted
+    }
+    Box(modifier = Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 4.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = HubColors.Border,
+                startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                topLeft = Offset(inset, inset), size = arcSize,
+                style = Stroke(width = stroke),
+            )
+            if (score != null) {
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = (score.coerceIn(0.0, 100.0) / 100.0 * 360.0).toFloat(),
+                    useCenter = false,
+                    topLeft = Offset(inset, inset), size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Text(
+            if (score == null) "—" else String.format(Locale.US, "%.1f", score),
+            color = HubColors.Text, fontSize = 12.sp,
+            fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+        )
+    }
+}
+
+private data class AlbumSheetTrack(
+    val id: String,
+    val name: String,
+    val trackNumber: Int,
+    val durationMs: Long,
+    val rating: Int,
+    val excluded: Boolean,
+)
+
+/** Small line icons for the sheet rows: queue / tank / interlude. */
+@Composable
+private fun SheetIcon(kind: String, color: Color) {
+    Canvas(modifier = Modifier.size(17.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        when (kind) {
+            "queue" -> {
+                listOf(0.28f, 0.5f, 0.72f).forEach { y ->
+                    drawLine(color, Offset(w * 0.08f, h * y), Offset(w * 0.62f, h * y), stroke.width, StrokeCap.Round)
+                }
+                drawLine(color, Offset(w * 0.82f, h * 0.62f), Offset(w * 0.82f, h * 0.92f), stroke.width, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.67f, h * 0.77f), Offset(w * 0.97f, h * 0.77f), stroke.width, StrokeCap.Round)
+            }
+            "tank" -> {
+                drawCircle(color, radius = w * 0.11f, center = Offset(w * 0.5f, h * 0.16f), style = stroke)
+                drawLine(color, Offset(w * 0.5f, h * 0.27f), Offset(w * 0.5f, h * 0.92f), stroke.width, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.28f, h * 0.42f), Offset(w * 0.72f, h * 0.42f), stroke.width, StrokeCap.Round)
+                drawArc(color, startAngle = 15f, sweepAngle = 150f, useCenter = false,
+                    topLeft = Offset(w * 0.08f, h * 0.34f),
+                    size = Size(w * 0.84f, h * 0.62f), style = stroke)
+            }
+            else -> { // interlude: circle with a slash
+                drawCircle(color, radius = w * 0.4f, center = Offset(w * 0.5f, h * 0.5f), style = stroke)
+                drawLine(color, Offset(w * 0.22f, h * 0.22f), Offset(w * 0.78f, h * 0.78f), stroke.width, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+private suspend fun hubPost(path: String, body: JSONObject): Boolean =
+    withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("${LauncherConfig.DEEPDIVE_BASE}$path")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            connection.outputStream.use {
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
+            }
+            connection.responseCode in 200..299
+        } catch (e: Exception) { false } finally { connection?.disconnect() }
+    }
+
+/**
+ * Album track sheet: stars (1..5, retap 5 = TIMELESS), interlude
+ * toggle, queue add and PickTank add per track. Ratings go through
+ * the same offline queue as the NOW card, with the Spotify track id
+ * attached so resolution is exact.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlbumTracksSheet(
+    track: HubTrack,
+    meta: NowAlbumMeta,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var albumName by remember { mutableStateOf(track.album) }
+    var albumScore by remember { mutableStateOf(meta.score) }
+    var sheetTracks by remember { mutableStateOf<List<AlbumSheetTrack>>(emptyList()) }
+    var ratingById by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var excludedById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var queuedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var tankedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var busyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var top3Done by remember { mutableStateOf(false) }
+
+    LaunchedEffect(meta.albumId) {
+        val fetched = withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                val url = "${LauncherConfig.DEEPDIVE_BASE}/api/player/hub-album" +
+                    "?album_id=${Uri.encode(meta.albumId)}" +
+                    "&artist_id=${Uri.encode(meta.artistId)}" +
+                    "&artist=${Uri.encode(track.artist)}"
+                connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 30_000
+                    setRequestProperty("X-Api-Key", BuildConfig.HUB_API_KEY)
+                }
+                val code = connection.responseCode
+                if (code != 200) {
+                    loadError = when (code) {
+                        401 -> "APIキーが合っていないみたい"
+                        503 -> "サーバー側のキー未設定"
+                        else -> "取得できなかった（$code）"
+                    }
+                    null
+                } else {
+                    JSONObject(
+                        connection.inputStream.bufferedReader(Charsets.UTF_8)
+                            .use { it.readText() }
+                    )
+                }
+            } catch (e: Exception) {
+                loadError = "取得できなかった"
+                null
+            } finally { connection?.disconnect() }
+        }
+        loading = false
+        if (fetched != null) {
+            val album = fetched.optJSONObject("album")
+            if (album != null) {
+                albumName = album.optString("name", track.album)
+                if (!album.isNull("score")) albumScore = album.optDouble("score")
+            }
+            val arr = fetched.optJSONArray("tracks") ?: JSONArray()
+            val list = (0 until arr.length()).map { i ->
+                val t = arr.getJSONObject(i)
+                AlbumSheetTrack(
+                    id = t.optString("id"),
+                    name = t.optString("name"),
+                    trackNumber = t.optInt("track_number", i + 1),
+                    durationMs = t.optLong("duration_ms"),
+                    rating = t.optInt("rating", 0),
+                    excluded = t.optBoolean("excluded", false),
+                )
+            }
+            sheetTracks = list
+            ratingById = list.associate { it.id to it.rating }
+            excludedById = list.associate { it.id to it.excluded }
+        }
+    }
+
+    fun enqueueSheetRating(t: AlbumSheetTrack, rating: Int?, excluded: Boolean?) {
+        RatingQueue.enqueue(
+            context,
+            RatingRequest(
+                requestId = UUID.randomUUID().toString(),
+                artist = track.artist,
+                title = t.name,
+                album = albumName,
+                durationMs = t.durationMs,
+                rating = rating,
+                excluded = excluded,
+                trackId = t.id,
+            ),
+        )
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = HubColors.Surface) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AlbumJacket(meta.imageUrl)
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        albumName, color = HubColors.Text, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        track.artist +
+                            if (sheetTracks.isNotEmpty()) " · ${sheetTracks.size}曲" else "",
+                        color = HubColors.Muted, fontSize = 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ScoreRing(albumScore)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "人気3曲をTankへ", color = if (top3Done) HubColors.LedGreen
+                        else HubColors.Muted,
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(HubColors.Surface2)
+                        .border(
+                            1.dp,
+                            if (top3Done) HubColors.LedGreen else HubColors.Border,
+                            RoundedCornerShape(999.dp),
+                        )
+                        .clickable(enabled = !top3Done) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            scope.launch {
+                                val ok = hubPost(
+                                    "/api/album-tank",
+                                    JSONObject().put(
+                                        "album_ids", JSONArray().put(meta.albumId)
+                                    ),
+                                )
+                                if (ok) top3Done = true
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "キュー / Tank / INT", color = HubColors.Muted, fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            when {
+                loading -> Text(
+                    "読み込み中…", color = HubColors.Muted, fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+                loadError != null -> Text(
+                    loadError ?: "", color = HubColors.LedOrange, fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+                else -> Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .height(420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    sheetTracks.forEach { t ->
+                        val rating = ratingById[t.id] ?: 0
+                        val excluded = excludedById[t.id] == true
+                        val isCurrent = t.name.equals(track.title, ignoreCase = true)
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (isCurrent) HubColors.Surface2
+                                    else Color.Transparent
+                                )
+                                .padding(horizontal = 6.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                t.trackNumber.toString(), color = HubColors.Muted,
+                                fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    t.name + if (isCurrent) " ♪" else "",
+                                    color = if (isCurrent) HubColors.LedGreen
+                                        else HubColors.Text,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isCurrent) FontWeight.Bold
+                                        else FontWeight.Normal,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    (1..5).forEach { n ->
+                                        val timeless = n == 5 && rating == 6
+                                        Text(
+                                            if (timeless) "TIMELESS" else "★",
+                                            color = when {
+                                                timeless -> HubColors.Gold
+                                                rating >= n -> HubColors.Gold
+                                                else -> HubColors.LedOff
+                                            },
+                                            fontSize = if (timeless) 9.sp else 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clickable {
+                                                    val next = when {
+                                                        n == 5 && rating == 5 -> 6
+                                                        n == 5 && rating == 6 -> 5
+                                                        else -> n
+                                                    }
+                                                    haptic.performHapticFeedback(
+                                                        HapticFeedbackType.LongPress
+                                                    )
+                                                    ratingById = ratingById +
+                                                        (t.id to next)
+                                                    enqueueSheetRating(t, next, null)
+                                                }
+                                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        formatDuration(t.durationMs),
+                                        color = HubColors.Muted, fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                }
+                            }
+                            listOf("queue", "tank", "int").forEach { kind ->
+                                val done = when (kind) {
+                                    "queue" -> t.id in queuedIds
+                                    "tank" -> t.id in tankedIds
+                                    else -> excluded
+                                }
+                                val busy = "${t.id}:$kind" in busyIds
+                                Box(
+                                    modifier = Modifier.size(38.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(HubColors.Surface2)
+                                        .border(
+                                            1.dp,
+                                            when {
+                                                done && kind == "int" ->
+                                                    HubColors.LedOrange
+                                                done -> HubColors.LedGreen
+                                                else -> HubColors.Border
+                                            },
+                                            RoundedCornerShape(9.dp),
+                                        )
+                                        .clickable(enabled = !busy) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.LongPress
+                                            )
+                                            when (kind) {
+                                                "int" -> {
+                                                    val next = !excluded
+                                                    excludedById = excludedById +
+                                                        (t.id to next)
+                                                    enqueueSheetRating(t, null, next)
+                                                }
+                                                "queue", "tank" -> {
+                                                    if (!done) {
+                                                        busyIds = busyIds +
+                                                            "${t.id}:$kind"
+                                                        scope.launch {
+                                                            val ok = if (kind == "queue") {
+                                                                hubPost(
+                                                                    "/api/player/queue",
+                                                                    JSONObject().put(
+                                                                        "track_id", t.id
+                                                                    ),
+                                                                )
+                                                            } else {
+                                                                hubPost(
+                                                                    "/api/album-tank",
+                                                                    JSONObject().put(
+                                                                        "track_ids",
+                                                                        JSONArray().put(t.id),
+                                                                    ),
+                                                                )
+                                                            }
+                                                            busyIds = busyIds -
+                                                                "${t.id}:$kind"
+                                                            if (ok && kind == "queue") {
+                                                                queuedIds = queuedIds + t.id
+                                                            }
+                                                            if (ok && kind == "tank") {
+                                                                tankedIds = tankedIds + t.id
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    SheetIcon(
+                                        kind,
+                                        color = when {
+                                            busy -> HubColors.Muted
+                                            done && kind == "int" ->
+                                                HubColors.LedOrange
+                                            done -> HubColors.LedGreen
+                                            else -> HubColors.Text
+                                        },
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    if (ms <= 0) return ""
+    val totalSec = ms / 1000
+    return String.format(Locale.US, "%d:%02d", totalSec / 60, totalSec % 60)
+}
+
 private data class HubTrack(
     val title: String,
     val artist: String,
@@ -1019,6 +1508,11 @@ private fun NowPlayingCard(resumeTick: Int) {
     var flashKey by remember { mutableStateOf<String?>(null) }
     var nowTrackId by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showAlbumSheet by remember { mutableStateOf(false) }
+    // Album meta from now-playing?minimal=true, keyed by the NOW track.
+    var nowAlbumMeta by remember {
+        mutableStateOf<Pair<String, NowAlbumMeta>?>(null)
+    }
 
     LaunchedEffect(flashKey) {
         if (flashKey != null) {
@@ -1087,6 +1581,13 @@ private fun NowPlayingCard(resumeTick: Int) {
         if (!titleMatches || !artistMatches) return@LaunchedEffect
         val id = fetched.optString("id", "")
         if (id.isNotBlank()) nowTrackId = track.key to id
+        nowAlbumMeta = track.key to NowAlbumMeta(
+            albumId = fetched.optString("album_id", ""),
+            artistId = fetched.optString("artist_id", ""),
+            imageUrl = fetched.optString("image", ""),
+            score = if (fetched.isNull("album_score")) null
+                else fetched.optDouble("album_score"),
+        )
         if (optimisticByKey[track.key] == null) {
             ratingByKey = ratingByKey + (track.key to fetched.optInt("rating", 0))
             excludedByKey = excludedByKey +
@@ -1124,10 +1625,21 @@ private fun NowPlayingCard(resumeTick: Int) {
     }
 
     fun tapRating(track: HubTrack, rating: Int) {
+        // Keys are 1..5; tapping 5 again promotes to 6 (TIMELESS),
+        // tapping it once more drops back to 5.
+        val current = ratingByKey[track.key]
+        val next = when {
+            rating == 5 && current == 5 -> 6
+            rating == 5 && current == 6 -> 5
+            else -> rating
+        }
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         flashKey = "${track.key}:$rating"
-        enqueueRating(track, rating, null, "★$rating")
-        ratingByKey = ratingByKey + (track.key to rating)
+        enqueueRating(
+            track, next, null,
+            if (next == 6) "TIMELESS" else "★$next",
+        )
+        ratingByKey = ratingByKey + (track.key to next)
     }
 
     fun tapExcluded(track: HubTrack) {
@@ -1260,21 +1772,42 @@ private fun NowPlayingCard(resumeTick: Int) {
                 HorizontalPager(state = pagerState) { pageIndex ->
                     val track = tracks[pageIndex]
                     Column {
-                        Text(
-                            track.title, color = HubColors.Text, fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            listOf(track.artist, track.album)
-                                .filter { it.isNotBlank() }.joinToString(" — "),
-                            color = HubColors.Muted, fontSize = 12.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val meta = if (track.isNow &&
+                                nowAlbumMeta?.first == track.key
+                            ) nowAlbumMeta?.second else null
+                            if (track.isNow) {
+                                AlbumJacket(meta?.imageUrl)
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    track.title, color = HubColors.Text,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    listOf(track.artist, track.album)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" — "),
+                                    color = HubColors.Muted, fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (track.isNow) {
+                                Spacer(Modifier.width(10.dp))
+                                ScoreRing(meta?.score)
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            (1..6).forEach { rating ->
-                                val selected = ratingByKey[track.key] == rating
+                            (1..5).forEach { rating ->
+                                val timeless = rating == 5 &&
+                                    ratingByKey[track.key] == 6
+                                val selected = ratingByKey[track.key] == rating ||
+                                    timeless
                                 val flashing = flashKey == "${track.key}:$rating"
                                 Box(
                                     modifier = Modifier.weight(1f).height(42.dp)
@@ -1288,19 +1821,27 @@ private fun NowPlayingCard(resumeTick: Int) {
                                         )
                                         .border(
                                             1.dp,
-                                            if (selected || flashing) {
-                                                HubColors.LedGreen
-                                            } else HubColors.Border,
+                                            when {
+                                                timeless -> HubColors.Gold
+                                                selected || flashing ->
+                                                    HubColors.LedGreen
+                                                else -> HubColors.Border
+                                            },
                                             RoundedCornerShape(8.dp),
                                         )
                                         .clickable { tapRating(track, rating) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        rating.toString(),
-                                        color = if (flashing) HubColors.Bg
-                                            else HubColors.Text,
-                                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                        if (timeless) "TIMELESS"
+                                        else rating.toString(),
+                                        color = when {
+                                            flashing -> HubColors.Bg
+                                            timeless -> HubColors.Gold
+                                            else -> HubColors.Text
+                                        },
+                                        fontSize = if (timeless) 9.sp else 15.sp,
+                                        fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                     )
                                 }
@@ -1336,6 +1877,22 @@ private fun NowPlayingCard(resumeTick: Int) {
                                 )
                             }
                         }
+                    }
+                }
+                if (tracks[page].isNow) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(HubColors.Surface2)
+                            .border(1.dp, HubColors.Border, RoundedCornerShape(8.dp))
+                            .clickable { showAlbumSheet = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "☰ 曲一覧", color = HubColors.Text, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
                 AnimatedVisibility(visible = undo != null) {
@@ -1411,6 +1968,17 @@ private fun NowPlayingCard(resumeTick: Int) {
                 )
             }
         }
+    }
+
+    val albumMeta = nowAlbumMeta?.second
+    if (showAlbumSheet && nowTrack != null && albumMeta != null &&
+        albumMeta.albumId.isNotBlank()
+    ) {
+        AlbumTracksSheet(
+            track = nowTrack,
+            meta = albumMeta,
+            onDismiss = { showAlbumSheet = false },
+        )
     }
 
     if (showQueueSheet) {
@@ -1658,7 +2226,7 @@ private fun JumpBar(sections: List<String>, onJump: (String) -> Unit, modifier: 
         // Thin the alphabet so every label fits the bar height: kana and
         // "#" always show, A-Z collapses to evenly spaced anchors
         // (e.g. A F K P T Z) that still jump to a real section.
-        val capacity = (maxHeight.value / 18f).toInt().coerceAtLeast(4)
+        val capacity = (maxHeight.value / 15f).toInt().coerceAtLeast(4)
         val kana = sections.filter { it.length == 1 && it[0] !in 'A'..'Z' && it != "#" }
         val alpha = sections.filter { it.length == 1 && it[0] in 'A'..'Z' }
         val hash = sections.filter { it == "#" }
@@ -1688,14 +2256,13 @@ private fun JumpBar(sections: List<String>, onJump: (String) -> Unit, modifier: 
                 },
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(vertical = 2.dp),
+                modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 shown.forEach { section ->
                     Text(
                         section, color = HubColors.Muted, fontSize = 9.sp,
-                        lineHeight = 11.sp,
                         fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     )
                 }
