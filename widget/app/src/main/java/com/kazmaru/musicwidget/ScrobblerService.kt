@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 /** Current track for the HubScreen NOW PLAYING card (phase 2b). */
 data class HubNowPlaying(
@@ -36,7 +37,10 @@ data class HubNowPlaying(
     val trackKey: String get() = "$artist|$title"
 }
 
-// Shadow scrobbler: detect playback via MediaSession, log only (no sending).
+// Shadow scrobbler: detect playback via MediaSession and log it.
+// When the plays_shadow toggle is ON (default OFF), each finished
+// session is also queued as a play event for parallel recording;
+// aggregates keep using the Spotify collector either way.
 class ScrobblerService : NotificationListenerService() {
     companion object {
         // True while the system has this listener bound in this process.
@@ -57,6 +61,11 @@ class ScrobblerService : NotificationListenerService() {
         private const val FGS_NOTIFICATION_ID = 4711
         private const val FGS_CHANNEL_ID = "scrobbler_fgs"
         private const val FGS_GRACE_MS = 90_000L
+        // A session paused (or detached) this long is finalized as-is,
+        // so the last track of a listening stretch does not wait for
+        // the next track to produce its event. Matches the persisted
+        // session restore window in tick().
+        private const val SESSION_CUTOFF_MS = 15 * 60_000L
     }
 
     private var controller: MediaController? = null
@@ -70,6 +79,31 @@ class ScrobblerService : NotificationListenerService() {
     private var currentAlbum = ""
     private var currentDuration: Long = 0
     private var confirmed = false
+    // Parallel-recording event identity for this session. Issued at
+    // session start and persisted with sess_* so a process death /
+    // listener rebind mid-track keeps the same event_id (the server
+    // dedupes on it). eventCompleted is kept apart from `confirmed`:
+    // `confirmed` also turns true when the last_confirmed dedupe
+    // suppresses a second log line, and that suppressed session must
+    // not produce a second completed event either.
+    private var sessionEventId: String? = null
+    private var sessionDetectedAt: Long = 0
+    private var sessionStartedAt: Long = 0
+    private var eventCompleted = false
+    private var eventSuppressed = false
+    // Decided at detection time from the toggle: a session detected
+    // while ON is recorded even if it ends after the toggle goes OFF
+    // (sending still waits for the next ON), and one already playing
+    // when the toggle goes ON is not recorded at all.
+    private var sessionShadowEligible = false
+    private var sessionConfirmRule = ""
+    // After a long-pause cutoff, the same paused track must not start
+    // a fresh session on the next watchdog tick (that would also reset
+    // the Hub card's paused timer). Cleared when playback resumes, the
+    // track changes, or the position moves.
+    private var finalizedPausedKey: String? = null
+    private var finalizedPausedPosition: Long = 0
+    private var finalizedPausedSince: Long = 0
     private var maxPosition: Long = 0
     private var isPlaying = false
     private var pausedSinceMs: Long = 0
@@ -239,6 +273,17 @@ class ScrobblerService : NotificationListenerService() {
                 attach(spotify)
             } else if (controller != null) {
                 detach()
+            } else {
+                // No Spotify session and nothing attached: a persisted
+                // session left behind by a detach / process death is
+                // settled once it has been stopped long enough, instead
+                // of waiting for the next track to appear.
+                val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+                val savedAt = prefs.getLong("sess_saved_at", 0)
+                if (prefs.getString("sess_key", null) != null && savedAt > 0 &&
+                    System.currentTimeMillis() - savedAt >= SESSION_CUTOFF_MS) {
+                    settlePersistedSession(System.currentTimeMillis(), 0)
+                }
             }
         } catch (e: Exception) {
             result = "error: " + e.javaClass.simpleName
@@ -345,6 +390,13 @@ class ScrobblerService : NotificationListenerService() {
             .putLong("sess_last_position", lastPosition)
             .putLong("sess_last_tick_at", lastTick)
             .putBoolean("sess_playing", isPlaying)
+            .putString("sess_event_id", sessionEventId)
+            .putLong("sess_detected_at", sessionDetectedAt)
+            .putLong("sess_started_at", sessionStartedAt)
+            .putBoolean("sess_event_completed", eventCompleted)
+            .putBoolean("sess_event_suppressed", eventSuppressed)
+            .putBoolean("sess_shadow_eligible", sessionShadowEligible)
+            .putString("sess_confirm_rule", sessionConfirmRule)
             .apply()
     }
 
@@ -357,6 +409,10 @@ class ScrobblerService : NotificationListenerService() {
             .remove("sess_duration").remove("sess_saved_at")
             .remove("sess_last_position").remove("sess_last_tick_at")
             .remove("sess_playing")
+            .remove("sess_event_id").remove("sess_detected_at")
+            .remove("sess_started_at").remove("sess_event_completed")
+            .remove("sess_event_suppressed").remove("sess_shadow_eligible")
+            .remove("sess_confirm_rule")
             .apply()
     }
 
@@ -418,36 +474,94 @@ class ScrobblerService : NotificationListenerService() {
         val savedAccumulated = prefs.getLong("sess_accumulated_ms", 0)
         val savedDuration = prefs.getLong("sess_duration", 0)
         val savedConfirmed = prefs.getBoolean("sess_confirmed", false)
-        if (!savedConfirmed) {
-            var played = savedAccumulated
-            val savedTickAt = prefs.getLong("sess_last_tick_at", 0)
-            val savedPosition = prefs.getLong("sess_last_position", 0)
-            if (prefs.getBoolean("sess_playing", false) && savedTickAt > 0) {
-                val prevEnd = now - currentPosition
-                val remaining = (savedDuration - savedPosition).coerceAtLeast(0)
-                val credit = (prevEnd - savedTickAt).coerceIn(0, remaining + 2_000)
-                played += credit
-                if (savedDuration > 0) played = minOf(played, savedDuration)
+        val savedTickAt = prefs.getLong("sess_last_tick_at", 0)
+        val savedPosition = prefs.getLong("sess_last_position", 0)
+        // Final listening amount, including the stretch played while we
+        // were gone. This runs even when the session had already
+        // confirmed: the log line was written at confirm time, but the
+        // parallel-recording event is only finalized here, at the end,
+        // so its played_ms is the final total rather than the amount
+        // at the confirm threshold.
+        var played = savedAccumulated
+        var settledMaxPosition = prefs.getLong("sess_max_position", 0)
+        var endedAt = savedTickAt.takeIf { it > 0 }
+            ?: prefs.getLong("sess_saved_at", now)
+        if (prefs.getBoolean("sess_playing", false) && savedTickAt > 0) {
+            val prevEnd = now - currentPosition
+            val remaining = (savedDuration - savedPosition).coerceAtLeast(0)
+            val credit = (prevEnd - savedTickAt).coerceIn(0, remaining + 2_000)
+            played += credit
+            if (savedDuration > 0) played = minOf(played, savedDuration)
+            val reached = savedPosition + credit
+            settledMaxPosition = maxOf(settledMaxPosition,
+                if (savedDuration > 0) minOf(reached, savedDuration) else reached)
+            // End estimate: last observation plus the credited stretch.
+            // Using prevEnd directly would stretch ended_at across any
+            // paused gap before the next track started.
+            endedAt = minOf(savedTickAt + credit, now)
+        }
+        var eventStatus: String? = null
+        val savedEventCompleted =
+            prefs.getBoolean("sess_event_completed", savedConfirmed)
+        val savedSuppressed = prefs.getBoolean("sess_event_suppressed", false)
+        if (!savedSuppressed) {
+            if (savedConfirmed) {
+                if (savedEventCompleted) eventStatus = "completed"
+            } else {
+                val threshold = thresholdFor(savedDuration)
+                val alreadyConfirmed =
+                    prefs.getString("last_confirmed_key", null) == savedKey &&
+                        now - prefs.getLong("last_confirmed_at", 0) <
+                            maxOf(savedDuration, 60_000L)
+                if (threshold != null && played >= threshold && !alreadyConfirmed) {
+                    prefs.edit()
+                        .putString("last_confirmed_key", savedKey)
+                        .putLong("last_confirmed_at", now)
+                        .apply()
+                    writeLog("completed", prefs.getLong("sess_start", 0),
+                        prefs.getString("sess_title", "") ?: "",
+                        prefs.getString("sess_artist", "") ?: "",
+                        prefs.getString("sess_album", "") ?: "",
+                        savedDuration, played)
+                    eventStatus = "completed"
+                } else if (played > 5_000) {
+                    writeLog("skipped", prefs.getLong("sess_start", 0),
+                        prefs.getString("sess_title", "") ?: "",
+                        prefs.getString("sess_artist", "") ?: "",
+                        prefs.getString("sess_album", "") ?: "",
+                        savedDuration, played)
+                    // alreadyConfirmed means this session is the dedupe
+                    // shadow of a completed one; the log keeps its
+                    // skipped line, but no second event is queued.
+                    if (!alreadyConfirmed) eventStatus = "skipped"
+                }
             }
-            val threshold = thresholdFor(savedDuration)
-            val alreadyConfirmed = prefs.getString("last_confirmed_key", null) == savedKey &&
-                now - prefs.getLong("last_confirmed_at", 0) < maxOf(savedDuration, 60_000L)
-            if (threshold != null && played >= threshold && !alreadyConfirmed) {
-                prefs.edit()
-                    .putString("last_confirmed_key", savedKey)
-                    .putLong("last_confirmed_at", now)
-                    .apply()
-                writeLog("completed", prefs.getLong("sess_start", 0),
-                    prefs.getString("sess_title", "") ?: "",
-                    prefs.getString("sess_artist", "") ?: "",
-                    prefs.getString("sess_album", "") ?: "",
-                    savedDuration, played)
-            } else if (played > 5_000) {
-                writeLog("skipped", prefs.getLong("sess_start", 0),
-                    prefs.getString("sess_title", "") ?: "",
-                    prefs.getString("sess_artist", "") ?: "",
-                    prefs.getString("sess_album", "") ?: "",
-                    savedDuration, played)
+        }
+        if (eventStatus != null) {
+            val detectedAt = prefs.getLong("sess_detected_at", 0)
+                .takeIf { it > 0 } ?: prefs.getLong("sess_start", now)
+            val eligible = prefs.getBoolean("sess_shadow_eligible",
+                PlayEventQueue.wasEnabledAt(this, detectedAt))
+            val startedAt = prefs.getLong("sess_started_at", 0)
+                .takeIf { it > 0 }
+                ?: (detectedAt - savedPosition.coerceIn(0, PlayEvent.MAX_DURATION_MS))
+            if (eligible) {
+                enqueueShadowEvent(
+                    eventId = prefs.getString("sess_event_id", null)
+                        ?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
+                    startedAt = startedAt,
+                    detectedAt = detectedAt,
+                    endedAt = endedAt,
+                    artist = prefs.getString("sess_artist", "") ?: "",
+                    title = prefs.getString("sess_title", "") ?: "",
+                    album = prefs.getString("sess_album", "") ?: "",
+                    durationMs = savedDuration,
+                    playedMs = played,
+                    maxPositionMs = settledMaxPosition,
+                    status = eventStatus,
+                    confirmRule = prefs.getString("sess_confirm_rule", "")
+                        ?.takeIf { it.isNotBlank() } ?: currentConfirmRule(),
+                )
             }
         }
         clearPersistedSession()
@@ -482,10 +596,23 @@ class ScrobblerService : NotificationListenerService() {
         // by updating after the session switch below as well.
         updateForegroundState(playing)
 
+        if (finalizedPausedKey != null) {
+            val stillFinalized = !playing && key == finalizedPausedKey &&
+                kotlin.math.abs(position - finalizedPausedPosition) <= 5_000
+            if (stillFinalized) {
+                pausedSinceMs = finalizedPausedSince
+                publishNowPlaying()
+                return
+            }
+            finalizedPausedKey = null
+            finalizedPausedSince = 0
+        }
+
         val rewound = key == sessionKey && position < 5_000 &&
             (lastPosition > 60_000 || accumulatedMs > 30_000)
 
         if (key != sessionKey || rewound) {
+            var previousEndedAt = pausedSinceMs.takeIf { it > 0 } ?: now
             if (sessionKey != null && lastTick > 0) {
                 // Settle the previous track before switching. Ticks may
                 // have been frozen (screen off) while it played out, so
@@ -497,11 +624,16 @@ class ScrobblerService : NotificationListenerService() {
                 accumulatedMs += credit
                 if (currentDuration > 0) {
                     accumulatedMs = minOf(accumulatedMs, currentDuration)
-                    maxPosition = minOf(currentDuration, lastPosition + credit)
+                    maxPosition = maxOf(maxPosition,
+                        minOf(currentDuration, lastPosition + credit))
+                } else {
+                    maxPosition = maxOf(maxPosition, lastPosition + credit)
                 }
+                previousEndedAt = if (rewound) now
+                    else minOf(lastTick + credit, now)
             }
             checkConfirm()
-            finishSession()
+            finishSession(previousEndedAt)
             // Restore a persisted session for the same track (process death /
             // listener rebind mid-track), unless it looks like a fresh replay
             // (position back near 0 after having played far) or is too old.
@@ -532,11 +664,48 @@ class ScrobblerService : NotificationListenerService() {
                 }
                 if (duration > 0) minOf(acc, duration) else acc
             } else 0
+            // Parallel-recording identity: a restored session keeps its
+            // event_id and timestamps; a fresh one issues a new UUID and
+            // estimates the real start by rewinding the detection time
+            // by the position already reached (mid-track detection after
+            // an app restart would otherwise look like a late start).
+            sessionEventId = if (restore) {
+                prefs0.getString("sess_event_id", null)
+                    ?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+            } else UUID.randomUUID().toString()
+            sessionDetectedAt = if (restore) {
+                prefs0.getLong("sess_detected_at", 0).takeIf { it > 0 }
+                    ?: sessionStart
+            } else now
+            sessionStartedAt = if (restore) {
+                prefs0.getLong("sess_started_at", 0).takeIf { it > 0 }
+                    ?: (sessionDetectedAt -
+                        prefs0.getLong("sess_last_position", 0)
+                            .coerceIn(0, PlayEvent.MAX_DURATION_MS))
+            } else {
+                now - position.coerceIn(0, PlayEvent.MAX_DURATION_MS)
+            }
             // Dedupe: same track already confirmed recently (e.g. app reopened)
-            confirmed = (restore && prefs0.getBoolean("sess_confirmed", false)) ||
-                (!rewound && !replayed &&
-                    prefs0.getString("last_confirmed_key", null) == key &&
-                    now - prefs0.getLong("last_confirmed_at", 0) < maxOf(duration, 60_000L))
+            val restoredConfirmed =
+                restore && prefs0.getBoolean("sess_confirmed", false)
+            val deduped = !rewound && !replayed &&
+                prefs0.getString("last_confirmed_key", null) == key &&
+                now - prefs0.getLong("last_confirmed_at", 0) < maxOf(duration, 60_000L)
+            confirmed = restoredConfirmed || deduped
+            eventCompleted = restore &&
+                prefs0.getBoolean("sess_event_completed", restoredConfirmed)
+            eventSuppressed =
+                (restore && prefs0.getBoolean("sess_event_suppressed", false)) ||
+                    (deduped && !eventCompleted)
+            sessionShadowEligible = if (restore) {
+                prefs0.getBoolean("sess_shadow_eligible",
+                    PlayEventQueue.wasEnabledAt(this, sessionDetectedAt))
+            } else {
+                PlayEventQueue.isEnabled(this)
+            }
+            sessionConfirmRule = if (restore) {
+                prefs0.getString("sess_confirm_rule", "") ?: ""
+            } else ""
             maxPosition = if (restore) maxOf(savedMaxPosition, position) else position
             currentTitle = title; currentArtist = artist
             currentAlbum = album; currentDuration = duration
@@ -564,6 +733,35 @@ class ScrobblerService : NotificationListenerService() {
         checkConfirm()
         persistSession()
         publishNowPlaying()
+        // Long-pause cutoff: finalize the session instead of leaving
+        // the last track of a stretch unrecorded until the next one.
+        // Resuming later starts a new session for the remainder, the
+        // same split the persisted-session restore window already
+        // makes after a process death.
+        if (!playing && pausedSinceMs > 0 &&
+            now - pausedSinceMs >= SESSION_CUTOFF_MS) {
+            val cutoffKey = sessionKey
+            val cutoffSince = pausedSinceMs
+            finishSession(cutoffSince)
+            finalizedPausedKey = cutoffKey
+            finalizedPausedPosition = position
+            finalizedPausedSince = cutoffSince
+            sessionKey = null
+            sessionEventId = null
+            sessionDetectedAt = 0
+            sessionStartedAt = 0
+            accumulatedMs = 0
+            confirmed = false
+            eventCompleted = false
+            eventSuppressed = false
+            sessionShadowEligible = false
+            sessionConfirmRule = ""
+            maxPosition = position
+            lastTick = 0
+            lastPosition = position
+            pausedSinceMs = cutoffSince
+            publishNowPlaying()
+        }
     }
 
     private fun checkConfirm() {
@@ -572,6 +770,8 @@ class ScrobblerService : NotificationListenerService() {
         if (!confirmed && threshold != null) {
             if (accumulatedMs >= threshold || (isPlaying && accumulatedMs >= 10_000 && maxPosition >= threshold)) {
                 confirmed = true
+                eventCompleted = true
+                sessionConfirmRule = currentConfirmRule()
                 prefs.edit()
                     .putString("last_confirmed_key", sessionKey)
                     .putLong("last_confirmed_at", System.currentTimeMillis())
@@ -582,13 +782,83 @@ class ScrobblerService : NotificationListenerService() {
         }
     }
 
-    private fun finishSession() {
+    private fun finishSession(endedAt: Long = System.currentTimeMillis()) {
         if (sessionKey == null || currentTitle.isEmpty()) return
         if (!confirmed && accumulatedMs > 5_000) writeLog("skipped")
+        // Parallel recording: finalize the event now that the session
+        // is over, with the final accumulated listening time.
+        // Eligibility was decided at detection time; the queue waits
+        // for the toggle to be ON before actually sending.
+        if (sessionShadowEligible && !eventSuppressed &&
+            (eventCompleted || accumulatedMs > 5_000)) {
+            enqueueShadowEvent(
+                eventId = sessionEventId ?: UUID.randomUUID().toString(),
+                startedAt = sessionStartedAt,
+                detectedAt = sessionDetectedAt,
+                endedAt = endedAt,
+                artist = currentArtist,
+                title = currentTitle,
+                album = currentAlbum,
+                durationMs = currentDuration,
+                playedMs = accumulatedMs,
+                maxPositionMs = maxPosition,
+                status = if (eventCompleted) "completed" else "skipped",
+                confirmRule = sessionConfirmRule.ifBlank { currentConfirmRule() },
+            )
+        }
         // The in-memory session is settled; drop its persisted copy so it is
         // not logged again as a stale session on the next track.
         val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
         if (prefs.getString("sess_key", null) == sessionKey) clearPersistedSession()
+    }
+
+    private fun currentConfirmRule(): String {
+        val prefs = getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+        return "pct${prefs.getInt("confirm_percent", 50)}" +
+            "_cap${prefs.getInt("confirm_cap_min", 4)}m" +
+            "_min${prefs.getInt("min_duration_sec", 30)}s" +
+            "_max${prefs.getInt("max_duration_min", 20)}m"
+    }
+
+    private fun enqueueShadowEvent(
+        eventId: String,
+        startedAt: Long,
+        detectedAt: Long,
+        endedAt: Long,
+        artist: String,
+        title: String,
+        album: String,
+        durationMs: Long,
+        playedMs: Long,
+        maxPositionMs: Long,
+        status: String,
+        confirmRule: String,
+    ) {
+        val safeDetectedAt = detectedAt.takeIf { it > 0 } ?: endedAt
+        val safeStartedAt = minOf(
+            startedAt.takeIf { it > 0 } ?: safeDetectedAt, safeDetectedAt)
+        val safeEndedAt = maxOf(endedAt, safeStartedAt)
+        val playedCap = if (durationMs in 1..PlayEvent.MAX_DURATION_MS) {
+            durationMs + PlayEvent.PLAYED_OVER_MS
+        } else {
+            PlayEvent.MAX_DURATION_MS + PlayEvent.PLAYED_OVER_MS
+        }
+        PlayEventQueue.enqueue(this, PlayEvent(
+            eventId = eventId,
+            startedAt = safeStartedAt,
+            detectedAt = safeDetectedAt,
+            endedAt = safeEndedAt,
+            artist = artist,
+            title = title,
+            album = album,
+            durationMs = durationMs,
+            playedMs = playedMs.coerceIn(0, playedCap),
+            maxPositionMs = maxPositionMs.coerceIn(0, playedCap),
+            status = status,
+            confirmRule = confirmRule,
+            playerPackage = "com.spotify.music",
+            appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        ))
     }
 
     private fun writeLog(status: String) {

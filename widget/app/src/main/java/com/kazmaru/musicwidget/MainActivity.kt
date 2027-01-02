@@ -650,6 +650,8 @@ fun ScrobblerLog(context: Context) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val playStats by PlayEventQueue.stats.collectAsState()
+    LaunchedEffect(refresh) { PlayEventQueue.load(context) }
     Column {
         Text("スクロブル", style = MaterialTheme.typography.titleMedium)
         val enabled = key(refresh) {
@@ -683,6 +685,55 @@ fun ScrobblerLog(context: Context) {
             Spacer(Modifier.width(8.dp))
             Button(onClick = { refresh++ }) { Text("ログ更新") }
         }
+        Spacer(Modifier.height(12.dp))
+        Text("再生イベント並行記録", style = MaterialTheme.typography.titleSmall)
+        var shadowEnabled by remember(refresh) {
+            mutableStateOf(PlayEventQueue.isEnabled(context))
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "plays_shadowへ送信",
+                modifier = Modifier.weight(1f).padding(top = 12.dp),
+            )
+            Switch(
+                checked = shadowEnabled,
+                onCheckedChange = { enabled ->
+                    shadowEnabled = enabled
+                    PlayEventQueue.setEnabled(context, enabled)
+                    refresh++
+                },
+            )
+        }
+        Text(
+            "初期OFF。ONにした後に検知した曲だけを送り、再生回数の集計には使わない比較用記録だよ。",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "未送信 ${playStats.pending}件" +
+                if (playStats.dropped > 0 || playStats.rejected > 0) {
+                    "（上限破棄 ${playStats.dropped}件・サーバー拒否 ${playStats.rejected}件）"
+                } else "",
+        )
+        if (playStats.lastSentAt > 0) {
+            Text("最終送信: " + timeFmt.format(java.util.Date(playStats.lastSentAt)))
+        }
+        if (playStats.lastError.isNotBlank()) {
+            Text(
+                playStats.lastError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (playStats.pending > 0) {
+            Button(
+                onClick = {
+                    PlayEventQueue.retryNow(context)
+                    refresh++
+                },
+                enabled = shadowEnabled,
+            ) { Text("今すぐ送信") }
+        }
+        Spacer(Modifier.height(12.dp))
         val log = key(refresh) {
             try {
                 val arr = org.json.JSONArray(prefs.getString("log", "[]"))
