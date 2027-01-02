@@ -1658,7 +1658,7 @@ private fun JumpBar(sections: List<String>, onJump: (String) -> Unit, modifier: 
         // Thin the alphabet so every label fits the bar height: kana and
         // "#" always show, A-Z collapses to evenly spaced anchors
         // (e.g. A F K P T Z) that still jump to a real section.
-        val capacity = (maxHeight.value / 15f).toInt().coerceAtLeast(4)
+        val capacity = (maxHeight.value / 18f).toInt().coerceAtLeast(4)
         val kana = sections.filter { it.length == 1 && it[0] !in 'A'..'Z' && it != "#" }
         val alpha = sections.filter { it.length == 1 && it[0] in 'A'..'Z' }
         val hash = sections.filter { it == "#" }
@@ -1688,13 +1688,14 @@ private fun JumpBar(sections: List<String>, onJump: (String) -> Unit, modifier: 
                 },
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxSize().padding(vertical = 2.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 shown.forEach { section ->
                     Text(
                         section, color = HubColors.Muted, fontSize = 9.sp,
+                        lineHeight = 11.sp,
                         fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     )
                 }
