@@ -1055,7 +1055,8 @@ private suspend fun hubPost(path: String, body: JSONObject): Boolean =
 @Composable
 private fun AlbumTracksSheet(
     track: HubTrack,
-    meta: NowAlbumMeta,
+    meta: NowAlbumMeta?,
+    onResolved: (NowAlbumMeta) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1064,7 +1065,9 @@ private fun AlbumTracksSheet(
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var albumName by remember { mutableStateOf(track.album) }
-    var albumScore by remember { mutableStateOf(meta.score) }
+    var albumScore by remember { mutableStateOf(meta?.score) }
+    var resolvedAlbumId by remember { mutableStateOf(meta?.albumId ?: "") }
+    var jacketUrl by remember { mutableStateOf(meta?.imageUrl ?: "") }
     var sheetTracks by remember { mutableStateOf<List<AlbumSheetTrack>>(emptyList()) }
     var ratingById by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var excludedById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -1073,14 +1076,22 @@ private fun AlbumTracksSheet(
     var busyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var top3Done by remember { mutableStateOf(false) }
 
-    LaunchedEffect(meta.albumId) {
+    LaunchedEffect(track.key) {
         val fetched = withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
             try {
                 val url = "${LauncherConfig.DEEPDIVE_BASE}/api/player/hub-album" +
-                    "?album_id=${Uri.encode(meta.albumId)}" +
-                    "&artist_id=${Uri.encode(meta.artistId)}" +
-                    "&artist=${Uri.encode(track.artist)}"
+                    if (meta != null && meta.albumId.isNotBlank()) {
+                        "?album_id=${Uri.encode(meta.albumId)}" +
+                            "&artist_id=${Uri.encode(meta.artistId)}" +
+                            "&artist=${Uri.encode(track.artist)}"
+                    } else {
+                        // History track: resolve the album from metadata.
+                        "?artist=${Uri.encode(track.artist)}" +
+                            "&title=${Uri.encode(track.title)}" +
+                            "&album=${Uri.encode(track.album)}" +
+                            "&duration_ms=${track.durationMs}"
+                    }
                 connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 10_000
                     readTimeout = 30_000
@@ -1090,6 +1101,7 @@ private fun AlbumTracksSheet(
                 if (code != 200) {
                     loadError = when (code) {
                         401 -> "APIキーが合っていないみたい"
+                        404 -> "アルバムを特定できなかった"
                         503 -> "サーバー側のキー未設定"
                         else -> "取得できなかった（$code）"
                     }
@@ -1111,6 +1123,18 @@ private fun AlbumTracksSheet(
             if (album != null) {
                 albumName = album.optString("name", track.album)
                 if (!album.isNull("score")) albumScore = album.optDouble("score")
+                resolvedAlbumId = album.optString("id", resolvedAlbumId)
+                jacketUrl = album.optString("image", jacketUrl)
+                if (resolvedAlbumId.isNotBlank()) {
+                    onResolved(
+                        NowAlbumMeta(
+                            albumId = resolvedAlbumId,
+                            artistId = meta?.artistId ?: "",
+                            imageUrl = jacketUrl,
+                            score = albumScore,
+                        )
+                    )
+                }
             }
             val arr = fetched.optJSONArray("tracks") ?: JSONArray()
             val list = (0 until arr.length()).map { i ->
@@ -1153,7 +1177,7 @@ private fun AlbumTracksSheet(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AlbumJacket(meta.imageUrl)
+                AlbumJacket(jacketUrl)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -1184,13 +1208,13 @@ private fun AlbumTracksSheet(
                             if (top3Done) HubColors.LedGreen else HubColors.Border,
                             RoundedCornerShape(999.dp),
                         )
-                        .clickable(enabled = !top3Done) {
+                        .clickable(enabled = !top3Done && resolvedAlbumId.isNotBlank()) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             scope.launch {
                                 val ok = hubPost(
                                     "/api/album-tank",
                                     JSONObject().put(
-                                        "album_ids", JSONArray().put(meta.albumId)
+                                        "album_ids", JSONArray().put(resolvedAlbumId)
                                     ),
                                 )
                                 if (ok) top3Done = true
@@ -1508,11 +1532,12 @@ private fun NowPlayingCard(resumeTick: Int) {
     var flashKey by remember { mutableStateOf<String?>(null) }
     var nowTrackId by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showQueueSheet by remember { mutableStateOf(false) }
-    var showAlbumSheet by remember { mutableStateOf(false) }
-    // Album meta from now-playing?minimal=true, keyed by the NOW track.
-    var nowAlbumMeta by remember {
-        mutableStateOf<Pair<String, NowAlbumMeta>?>(null)
+    // Album meta per track: NOW from now-playing?minimal=true, history
+    // tracks once their sheet resolves the album server-side.
+    var metaByKey by remember {
+        mutableStateOf<Map<String, NowAlbumMeta>>(emptyMap())
     }
+    var sheetTrack by remember { mutableStateOf<HubTrack?>(null) }
 
     LaunchedEffect(flashKey) {
         if (flashKey != null) {
@@ -1552,6 +1577,45 @@ private fun NowPlayingCard(resumeTick: Int) {
                 }
             }
     }
+    // After a rating lands (queue drains), refetch the album score so
+    // the ring follows star changes instead of freezing at fetch time.
+    var queueWasBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(queueItems) {
+        if (queueItems.isNotEmpty()) {
+            queueWasBusy = true
+            return@LaunchedEffect
+        }
+        if (!queueWasBusy) return@LaunchedEffect
+        queueWasBusy = false
+        val track = nowTrack ?: return@LaunchedEffect
+        delay(600)
+        val fetched = withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(
+                    "${LauncherConfig.DEEPDIVE_BASE}/api/player/now-playing?minimal=true"
+                ).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                }
+                if (connection.responseCode != 200) null else {
+                    JSONObject(
+                        connection.inputStream.bufferedReader(Charsets.UTF_8)
+                            .use { it.readText() }
+                    )
+                }
+            } catch (e: Exception) { null } finally { connection?.disconnect() }
+        } ?: return@LaunchedEffect
+        if (!fetched.optString("name", "").equals(track.title, ignoreCase = true)) {
+            return@LaunchedEffect
+        }
+        val meta = metaByKey[track.key]
+        if (meta != null && !fetched.isNull("album_score")) {
+            metaByKey = metaByKey + (track.key to meta.copy(
+                score = fetched.optDouble("album_score"),
+            ))
+        }
+    }
     // NOW track: fetch Spotify id + current rating for display and for
     // the track_id fast path. Meta-only rating still works if this
     // has not landed yet when the user taps.
@@ -1581,13 +1645,13 @@ private fun NowPlayingCard(resumeTick: Int) {
         if (!titleMatches || !artistMatches) return@LaunchedEffect
         val id = fetched.optString("id", "")
         if (id.isNotBlank()) nowTrackId = track.key to id
-        nowAlbumMeta = track.key to NowAlbumMeta(
+        metaByKey = metaByKey + (track.key to NowAlbumMeta(
             albumId = fetched.optString("album_id", ""),
             artistId = fetched.optString("artist_id", ""),
             imageUrl = fetched.optString("image", ""),
             score = if (fetched.isNull("album_score")) null
                 else fetched.optDouble("album_score"),
-        )
+        ))
         if (optimisticByKey[track.key] == null) {
             ratingByKey = ratingByKey + (track.key to fetched.optInt("rating", 0))
             excludedByKey = excludedByKey +
@@ -1773,10 +1837,8 @@ private fun NowPlayingCard(resumeTick: Int) {
                     val track = tracks[pageIndex]
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val meta = if (track.isNow &&
-                                nowAlbumMeta?.first == track.key
-                            ) nowAlbumMeta?.second else null
-                            if (track.isNow) {
+                            val meta = metaByKey[track.key]
+                            if (track.isNow || meta != null) {
                                 AlbumJacket(meta?.imageUrl)
                                 Spacer(Modifier.width(10.dp))
                             }
@@ -1796,7 +1858,7 @@ private fun NowPlayingCard(resumeTick: Int) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (track.isNow) {
+                            if (track.isNow || meta != null) {
                                 Spacer(Modifier.width(10.dp))
                                 ScoreRing(meta?.score)
                             }
@@ -1879,14 +1941,14 @@ private fun NowPlayingCard(resumeTick: Int) {
                         }
                     }
                 }
-                if (tracks[page].isNow) {
+                run {
                     Spacer(Modifier.height(8.dp))
                     Box(
                         modifier = Modifier.fillMaxWidth().height(38.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(HubColors.Surface2)
                             .border(1.dp, HubColors.Border, RoundedCornerShape(8.dp))
-                            .clickable { showAlbumSheet = true },
+                            .clickable { sheetTrack = tracks[page] },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -1970,14 +2032,15 @@ private fun NowPlayingCard(resumeTick: Int) {
         }
     }
 
-    val albumMeta = nowAlbumMeta?.second
-    if (showAlbumSheet && nowTrack != null && albumMeta != null &&
-        albumMeta.albumId.isNotBlank()
-    ) {
+    val openSheetTrack = sheetTrack
+    if (openSheetTrack != null) {
         AlbumTracksSheet(
-            track = nowTrack,
-            meta = albumMeta,
-            onDismiss = { showAlbumSheet = false },
+            track = openSheetTrack,
+            meta = metaByKey[openSheetTrack.key],
+            onResolved = { resolved ->
+                metaByKey = metaByKey + (openSheetTrack.key to resolved)
+            },
+            onDismiss = { sheetTrack = null },
         )
     }
 

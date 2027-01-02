@@ -186,7 +186,12 @@
   （`/api/album-tank` track_ids、PickTank行き）をアイコンで行う。
   シート上部に「人気3曲をTankへ」（album_idsモード）。★とINTは
   track_id付きで評価キュー経由。`now-playing?minimal=true`は
-  `artist_id`と`album_score`も返す
+  `artist_id`と`album_score`も返す。評価キューが空になったらスコアを
+  取り直してリングに反映。曲一覧シートは直近曲ページでも開け、
+  アルバムIDが無い場合は`hub-album`が曲メタ（アーティスト・タイトル・
+  アルバム・尺）からrate-by-metaと同じ厳密フィルタで解決する
+  （表示用途のため複数エディションが残ればアルバム名完全一致優先）。
+  解決したジャケ・スコアはその曲のカードにも表示される
 
 ## 運用ルール・注意
 
