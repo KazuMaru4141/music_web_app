@@ -137,13 +137,35 @@
 - ダッシュボード（タブレット用）: ホーム / 音楽 / DeepDive（WebView）の3タブ
 - 自家製Last.fmスクロブラー: シャドウ試作中（検知ログのみ）。確定条件は設定可能（初期50% or 4分）
 - APKビルドはGitHub Actions
+- HubScreen（2027-01-02〜）: ダッシュボードアイコンを置き換えた統合ハブ画面。
+  ダーク機材風3層レイアウト（上段固定 INSTRUMENT / NOW PLAYING / PADS 4×2、
+  中段のみアプリ一覧スクロール、最下段フィルタ＋検索）。フェーズ1は土台＋
+  アプリ一覧・検索＋ウィジェット同期（PR #55）。PADSは音楽・記録特化8枠
+  （タップ＝1段目、下引き＝2段目はフェーズ3）
+- HubScreen星つけ（フェーズ2a、Web側）: `POST /api/player/rate-by-meta`。
+  MediaSessionメタ（artist / title / album / duration_ms）から曲を解決して
+  `saveLikedSong` で保存し、`prev_rating` / `prev_excluded` を返す（UNDO用）。
+  `track_id` 付き（NOW再生中、`now-playing?minimal=true` 経由）は検索を省略。
+  無い場合はSpotify検索を正規化タイトル＋アーティスト＋アルバム＋尺±2秒で
+  絞り、1件に定まらなければ保存せず `409 ambiguous`（Android側は要確認として
+  件数＋一覧表示と破棄のみ、評価はDeepDive側で手動）。認証は `X-Api-Key` と
+  環境変数 `HUB_API_KEY` の照合で、未設定時は503で閉じる（fail-closed）。
+  `rating: 0` は未評価への復帰（既存行を0にし、行が無ければ何も登録しない。
+  スコア集計では0は未評価扱いで点数にも採点済み数にも入らない）。
+  `excluded` のみの送信は現在の評価を保ったまま除外フラグだけ切り替える。
+  `now-playing?minimal=true` は `rating` / `excluded` も返す（読み取り専用で
+  自動★3登録はしない。未評価は0）。Android側（フェーズ2b）は評価キュー
+  （SharedPreferences JSON＋WorkManager単一UniqueWorkでFIFO直列送信、
+  未送信UNDOはキューからキャンセル）とNOW PLAYINGカード
+  （一時停止から15分で畳む、定数化）
 
 ## 運用ルール・注意
 
 - Spotify APIの重い処理はクォータ超過（QUOTA_EXCEEDED、丸一日戻らないことも）を招く。
   制限時はリトライを重ねず休ませる。公式プレイリストはアプリ認証で404のため
   spotify-api CLIかImport Mirror経由で読む
-- APIルートは現状無認証（既知の課題。認証導入は設計が必要で未着手）
+- APIルートは現状無認証（既知の課題。認証導入は設計が必要で未着手）。
+  例外はHubScreen用 `rate-by-meta` の `X-Api-Key`（`HUB_API_KEY`、未設定時503）
 - Vercel自動デプロイ（main）。画像最適化は無効化済み（クォータ対策）
 - コード変更は範囲とdiffを見せて承認を得てからコミット。実機確認で完了とする
 - 定期実行はGitHub Actionsよりcron（APIを叩く形）を優先する

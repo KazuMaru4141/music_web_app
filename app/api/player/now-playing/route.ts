@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { getUserPlayCounts, getArtistGenre } from '@/lib/lastfm';
-import { getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved } from '@/lib/supabase';
+import { getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved, findSongForTrack } from '@/lib/supabase';
 
 // Perf measurement build (2026-12-07): pass ?timing=1 to get a `_timing`
 // object in the JSON response (and a Server-Timing header) with the
@@ -76,6 +76,16 @@ export async function GET(req: NextRequest) {
         const item = currentTrack.body.item as SpotifyApi.TrackObjectFull;
 
         if (minimal) {
+            // Current rating / excluded for the HubScreen NOW card.
+            // Read-only: unlike the full route this never auto-registers
+            // the default ★3, so an unrated track reports rating 0.
+            // findSongForTrack also sees a rating stored under another
+            // edition's track id. A DB failure degrades to 0 / false
+            // instead of failing the poll.
+            const stored = await timed('stored_song', findSongForTrack(item).catch((e) => {
+                console.error('Failed to look up stored song for minimal now-playing:', e);
+                return null;
+            }));
             return withTiming({
                 id: item.id,
                 name: item.name,
@@ -86,6 +96,8 @@ export async function GET(req: NextRequest) {
                 is_playing: currentTrack.body.is_playing,
                 progress_ms: currentTrack.body.progress_ms,
                 duration_ms: item.duration_ms,
+                rating: stored?.rating ?? 0,
+                excluded: stored?.excluded ?? false,
             });
         }
 

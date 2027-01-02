@@ -736,6 +736,86 @@ export async function saveAlbum(album: any) {
     return { status: newFeaturedStatus ? 'featured' : 'unfeatured', is_featured: newFeaturedStatus };
 }
 
+export interface StoredSongForTrack {
+    id: string;
+    album_id: string | null;
+    rating: number;
+    excluded: boolean;
+    /** Album id everything for this track should be filed under. */
+    canonicalAlbumId: string;
+}
+
+/**
+ * Find the stored song row for a Spotify track, if any.
+ *
+ * The row may live under another edition's track/album id (merged
+ * editions keep whichever track id won), so after an id miss this
+ * resolves the canonical album and matches by normalized title within
+ * it — the same lookup saveLikedSong and /api/song-excluded perform.
+ * Callers that are about to save through saveLikedSong should pass the
+ * same album track titles they will hand it, so the edition resolution
+ * here lands on the same album the save will use.
+ *
+ * Returns null when the song is not registered yet. Throws on a DB
+ * error so callers that need the previous value (UNDO) can fail
+ * instead of guessing; display-only callers should catch.
+ */
+export async function findSongForTrack(
+    track: any,
+    opts?: { trackTitles?: (string | null | undefined)[] }
+): Promise<StoredSongForTrack | null> {
+    const albumData = typeof track.album === 'object' ? track.album : null;
+    const albumId = track.album_id || albumData?.id || '';
+
+    const { data: byId, error: byIdError } = await supabase
+        .from('songs')
+        .select('id, album_id, rating, excluded')
+        .eq('id', track.id)
+        .maybeSingle();
+    if (byIdError) throw byIdError;
+    if (byId) {
+        return {
+            id: byId.id,
+            album_id: byId.album_id ?? null,
+            rating: byId.rating || 0,
+            excluded: byId.excluded === true,
+            canonicalAlbumId: byId.album_id || albumId,
+        };
+    }
+    if (!albumId) return null;
+
+    const albumName = albumData?.name || track.album;
+    const artistId =
+        track.artists?.[0]?.id || track.artist_id || albumData?.artists?.[0]?.id || null;
+    const artistName =
+        track.artists?.[0]?.name || track.artist || albumData?.artists?.[0]?.name || null;
+    const canonicalAlbumId = await resolveAlbumId(albumId, artistId, albumName, {
+        totalTracks: albumData?.total_tracks ?? null,
+        releaseDate: albumData?.release_date ?? track.release_date ?? null,
+        trackTitles: opts?.trackTitles?.length ? opts.trackTitles : [track.name],
+        artistName,
+    }).catch(() => albumId);
+
+    const { data: songs, error: songsError } = await supabase
+        .from('songs')
+        .select('id, album_id, rating, excluded, title')
+        .eq('album_id', canonicalAlbumId);
+    if (songsError) throw songsError;
+
+    const key = normalizeTrackTitle(track.name || '');
+    const twin = key
+        ? (songs || []).find((s: any) => normalizeTrackTitle(s.title || '') === key)
+        : undefined;
+    if (!twin) return null;
+    return {
+        id: twin.id,
+        album_id: twin.album_id ?? canonicalAlbumId,
+        rating: twin.rating || 0,
+        excluded: twin.excluded === true,
+        canonicalAlbumId,
+    };
+}
+
 /**
  * Get the rating for a specific track
  */
