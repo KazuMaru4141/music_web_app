@@ -45,7 +45,7 @@ export default function LabelTab() {
             <div className="flex flex-wrap gap-1.5 mb-3">
                 {FAVORITES.map((f) => (
                     <button key={f.id} onClick={() => setLabelId(f.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${labelId === f.id ? 'bg-white/10 text-white/95 border-white/50' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 ${labelId === f.id ? 'bg-[var(--md-surface)] text-[var(--md-text)] border-[var(--md-border)]' : 'border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text-sub)]'}`}>
                         {f.name}
                     </button>
                 ))}
@@ -54,7 +54,7 @@ export default function LabelTab() {
                 <div className="flex flex-wrap items-center gap-1.5">
                 {DECADES.map((d) => (
                     <button key={d} onClick={() => setDecade(d)}
-                        className={`px-2.5 py-1 rounded-full text-xs border ${decade === d ? 'bg-white/10 text-white/95 border-white/50' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>
+                        className={`px-2.5 py-1 rounded-full text-xs border ${decade === d ? 'bg-[var(--md-surface)] text-[var(--md-text)] border-[var(--md-border)]' : 'border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text-sub)]'}`}>
                         {d === 0 ? '全年代' : `${d}s`}
                     </button>
                 ))}
@@ -64,27 +64,27 @@ export default function LabelTab() {
                 <Chip size="auto" tone="soft" onClick={() => setSpotifyOnly(!spotifyOnly)} active={spotifyOnly}>Spotifyで聴ける盤のみ</Chip>
                 </div>
             </div>
-            {loading && <div className="flex items-center gap-2 text-gray-300 text-sm"><Loader2 size={16} className="animate-spin" /> Discogsから掘ってるよ…</div>}
-            {error && <p className="text-sm text-red-300">{error}</p>}
-            {!loading && !error && <p className="text-xs text-gray-400 mb-2">{total}枚中 {shown.length}枚表示（年代順）</p>}
+            {loading && <div className="flex items-center gap-2 text-[var(--md-text)] text-sm"><Loader2 size={16} className="animate-spin" /> Discogsから掘ってるよ…</div>}
+            {error && <p className="text-sm text-[var(--md-amber)]">{error}</p>}
+            {!loading && !error && <p className="text-xs text-[var(--md-text-sub)] mb-2">{total}枚中 {shown.length}枚表示（年代順）</p>}
             <div>
                 {shown.map((r) => {
                     const listened = r.score !== null && r.score >= 60;
                     return (
-                        <div key={r.discogs_id} className={`flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0 ${listened ? 'opacity-50' : ''}`}>
-                            {r.image ? <img src={r.image} alt="" className="shrink-0 w-11 h-11 rounded-md border border-white/15 object-cover" />
-                                : <div className="shrink-0 w-11 h-11 rounded-md border border-white/15 bg-white/10" />}
+                        <div key={r.discogs_id} className={`flex items-center gap-3 py-2.5 border-b border-[var(--md-border)] last:border-b-0 ${listened ? 'opacity-50' : ''}`}>
+                            {r.image ? <img src={r.image} alt="" className="shrink-0 w-11 h-11 rounded-md border border-[var(--md-border)] object-cover" />
+                                : <div className="shrink-0 w-11 h-11 rounded-md border border-[var(--md-border)] bg-[var(--md-surface)]" />}
                             <div className="min-w-0 flex-1">
                                 {r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="font-bold truncate block hover:underline">{r.title}</a>
                                     : <span className="font-bold truncate block">{r.title}</span>}
-                                <div className="text-sm text-gray-300 truncate">{r.artist}{r.year ? ` ・ ${r.year}` : ''}
-                                    {listened && <span className="ml-2 text-xs">★{r.score}</span>}
-                                    {!r.spotify_id && <span className="ml-2 text-xs text-gray-500">Spotifyなし</span>}
+                                <div className="text-sm text-[var(--md-text)] truncate">{r.artist}{r.year ? ` ・ ${r.year}` : ''}
+                                    {listened && <span className="ml-2 text-xs">{r.score}</span>}
+                                    {!r.spotify_id && <span className="ml-2 text-xs text-[var(--md-text-sub)]">Spotifyなし</span>}
                                 </div>
                             </div>
                             {r.spotify_id && (
                                 <AlbumTankButton albumId={r.spotify_id}
-                                    className="shrink-0 min-w-8 min-h-8 flex items-center justify-center text-white/45 hover:text-white/85 active:scale-90 transition" />
+                                    className="shrink-0 min-w-8 min-h-8 flex items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] active:scale-90 transition" />
                             )}
                         </div>
                     );
@@ -100,7 +100,7 @@ export default function LabelTab() {
                         setRows((prev) => [...prev, ...(d.releases || [])]);
                     } catch (e: any) { setError(e.message); }
                     setMoreLoading(false);
-                }} className="mt-3 px-4 py-2 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-xs font-bold">
+                }} className="mt-3 px-4 py-2 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text)] text-xs font-bold">
                     {moreLoading ? '読み込み中…' : `もっと見る（${rows.length}/${total}）`}
                 </button>
             )}
