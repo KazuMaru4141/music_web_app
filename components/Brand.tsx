@@ -1,16 +1,16 @@
-// DeepDive brand marks. Colors are fixed (not jacket-linked): gold/gray/white.
+// DeepDive brand marks. Matte Deck: LED green bars + achromatic text (theme-aware).
 const BARS: { h: number; c: string }[] = [
-    { h: 12, c: '#f5b942' },
-    { h: 28, c: '#f5b942' },
-    { h: 44, c: '#f5b942' },
-    { h: 24, c: '#f0f0f0' },
-    { h: 8, c: '#969696' },
+    { h: 12, c: 'var(--md-led)' },
+    { h: 28, c: 'var(--md-led)' },
+    { h: 44, c: 'var(--md-led)' },
+    { h: 24, c: 'var(--md-text)' },
+    { h: 8, c: 'var(--md-text-sub)' },
 ];
 
 export function BrandIcon({ size = 32 }: { size?: number }) {
     return (
         <svg width={size} height={size} viewBox="0 0 64 64" aria-label="DeepDive">
-            <rect width="64" height="64" rx="14" fill="#111111" />
+            <rect width="64" height="64" rx="14" fill="var(--md-surface)" />
             {BARS.map((b, i) => (
                 <rect key={i} x={10 + i * 10} y={32 - b.h / 2} width="6" height={b.h} rx="3" fill={b.c} />
             ))}
@@ -27,8 +27,8 @@ export function BrandLogo({ height = 28 }: { height?: number }) {
                     <rect key={i} x={i * 10} y={22 - b.h / 2} width="6" height={b.h} rx="3" fill={b.c} />
                 ))}
             </svg>
-            <span style={{ fontWeight: 800, letterSpacing: '-0.02em', fontSize: height * 0.86, lineHeight: 1, color: '#f0f0f0' }}>
-                Deep<span style={{ color: '#f5b942' }}>Dive</span>
+            <span style={{ fontWeight: 800, letterSpacing: '-0.02em', fontSize: height * 0.86, lineHeight: 1, color: 'var(--md-text)' }}>
+                Deep<span style={{ color: 'var(--md-led)' }}>Dive</span>
             </span>
         </span>
     );
