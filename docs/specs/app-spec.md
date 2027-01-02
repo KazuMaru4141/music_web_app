@@ -197,6 +197,14 @@
   独立したボタン行は無い。シートは選択中の曲へ自動スクロールし、
   行タップで評価キー（1〜5・5再タップTIMELESS・INT・クリア）が
   アコーディオン展開する
+- 再生回数アプリ経由化・並行記録（2027-01-02設計確定、Web側PR-1）:
+  `POST /api/player/plays-shadow` がAndroidスクロブラーの再生イベント
+  （バッチ最大100件、`event_id`冪等、項目ごと結果）を別テーブル
+  `plays_shadow`（`docs/specs/plays-shadow.sql`、RLS有効・ポリシーなし）
+  へ記録する。認証は`rate-by-meta`と同じ`X-Api-Key`／`HUB_API_KEY`
+  （未設定時503）。Spotify検索解決はせず、メタデータ＋`normalizeKey`
+  キーを保存。集計・表示は従来どおり`plays`が正で、`plays_shadow`は
+  比較専用（消費者なし）。Android側送信（初期OFFトグル）は次段階
 
 ## 運用ルール・注意
 
@@ -204,7 +212,7 @@
   制限時はリトライを重ねず休ませる。公式プレイリストはアプリ認証で404のため
   spotify-api CLIかImport Mirror経由で読む
 - APIルートは現状無認証（既知の課題。認証導入は設計が必要で未着手）。
-  例外はHubScreen用 `rate-by-meta` と `hub-album` の `X-Api-Key`（`HUB_API_KEY`、未設定時503）
+  例外はHubScreen用 `rate-by-meta`・`hub-album`・`plays-shadow` の `X-Api-Key`（`HUB_API_KEY`、未設定時503）
 - Vercel自動デプロイ（main）。画像最適化は無効化済み（クォータ対策）
 - コード変更は範囲とdiffを見せて承認を得てからコミット。実機確認で完了とする
 - 定期実行はGitHub Actionsよりcron（APIを叩く形）を優先する
