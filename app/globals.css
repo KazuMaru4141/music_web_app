@@ -1,27 +1,95 @@
 @import "tailwindcss";
 
+/* Matte Deck tokens (docs/specs/design-system.md).
+   Achromatic hardware-deck palette, BLK (dark, default) / WHT (light).
+   data-theme is set on <html> by the FOUC script in app/layout.tsx. */
+:root,
+:root[data-theme="dark"] {
+  --md-bg: #0E0E10;
+  --md-surface: #17171A;
+  --md-surface-strong: #202024;
+  --md-border: #2B2B30;
+  --md-text: #F2F2F5;
+  --md-text-sub: #9C9CA5;
+  --md-led: #4ADE80;
+  --md-amber: #F59E0B;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --md-bg: #E5E5E0;
+  --md-surface: #F1F1EC;
+  --md-surface-strong: #DCDCD6;
+  --md-border: #C5C5BD;
+  --md-text: #18181B;
+  --md-text-sub: #626269;
+  --md-led: #15803D;
+  --md-amber: #B45309;
+  color-scheme: light;
+}
 :root {
-  /* DeepDive design tokens (docs/specs/design-system.md).
-     Values match the matte-minimal palette already rendered. */
-  --background: #171310;
-  --foreground: #ededed;
-  --dd-bg: #171310;
-  --dd-gold: #f5b942;
-  --dd-text-strong: rgb(255 255 255 / 0.95);
-  --dd-text: rgb(255 255 255 / 0.7);
-  --dd-text-dim: rgb(255 255 255 / 0.5);
-  --dd-text-faint: rgb(255 255 255 / 0.4);
-  --dd-surface: rgb(255 255 255 / 0.04);
-  --dd-surface-strong: rgb(255 255 255 / 0.1);
-  --dd-border: rgb(255 255 255 / 0.1);
-  --dd-border-strong: rgb(255 255 255 / 0.25);
-  --dd-border-active: rgb(255 255 255 / 0.5);
+  /* Legacy --dd-* tokens mapped onto Matte Deck so screens not yet
+     migrated (phase 2) follow the theme instead of breaking. */
+  --background: var(--md-bg);
+  --foreground: var(--md-text);
+  --dd-bg: var(--md-bg);
+  --dd-gold: var(--md-amber);
+  --dd-text-strong: var(--md-text);
+  --dd-text: color-mix(in srgb, var(--md-text) 78%, transparent);
+  --dd-text-dim: var(--md-text-sub);
+  --dd-text-faint: color-mix(in srgb, var(--md-text-sub) 72%, transparent);
+  --dd-surface: var(--md-surface);
+  --dd-surface-strong: var(--md-surface-strong);
+  --dd-border: var(--md-border);
+  --dd-border-strong: color-mix(in srgb, var(--md-text) 28%, transparent);
+  --dd-border-active: color-mix(in srgb, var(--md-text) 50%, transparent);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;
 }
+
+/* Matte Deck shared parts: square hardware keys, 1px borders, tiny LED. */
+.md-key {
+  background: var(--md-surface);
+  border: 1px solid var(--md-border);
+  border-radius: 10px;
+  color: var(--md-text-sub);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-key:hover { color: var(--md-text); background: var(--md-surface-strong); }
+.md-key:active { transform: scale(0.97); }
+.md-key-on {
+  background: color-mix(in srgb, var(--md-led) 14%, var(--md-surface));
+  border-color: var(--md-led);
+  color: var(--md-text);
+}
+.md-key-amber {
+  background: color-mix(in srgb, var(--md-amber) 14%, var(--md-surface));
+  border-color: var(--md-amber);
+  color: var(--md-text);
+}
+.md-led {
+  width: 6px; height: 6px; border-radius: 9999px; flex-shrink: 0;
+  background: var(--md-border);
+}
+.md-led-on { background: var(--md-led); }
+.md-led-amber { background: var(--md-amber); }
+.md-label {
+  background: var(--md-surface);
+  border: 1px solid var(--md-border);
+  border-radius: 6px;
+  color: var(--md-text-sub);
+}
+.md-panel {
+  background: var(--md-surface);
+  border: 1px solid var(--md-border);
+  border-radius: 12px;
+}
+@keyframes md-press { from { width: 0%; } to { width: 100%; } }
+.md-pressbar { animation: md-press 450ms linear forwards; }
 
 @theme inline {
   --color-background: var(--background);
@@ -59,9 +127,9 @@ body {
 
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 
-.custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 3px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: var(--md-border); border-radius: 3px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
-@supports not (selector(::-webkit-scrollbar)) { .custom-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.16) transparent; } }
+@supports not (selector(::-webkit-scrollbar)) { .custom-scrollbar { scrollbar-width: thin; scrollbar-color: var(--md-border) transparent; } }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #6b7280;
@@ -70,7 +138,7 @@ body {
 .home-stats-slot { display: none; }
 /* Phone landscape only: one-screen compact home layout */
 @media (orientation: landscape) and (max-height: 500px) {
-  html, body { background: #171310; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html, body { background: var(--md-bg); height: 100%; overflow: hidden; overscroll-behavior: none; }
   .home-root { height: 100dvh; min-height: 0 !important; position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column; padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important; }
   .home-nav { height: 36px; flex-shrink: 0; position: relative; margin-bottom: 4px !important; align-items: center; overflow: visible !important; }
   .home-nav a { padding: 6px !important; }
@@ -84,7 +152,7 @@ body {
 
 /* Keyboard focus standard (design-system.md section 7) */
 :focus-visible {
-  outline: 2px solid var(--dd-gold);
+  outline: 2px solid var(--md-led);
   outline-offset: 2px;
 }
 
@@ -98,13 +166,13 @@ body {
   height: 2px;
   overflow: hidden;
   border-radius: 9999px;
-  background: rgb(255 255 255 / 0.08);
+  background: var(--md-surface-strong);
 }
 .dd-loading-slide {
   height: 100%;
   width: 33.333333%;
   border-radius: 9999px;
-  background: rgb(253 230 138 / 0.4);
+  background: var(--md-led);
   animation: dd-slide 1.6s ease-in-out infinite alternate;
 }
 
@@ -115,4 +183,4 @@ body {
   }
 }
 
-/* matte-minimal preview redeploy trigger */
+/* Matte Deck phase 1 */
