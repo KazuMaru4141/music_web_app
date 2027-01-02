@@ -244,6 +244,7 @@ class ScrobblerService : NotificationListenerService() {
         scanActiveSessions("connected")
         handler.removeCallbacks(watchdog)
         handler.postDelayed(watchdog, 60_000)
+        ScrobblerReviveWorker.schedule(this)
         markAlive()
     }
 

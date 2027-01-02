@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
             .getLong("last_alive", 0)
         val stale = System.currentTimeMillis() - lastAlive > 60_000
         if (enabled) {
+            ScrobblerReviveWorker.schedule(this)
             // requestRebind() alone is a no-op when the listener is
             // already bound but idle (last_alive stuck at last night),
             // and onListenerConnected never fires again, so nothing
