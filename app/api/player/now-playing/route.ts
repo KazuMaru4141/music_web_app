@@ -103,6 +103,7 @@ export async function GET(req: NextRequest) {
                 artist: item.artists[0].name,
                 artist_id: item.artists[0].id,
                 album_score: albumScore,
+                album_total_tracks: item.album.total_tracks,
                 album: item.album.name,
                 album_id: item.album.id,
                 image: item.album.images[0]?.url,
