@@ -10,6 +10,7 @@ import UpcomingTab from '@/components/UpcomingTab';
 import ChecklistTab from '@/components/ChecklistTab';
 import SurumeTab from '@/components/SurumeTab';
 import LabelTab from '@/components/LabelTab';
+import ThemeToggle from '@/components/ThemeToggle';
 
 // Discovery hub (/discover): one place for digging.
 // Tabs: upcoming (release calendar) / inbox (watcher finds) /
@@ -36,29 +37,31 @@ function DiscoverInner() {
     );
 
     return (
-        <main className="min-h-screen bg-[#171310] text-white p-2 md:p-8">
+        <main className="min-h-screen bg-[var(--md-bg)] text-[var(--md-text)] p-2 md:p-8">
             <div className="flex items-center gap-2 mb-4">
                 <Link
                     href="/"
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-xs text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition"
                 >
                     <ArrowLeft size={14} strokeWidth={1.5} /> Back
                 </Link>
                 <h1 className="text-lg font-black tracking-[0.08em]">DIVE</h1>
+                <span className="flex-1" />
+                <ThemeToggle />
             </div>
 
-            <div className="grid grid-cols-6 mb-4 border-b border-white/[0.08]">
+            <div className="grid grid-cols-6 mb-4 border-b border-[var(--md-border)]">
                 {TABS.map(({ key, label, icon: Icon }) => (
                     <button
                         key={key}
                         onClick={() => setTab(key)}
                         className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 py-2 text-[11px] tracking-[0.02em] whitespace-nowrap transition min-[640px]:flex-row min-[640px]:gap-1.5 ${
-                            tab === key ? 'text-white/95' : 'text-white/40 hover:text-white/70'
+                            tab === key ? 'text-[var(--md-text)]' : 'text-[var(--md-text-sub)] hover:text-[var(--md-text)]'
                         }`}
                     >
                         <Icon size={18} strokeWidth={1.5} />
                         {label}
-                        {tab === key && <span className="absolute inset-x-2 bottom-0 h-[2px] bg-white/90" />}
+                        {tab === key && <span className="absolute inset-x-2 bottom-0 h-[2px] bg-[var(--md-text)]" />}
                     </button>
                 ))}
             </div>
