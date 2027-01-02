@@ -1805,42 +1805,62 @@ private fun NowPlayingCard(resumeTick: Int) {
     // has not landed yet when the user taps.
     LaunchedEffect(nowTrack?.key, resumeTick) {
         val track = nowTrack ?: return@LaunchedEffect
-        val fetched = withContext(Dispatchers.IO) {
-            var connection: HttpURLConnection? = null
-            try {
-                connection = (URL(
-                    "${LauncherConfig.DEEPDIVE_BASE}/api/player/now-playing?minimal=true"
-                ).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 15_000
+        // Right after a skip, Spotify's now-playing can still report
+        // the previous track; retry until it catches up so the rating
+        // display does not stay blank on an already-rated track.
+        repeat(6) { attempt ->
+            if (attempt > 0) delay(1_500)
+            val fetched = withContext(Dispatchers.IO) {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(
+                        "${LauncherConfig.DEEPDIVE_BASE}/api/player/now-playing?minimal=true"
+                    ).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 15_000
+                    }
+                    if (connection.responseCode != 200) null else {
+                        val text = connection.inputStream
+                            .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        JSONObject(text)
+                    }
+                } catch (e: Exception) { null } finally {
+                    connection?.disconnect()
                 }
-                if (connection.responseCode != 200) null else {
-                    val text = connection.inputStream.bufferedReader(Charsets.UTF_8)
-                        .use { it.readText() }
-                    JSONObject(text)
+            }
+            if (fetched != null) {
+                val fetchedTitle = fetched.optString("name", "")
+                val fetchedArtist = fetched.optString("artist", "")
+                val titleMatches =
+                    fetchedTitle.equals(track.title, ignoreCase = true)
+                val artistMatches =
+                    fetchedArtist.equals(track.artist, ignoreCase = true) ||
+                        track.artist.startsWith(fetchedArtist, ignoreCase = true)
+                if (titleMatches && artistMatches) {
+                    val id = fetched.optString("id", "")
+                    if (id.isNotBlank()) nowTrackId = track.key to id
+                    val meta = NowAlbumMeta(
+                        albumId = fetched.optString("album_id", ""),
+                        artistId = fetched.optString("artist_id", ""),
+                        imageUrl = fetched.optString("image", ""),
+                        score = if (fetched.isNull("album_score")) null
+                            else fetched.optDouble("album_score"),
+                        totalTracks = fetched.optInt("album_total_tracks", 0),
+                    )
+                    metaByKey = metaByKey.mapValues { (_, m) ->
+                        if (m.albumId == meta.albumId && meta.score != null) {
+                            m.copy(score = meta.score)
+                        } else m
+                    } + (track.key to meta)
+                    if (optimisticByKey[track.key] == null) {
+                        ratingByKey = ratingByKey +
+                            (track.key to fetched.optInt("rating", 0))
+                        excludedByKey = excludedByKey +
+                            (track.key to fetched.optBoolean("excluded", false))
+                    }
+                    return@LaunchedEffect
                 }
-            } catch (e: Exception) { null } finally { connection?.disconnect() }
-        } ?: return@LaunchedEffect
-        val fetchedTitle = fetched.optString("name", "")
-        val fetchedArtist = fetched.optString("artist", "")
-        val titleMatches = fetchedTitle.equals(track.title, ignoreCase = true)
-        val artistMatches = fetchedArtist.equals(track.artist, ignoreCase = true) ||
-            track.artist.startsWith(fetchedArtist, ignoreCase = true)
-        if (!titleMatches || !artistMatches) return@LaunchedEffect
-        val id = fetched.optString("id", "")
-        if (id.isNotBlank()) nowTrackId = track.key to id
-        metaByKey = metaByKey + (track.key to NowAlbumMeta(
-            albumId = fetched.optString("album_id", ""),
-            artistId = fetched.optString("artist_id", ""),
-            imageUrl = fetched.optString("image", ""),
-            score = if (fetched.isNull("album_score")) null
-                else fetched.optDouble("album_score"),
-            totalTracks = fetched.optInt("album_total_tracks", 0),
-        ))
-        if (optimisticByKey[track.key] == null) {
-            ratingByKey = ratingByKey + (track.key to fetched.optInt("rating", 0))
-            excludedByKey = excludedByKey +
-                (track.key to fetched.optBoolean("excluded", false))
+            }
         }
     }
 
