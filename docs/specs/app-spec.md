@@ -141,7 +141,7 @@
   ダーク機材風3層レイアウト（上段固定 INSTRUMENT / NOW PLAYING / PADS 4×2、
   中段のみアプリ一覧スクロール、最下段フィルタ＋検索）。フェーズ1は土台＋
   アプリ一覧・検索＋ウィジェット同期（PR #55）。PADSは音楽・記録特化8枠
-  （タップ＝1段目、下引き＝2段目はフェーズ3）
+  （タップ＝1段目、下引き＝2段目）
 - HubScreen星つけ（フェーズ2a、Web側）: `POST /api/player/rate-by-meta`。
   MediaSessionメタ（artist / title / album / duration_ms）から曲を解決して
   `saveLikedSong` で保存し、`prev_rating` / `prev_excluded` を返す（UNDO用）。
@@ -168,6 +168,15 @@
   `HUB_API_KEY`はBuildConfig注入で、CIはGitHub Secret→環境変数、ローカルは
   `widget/local.properties`からフォールバック読み込み（gitignore済み）。
   キーが空のAPKではキューが認証エラー表示で止まり、クラッシュしない
+- HubScreenフェーズ3（Android側）: PADS下引きジェスチャー（閾値
+  `PAD_PULL_THRESHOLD_DP`=28dp、超えた瞬間にハプティック＋2ndラベル
+  ハイライト＋パッド面が指に追従、離して2段目発火。長押し／空き枠タップで
+  割り当てシート＝プリセット選択・未設定へ戻す・設定誘導）。URLアクションは
+  Custom Tabs（ツールバー `#17171A`、失敗時は通常VIEWへフォールバック）。
+  1枠目はDEEPDIVE（↓iPod）、KEEPは1段目Keep起動／2段目新規メモ
+  （KeepへのACTION_SEND共有インテント）。右端ジャンプバーは高さに合わせて
+  英字セクションを等間隔アンカーに間引く（かな・#は全表示）。
+  スクロブラードットはresume時＋15秒ごとに再読み込み
 
 ## 運用ルール・注意
 

@@ -47,6 +47,8 @@ dependencies {
     // Rating queue drain (phase 2b). 2.9.0 is the last line that
     // builds with compileSdk 34.
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    // Custom Tabs for pad URL actions (phase 3).
+    implementation("androidx.browser:browser:1.8.0")
     // compileSdk 34で使える最後の版（alpha09以降はminCompileSdk 35）
     implementation("androidx.health.connect:connect-client:1.1.0-alpha08")
 }
