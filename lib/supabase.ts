@@ -225,6 +225,41 @@ export async function resolveAlbumId(
  * Save or update a liked song in the songs table
  * Also saves all album tracks if provided
  */
+/**
+ * Remove unrated duplicate rows of the same song inside one album
+ * (same normalized title, rating 0, not excluded) once a rated row
+ * exists. Edition merges can leave a rating-0 row for the playing
+ * edition next to the rated canonical twin; left alone it shadows
+ * the rating in id-first lookups and can double-count in scoring
+ * if it later gets rated too. Best-effort: never fail the save.
+ */
+async function cleanupDuplicateSongRows(
+    albumId: string,
+    title: string,
+    keepId: string
+) {
+    try {
+        const key = normalizeTrackTitle(title || '');
+        if (!albumId || !key) return;
+        const { data: rows } = await supabase
+            .from('songs')
+            .select('id, title, rating, excluded')
+            .eq('album_id', albumId);
+        const dupIds = (rows || [])
+            .filter((r: any) =>
+                r.id !== keepId &&
+                !r.excluded &&
+                (r.rating || 0) === 0 &&
+                normalizeTrackTitle(r.title || '') === key)
+            .map((r: any) => r.id);
+        if (dupIds.length > 0) {
+            await supabase.from('songs').delete().in('id', dupIds);
+        }
+    } catch (e) {
+        console.error('Duplicate song cleanup failed:', e);
+    }
+}
+
 export async function saveLikedSong(
     track: any,
     rating: number,
@@ -268,6 +303,10 @@ export async function saveLikedSong(
                 (canonSongs || []).map((x: any) => normalizeTrackTitle(x.title || '')).filter(Boolean)
             );
             await saveAlbumTracksByTitle(albumTracks, storedAlbumId, canonTitleSet);
+        }
+
+        if (rating > 0 && storedAlbumId) {
+            await cleanupDuplicateSongRows(storedAlbumId, track.name, track.id);
         }
 
         // Update album score
@@ -339,6 +378,9 @@ export async function saveLikedSong(
                 if (albumTracks && albumTracks.length > 0) {
                     await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, canonTitleSet);
                 }
+                if (rating > 0) {
+                    await cleanupDuplicateSongRows(resolvedAlbumId, track.name, twin.id);
+                }
                 const albumScore = await updateAlbumScore(resolvedAlbumId);
                 return { status: 'updated', albumScore };
             }
@@ -386,6 +428,10 @@ export async function saveLikedSong(
                 );
             }
             await saveAlbumTracksByTitle(albumTracks, resolvedAlbumId, titleSet);
+        }
+
+        if (rating > 0 && resolvedAlbumId) {
+            await cleanupDuplicateSongRows(resolvedAlbumId, track.name, track.id);
         }
 
         // 4. Update album score
@@ -950,16 +996,13 @@ export async function getAlbumDisplayRatings(
         }
         for (const t of tracks) {
             if (excludedTitles.has(normalizeTrackTitle(t.name))) excluded[t.id] = true;
-            const byIdRating = byId.get(t.id);
-            if (byIdRating !== undefined) {
-                ratings[t.id] = byIdRating;
-                continue;
-            }
+            // A duplicate row for the playing edition can sit at
+            // rating 0 while the canonical twin carries the real
+            // rating; the id hit must not shadow the title hit.
+            const byIdRating = byId.get(t.id) ?? 0;
             const titleKey = normalizeTrackTitle(t.name);
-            const byTitleRating = titleKey ? byTitle.get(titleKey) : undefined;
-            if (byTitleRating !== undefined) {
-                ratings[t.id] = byTitleRating;
-            }
+            const byTitleRating = titleKey ? (byTitle.get(titleKey) ?? 0) : 0;
+            ratings[t.id] = Math.max(byIdRating, byTitleRating);
         }
     }
 
