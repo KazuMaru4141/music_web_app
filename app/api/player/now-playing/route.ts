@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { getUserPlayCounts, getArtistGenre } from '@/lib/lastfm';
-import { supabase, getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved, findSongForTrack } from '@/lib/supabase';
+import { supabase, getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved, findSongForTrack, getMergedAlbumScore } from '@/lib/supabase';
 
 // Perf measurement build (2026-12-07): pass ?timing=1 to get a `_timing`
 // object in the JSON response (and a Server-Timing header) with the
@@ -89,14 +89,13 @@ export async function GET(req: NextRequest) {
             // Stored album score for the HubScreen score ring. Read-only;
             // a missing row or DB failure degrades to null.
             const scoreAlbumId = stored?.canonicalAlbumId || item.album.id;
-            const albumScore = await timed('album_score', (async () => {
-                const { data } = await supabase
-                    .from('albums')
-                    .select('score')
-                    .eq('id', scoreAlbumId)
-                    .maybeSingle();
-                return (data as any)?.score ?? null;
-            })().catch(() => null));
+            const albumScore = await timed('album_score',
+                getMergedAlbumScore(
+                    scoreAlbumId,
+                    item.artists[0].id,
+                    item.album.name,
+                    item.album.total_tracks
+                ).catch(() => null));
             return withTiming({
                 id: item.id,
                 name: item.name,

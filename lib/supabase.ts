@@ -1077,6 +1077,58 @@ export async function getAlbumDisplayRatings(
 }
 
 /**
+ * Album score with ratings merged across duplicate edition rows of
+ * the same work (same artist, same normalized title). Songs are
+ * deduped by normalized title keeping the highest rating, so split
+ * ratings produce the same score the display merge shows. Returns
+ * null when no edition row exists.
+ */
+export async function getMergedAlbumScore(
+    albumId: string,
+    artistId: string | null | undefined,
+    albumTitle: string | null | undefined,
+    totalTracks: number | null | undefined
+): Promise<number | null> {
+    const titleKey = albumTitle ? normalizeAlbumTitle(albumTitle) : '';
+    let albumIds = [albumId];
+    if (titleKey && artistId) {
+        const { data: candAlbums } = await supabase
+            .from('albums')
+            .select('id, title')
+            .eq('artist_id', artistId);
+        const matches = (candAlbums || [])
+            .filter((a: any) => normalizeAlbumTitle(a.title || '') === titleKey)
+            .map((a: any) => a.id);
+        if (matches.length > 0) albumIds = matches;
+    }
+    const { data: songs, error } = await supabase
+        .from('songs')
+        .select('title, rating, excluded')
+        .in('album_id', albumIds);
+    if (error || !songs || songs.length === 0) return null;
+    const byTitle = new Map<string, { rating: number; excluded: boolean }>();
+    for (const row of songs as any[]) {
+        const key = normalizeTrackTitle(row.title || '');
+        if (!key) continue;
+        const prev = byTitle.get(key);
+        byTitle.set(key, {
+            rating: Math.max(prev?.rating || 0, row.rating || 0),
+            excluded: !!(prev?.excluded || row.excluded),
+        });
+    }
+    const trackPoints: Record<number, number> =
+        { 1: 0, 2: 10, 3: 60, 4: 80, 5: 100, 6: 120 };
+    const included = [...byTitle.values()].filter(v => !v.excluded);
+    const excludedCount = byTitle.size - included.length;
+    const totalPoints = included.reduce(
+        (sum, v) => sum + (trackPoints[v.rating] || 0), 0);
+    const denom = Math.max(
+        (totalTracks || byTitle.size) - excludedCount,
+        included.filter(v => v.rating > 0).length);
+    return denom > 0 ? totalPoints / denom : null;
+}
+
+/**
  * Check if an album is featured (saved with heart).
  * When the playing edition's id is not registered, the optional context
  * lets it resolve to the canonical edition so the heart state matches
