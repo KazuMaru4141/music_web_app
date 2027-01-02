@@ -1836,7 +1836,19 @@ private fun NowPlayingCard(resumeTick: Int) {
                 val artistMatches =
                     fetchedArtist.equals(track.artist, ignoreCase = true) ||
                         track.artist.startsWith(fetchedArtist, ignoreCase = true)
-                if (titleMatches && artistMatches) {
+                // MediaSession and the Spotify API can disagree on the
+                // artist's display name (e.g. HANABIE. vs 花冷え。), so
+                // also accept an exact album + duration match. Without
+                // this the rating/score fetch retries and gives up,
+                // leaving the star keys blank on a rated track.
+                val fetchedAlbum = fetched.optString("album", "")
+                val fetchedDuration = fetched.optLong("duration_ms", 0L)
+                val albumMatches = fetchedAlbum.isNotBlank() &&
+                    fetchedAlbum.equals(track.album, ignoreCase = true)
+                val durationMatches = fetchedDuration > 0 && track.durationMs > 0 &&
+                    kotlin.math.abs(fetchedDuration - track.durationMs) <= 2_000L
+                if (titleMatches &&
+                    (artistMatches || (albumMatches && durationMatches))) {
                     val id = fetched.optString("id", "")
                     if (id.isNotBlank()) nowTrackId = track.key to id
                     val meta = NowAlbumMeta(
