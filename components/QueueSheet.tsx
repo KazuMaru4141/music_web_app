@@ -15,28 +15,28 @@ type QueueTrack = {
 function Stars({ rating }: { rating: number | null }) {
     if (!rating) return null;
     return (
-        <span className="inline-flex items-center gap-0.5 text-amber-200/90 shrink-0">
+        <span className={`inline-flex items-center gap-0.5 shrink-0 ${rating >= 6 ? 'text-[var(--md-amber)]' : rating === 5 ? 'text-[var(--md-led)]' : 'text-[var(--md-text-sub)]'}`}>
             <Star size={11} fill="currentColor" strokeWidth={0} />
-            <span className="text-[11px] tabular-nums">{rating}</span>
+            <span className="text-[11px] tabular-nums">{rating >= 6 ? '5★' : rating}</span>
         </span>
     );
 }
 
 function Row({ t, index }: { t: QueueTrack; index?: number }) {
     return (
-        <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0">
+        <div className="flex items-center gap-3 py-2.5 border-b border-[var(--md-border)] last:border-b-0">
             {index != null && (
-                <span className="w-5 text-center text-[11px] text-white/35 tabular-nums shrink-0">{index}</span>
+                <span className="w-5 text-center text-[11px] text-[var(--md-text-sub)] tabular-nums shrink-0">{index}</span>
             )}
             {t.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={t.image} alt="" loading="lazy" className="w-10 h-10 rounded-[4px] border border-white/10 object-cover shrink-0" />
+                <img src={t.image} alt="" loading="lazy" className="w-10 h-10 rounded-[4px] border border-[var(--md-border)] object-cover shrink-0" />
             ) : (
-                <span className="w-10 h-10 rounded-[4px] border border-white/10 bg-white/[0.04] shrink-0" />
+                <span className="w-10 h-10 rounded-[4px] border border-[var(--md-border)] bg-[var(--md-surface)] shrink-0" />
             )}
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-white/90">{t.name}</span>
-                <span className="block truncate text-[11px] text-white/45">{t.artist} · {t.album}</span>
+                <span className="block truncate text-sm text-[var(--md-text)]">{t.name}</span>
+                <span className="block truncate text-[11px] text-[var(--md-text-sub)]">{t.artist} · {t.album}</span>
             </span>
             <Stars rating={t.rating} />
         </div>
@@ -81,7 +81,7 @@ export default function QueueSheet() {
                 onClick={() => setOpen(true)}
                 title="Spotifyキュー"
                 aria-label="Queue"
-                className="flex h-8 items-center gap-1.5 px-3 rounded-md bg-white/[0.04] border border-white/10 text-white/60 hover:text-white/95 hover:border-white/25 transition"
+                className="md-key flex h-8 items-center gap-1.5 px-3 !rounded-[8px]"
             >
                 <ListMusic size={14} strokeWidth={1.5} />
                 <span className="text-[11px] tracking-[0.04em]">Queue</span>
@@ -94,40 +94,40 @@ export default function QueueSheet() {
                         onClick={() => setOpen(false)}
                         className="absolute inset-0 bg-black/55"
                     />
-                    <div className="relative w-full max-w-xl max-h-[75dvh] flex flex-col rounded-t-2xl border border-white/10 border-b-0 bg-[#1c1714] shadow-2xl">
-                        <div className="flex items-center gap-2 px-4 h-12 border-b border-white/[0.06] shrink-0">
-                            <ListMusic size={16} strokeWidth={1.5} className="text-white/55" />
-                            <span className="text-sm font-semibold tracking-[0.04em] text-white/90">Queue</span>
-                            <span className="text-[11px] text-white/40 tabular-nums">{queue.length} tracks</span>
+                    <div className="relative w-full max-w-xl max-h-[75dvh] flex flex-col rounded-t-2xl border border-[var(--md-border)] border-b-0 bg-[var(--md-surface)] ">
+                        <div className="flex items-center gap-2 px-4 h-12 border-b border-[var(--md-border)] shrink-0">
+                            <ListMusic size={16} strokeWidth={1.5} className="text-[var(--md-text-sub)]" />
+                            <span className="text-sm font-semibold tracking-[0.04em] text-[var(--md-text)]">Queue</span>
+                            <span className="text-[11px] text-[var(--md-text-sub)] tabular-nums">{queue.length} tracks</span>
                             <span className="ml-auto flex items-center gap-1">
                                 <button type="button" onClick={load} aria-label="再取得" title="再取得"
-                                    className="p-2 rounded-md text-white/55 hover:text-white/95 hover:bg-white/[0.05] transition">
+                                    className="p-2 rounded-md text-[var(--md-text-sub)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition">
                                     <RefreshCw size={15} strokeWidth={1.5} className={loading ? 'animate-spin' : ''} />
                                 </button>
                                 <button type="button" onClick={() => setOpen(false)} aria-label="閉じる" title="閉じる"
-                                    className="p-2 rounded-md text-white/55 hover:text-white/95 hover:bg-white/[0.05] transition">
+                                    className="p-2 rounded-md text-[var(--md-text-sub)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition">
                                     <X size={16} strokeWidth={1.5} />
                                 </button>
                             </span>
                         </div>
                         <div className="overflow-y-auto px-4 py-2">
                             {loading && !current && queue.length === 0 ? (
-                                <p className="py-8 text-center text-sm text-white/45">読み込み中…</p>
+                                <p className="py-8 text-center text-sm text-[var(--md-text-sub)]">読み込み中…</p>
                             ) : error ? (
-                                <p className="py-8 text-center text-sm text-white/45">{error}</p>
+                                <p className="py-8 text-center text-sm text-[var(--md-text-sub)]">{error}</p>
                             ) : !current && queue.length === 0 ? (
-                                <p className="py-8 text-center text-sm text-white/45">再生中のキューはありません</p>
+                                <p className="py-8 text-center text-sm text-[var(--md-text-sub)]">再生中のキューはありません</p>
                             ) : (
                                 <>
                                     {current && (
                                         <>
-                                            <p className="pt-2 pb-1 text-[10px] tracking-[0.08em] text-white/40">NOW PLAYING</p>
+                                            <p className="pt-2 pb-1 text-[10px] tracking-[0.08em] text-[var(--md-text-sub)]">NOW PLAYING</p>
                                             <Row t={current} />
                                         </>
                                     )}
                                     {queue.length > 0 && (
                                         <>
-                                            <p className="pt-3 pb-1 text-[10px] tracking-[0.08em] text-white/40">UP NEXT</p>
+                                            <p className="pt-3 pb-1 text-[10px] tracking-[0.08em] text-[var(--md-text-sub)]">UP NEXT</p>
                                             {queue.map((t, i) => (
                                                 <Row key={`${t.id}-${i}`} t={t} index={i + 1} />
                                             ))}

@@ -150,13 +150,13 @@ export default function BestRankBadge({
     return (
         <>
             {rank && (
-                <span className="px-1.5 py-px acc-soft whitespace-nowrap text-[10px] rounded-full border border-white/20 font-bold inline-flex items-center gap-1">
+                <span className="md-label px-1.5 py-px whitespace-nowrap text-[10px] tabular-nums inline-flex items-center gap-1">
                     <Trophy size={10} />
                     {rank.year} #{rank.rank}
                 </span>
             )}
             {allTimeRank && (
-                <span className="px-1.5 py-px text-[10px] rounded-full border border-amber-300/50 whitespace-nowrap bg-amber-400/20 text-amber-100 font-bold inline-flex items-center gap-1">
+                <span className="px-1.5 py-px text-[10px] rounded-[6px] border whitespace-nowrap tabular-nums inline-flex items-center gap-1" style={{ borderColor: 'var(--md-amber)', color: 'var(--md-amber)', background: 'var(--md-surface)' }}>
                     <Trophy size={10} />
                     All-Time #{allTimeRank}
                 </span>
