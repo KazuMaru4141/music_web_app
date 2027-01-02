@@ -118,3 +118,11 @@ Matte Deck へマッピングしてテーマ追随させる）。iPod画面は�
   トラック行は数字バッジ（`1〜5`/`5★`/`INT`/`-`）、バッジタップでインライン評価
   アコーディオン（`[1]〜[5][INT][CLR]`、任意曲採点は `POST /api/player/rate-track`）。
   Rate & Next と左右手切替は廃止。
+
+フェーズ2（2027-01-03）: DIVE（全タブ）/ AOTY / GOAT / STATS / アーティスト詳細 /
+SidePanels / レガシールート（checklist・new-releases・anniversary・share）を
+`--md-*` トークンへ乗せ替え完了。評価表示は数字バッジ（1〜4無彩色・5緑・
+5★アンバー）、スコア・順位・再生数は tabular-nums。BLK/WHTトグルはホーム
+ボトム行に加え DIVE/AOTY/GOAT/STATS のヘッダー右端にも配置。GOATの
+ジャンプバーは両テーマで不透明（`--md-bg`）。画像上オーバーレイと
+モーダルスクリムの黒のみ例外として残す。iPod画面は引き続き対象外。
