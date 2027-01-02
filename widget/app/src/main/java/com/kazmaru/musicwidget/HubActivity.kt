@@ -49,6 +49,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +84,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -95,16 +100,22 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
+import java.util.UUID
 import java.util.Date
 import java.util.Locale
 
 // ---------------------------------------------------------------------------
 // HubScreen (phase 1): dark hardware-style hub replacing the dashboard icon.
 // Three fixed layers, only the app list scrolls:
-//   top    INSTRUMENT + NOW PLAYING (read-only until phase 2) + PADS
+//   top    INSTRUMENT + NOW PLAYING (star keys, phase 2b) + PADS
 //          (tap = primary; pull-down second action arrives in phase 3)
 //   middle app grid (outside-tabs by default) + jump bar
 //   bottom filter chips + search
@@ -393,7 +404,7 @@ fun HubScreen(autoFocusSearch: Boolean) {
         // --- ② NOW PLAYING + ③ PADS (collapse while searching) --------------
         AnimatedVisibility(visible = !searchFocused) {
             Column {
-                NowPlayingSkeleton(resumeTick)
+                NowPlayingCard(resumeTick)
                 PadsSection(
                     pads = pads,
                     collapsed = padsCollapsed,
@@ -781,44 +792,601 @@ private fun InstrumentRow(
     }
 }
 
+private data class HubTrack(
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long,
+    val isNow: Boolean,
+    val isPlaying: Boolean = false,
+) {
+    val key: String get() = "$artist|$title"
+}
+
+private data class UndoInfo(
+    val requestId: String,
+    val track: HubTrack,
+    val prevRating: Int?,
+    val prevExcluded: Boolean?,
+    val isExcludedUndo: Boolean,
+    val label: String,
+    val deadlineMs: Long,
+)
+
+/** Recent tracks from the scrobbler log, newest first, current excluded. */
+private fun recentTracks(context: Context, currentKey: String?): List<HubTrack> {
+    val raw = context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
+        .getString("log", null) ?: return emptyList()
+    val arr = try { JSONArray(raw) } catch (e: Exception) { return emptyList() }
+    val out = mutableListOf<HubTrack>()
+    val seen = mutableSetOf<String>()
+    for (i in arr.length() - 1 downTo 0) {
+        val obj = arr.optJSONObject(i) ?: continue
+        val title = obj.optString("title", "")
+        val artist = obj.optString("artist", "")
+        if (title.isBlank() || artist.isBlank()) continue
+        val key = "$artist|$title"
+        if (key == currentKey || key in seen) continue
+        seen.add(key)
+        out.add(
+            HubTrack(
+                title = title,
+                artist = artist,
+                album = obj.optString("album", ""),
+                durationMs = obj.optLong("duration_ms", 0),
+                isNow = false,
+            )
+        )
+        if (out.size >= 3) break
+    }
+    return out
+}
+
+/**
+ * NOW PLAYING card (phase 2b): NOW + last 3 tracks, swipe to switch,
+ * hardware-style rating keys 1-6 + INT. Ratings go through RatingQueue
+ * (offline-safe, FIFO). Visible while playing and for
+ * NOW_PLAYING_PAUSE_VISIBLE_MS after pausing.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun NowPlayingSkeleton(resumeTick: Int) {
+private fun NowPlayingCard(resumeTick: Int) {
     val context = LocalContext.current
-    val current = remember(resumeTick) {
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val liveNow by ScrobblerService.nowPlaying.collectAsState()
+    val queueItems by RatingQueue.items.collectAsState()
+
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    LaunchedEffect(resumeTick) {
+        RatingQueue.load(context)
+        RatingQueue.schedule(context)
+    }
+
+    // Seed from persisted session until the service ticks in this process.
+    val seed = remember(resumeTick) {
         val prefs = context.getSharedPreferences("scrobbler", Context.MODE_PRIVATE)
         val title = prefs.getString("sess_title", "") ?: ""
-        val artist = prefs.getString("sess_artist", "") ?: ""
-        val savedAt = prefs.getLong("sess_saved_at", 0)
-        val playing = prefs.getBoolean("sess_playing", false)
-        if (title.isNotBlank() && System.currentTimeMillis() - savedAt < 30 * 60_000) {
-            Triple(title, artist, playing)
-        } else null
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(HubColors.Surface)
-            .border(1.dp, HubColors.Border, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(8.dp).clip(CircleShape)
-                .background(if (current?.third == true) HubColors.LedGreen else HubColors.LedOff),
+        if (title.isBlank()) null else HubNowPlaying(
+            title = title,
+            artist = prefs.getString("sess_artist", "") ?: "",
+            album = prefs.getString("sess_album", "") ?: "",
+            durationMs = prefs.getLong("sess_duration", 0),
+            isPlaying = prefs.getBoolean("sess_playing", false),
+            pausedSinceMs = if (prefs.getBoolean("sess_playing", false)) 0
+                else prefs.getLong("sess_saved_at", 0),
+            updatedAtMs = prefs.getLong("sess_saved_at", 0),
         )
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                "NOW PLAYING", color = HubColors.Muted, fontSize = 9.sp,
-                fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+    }
+    val effective = liveNow ?: seed
+    val nowVisible = effective != null && if (effective.isPlaying) {
+        nowMs - effective.updatedAtMs < LauncherConfig.NOW_PLAYING_PAUSE_VISIBLE_MS
+    } else {
+        effective.pausedSinceMs > 0 &&
+            nowMs - effective.pausedSinceMs < LauncherConfig.NOW_PLAYING_PAUSE_VISIBLE_MS
+    }
+    val nowTrack = if (nowVisible && effective != null) HubTrack(
+        title = effective.title,
+        artist = effective.artist,
+        album = effective.album,
+        durationMs = effective.durationMs,
+        isNow = true,
+        isPlaying = effective.isPlaying,
+    ) else null
+    val history = remember(resumeTick, effective?.trackKey) {
+        recentTracks(context, effective?.trackKey)
+    }
+    val tracks = listOfNotNull(nowTrack) + history
+
+    // Display state: known rating per track (null = unknown), optimistic
+    // after a tap, reverted if the server parks the request.
+    var ratingByKey by remember { mutableStateOf<Map<String, Int?>>(emptyMap()) }
+    var excludedByKey by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var optimisticByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var revertByRequest by remember {
+        mutableStateOf<Map<String, UndoInfo>>(emptyMap())
+    }
+    var undo by remember { mutableStateOf<UndoInfo?>(null) }
+    var undoSecondsLeft by remember { mutableStateOf(0) }
+    var flashKey by remember { mutableStateOf<String?>(null) }
+    var nowTrackId by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showQueueSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(flashKey) {
+        if (flashKey != null) {
+            delay(350)
+            flashKey = null
+        }
+    }
+    LaunchedEffect(undo?.requestId) {
+        val info = undo ?: return@LaunchedEffect
+        while (true) {
+            val leftMs = info.deadlineMs - System.currentTimeMillis()
+            if (leftMs <= 0) {
+                if (undo?.requestId == info.requestId) undo = null
+                break
+            }
+            undoSecondsLeft = ((leftMs + 999) / 1000).toInt()
+            delay(200)
+        }
+    }
+    // Parked requests (ambiguous / auth): the optimistic display was
+    // wrong, put the previous value back.
+    LaunchedEffect(queueItems) {
+        queueItems
+            .filter {
+                it.state == RatingState.NEEDS_CONFIRM ||
+                    it.state == RatingState.AUTH_ERROR
+            }
+            .forEach { item ->
+                val info = revertByRequest[item.requestId] ?: return@forEach
+                if (optimisticByKey[info.track.key] == item.requestId) {
+                    ratingByKey = ratingByKey + (info.track.key to info.prevRating)
+                    if (info.isExcludedUndo) {
+                        excludedByKey = excludedByKey +
+                            (info.track.key to (info.prevExcluded ?: false))
+                    }
+                    optimisticByKey = optimisticByKey - info.track.key
+                }
+            }
+    }
+    // NOW track: fetch Spotify id + current rating for display and for
+    // the track_id fast path. Meta-only rating still works if this
+    // has not landed yet when the user taps.
+    LaunchedEffect(nowTrack?.key, resumeTick) {
+        val track = nowTrack ?: return@LaunchedEffect
+        val fetched = withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(
+                    "${LauncherConfig.DEEPDIVE_BASE}/api/player/now-playing?minimal=true"
+                ).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                }
+                if (connection.responseCode != 200) null else {
+                    val text = connection.inputStream.bufferedReader(Charsets.UTF_8)
+                        .use { it.readText() }
+                    JSONObject(text)
+                }
+            } catch (e: Exception) { null } finally { connection?.disconnect() }
+        } ?: return@LaunchedEffect
+        val fetchedTitle = fetched.optString("name", "")
+        val fetchedArtist = fetched.optString("artist", "")
+        val titleMatches = fetchedTitle.equals(track.title, ignoreCase = true)
+        val artistMatches = fetchedArtist.equals(track.artist, ignoreCase = true) ||
+            track.artist.startsWith(fetchedArtist, ignoreCase = true)
+        if (!titleMatches || !artistMatches) return@LaunchedEffect
+        val id = fetched.optString("id", "")
+        if (id.isNotBlank()) nowTrackId = track.key to id
+        if (optimisticByKey[track.key] == null) {
+            ratingByKey = ratingByKey + (track.key to fetched.optInt("rating", 0))
+            excludedByKey = excludedByKey +
+                (track.key to fetched.optBoolean("excluded", false))
+        }
+    }
+
+    fun enqueueRating(track: HubTrack, rating: Int?, excluded: Boolean?, label: String) {
+        val request = RatingRequest(
+            requestId = UUID.randomUUID().toString(),
+            artist = track.artist,
+            title = track.title,
+            album = track.album,
+            durationMs = track.durationMs,
+            rating = rating,
+            excluded = excluded,
+            trackId = if (track.isNow && nowTrackId?.first == track.key) {
+                nowTrackId?.second
+            } else null,
+        )
+        val info = UndoInfo(
+            requestId = request.requestId,
+            track = track,
+            prevRating = ratingByKey[track.key],
+            prevExcluded = excludedByKey[track.key],
+            isExcludedUndo = excluded != null,
+            label = label,
+            deadlineMs = System.currentTimeMillis() +
+                LauncherConfig.RATING_UNDO_WINDOW_MS,
+        )
+        RatingQueue.enqueue(context, request)
+        optimisticByKey = optimisticByKey + (track.key to request.requestId)
+        revertByRequest = revertByRequest + (request.requestId to info)
+        undo = info
+    }
+
+    fun tapRating(track: HubTrack, rating: Int) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        flashKey = "${track.key}:$rating"
+        enqueueRating(track, rating, null, "★$rating")
+        ratingByKey = ratingByKey + (track.key to rating)
+    }
+
+    fun tapExcluded(track: HubTrack) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        flashKey = "${track.key}:INT"
+        val next = !(excludedByKey[track.key] ?: false)
+        enqueueRating(track, null, next, if (next) "INT除外" else "INT解除")
+        excludedByKey = excludedByKey + (track.key to next)
+    }
+
+    fun doUndo(info: UndoInfo) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (!RatingQueue.cancelIfUnsent(context, info.requestId)) {
+            // Already sent (or sending): queue an UNDO that resolves the
+            // previous values from the server response, in FIFO order.
+            RatingQueue.enqueue(
+                context,
+                RatingRequest(
+                    requestId = UUID.randomUUID().toString(),
+                    artist = info.track.artist,
+                    title = info.track.title,
+                    album = info.track.album,
+                    durationMs = info.track.durationMs,
+                    undoOf = info.requestId,
+                ),
             )
-            Text(
-                if (current != null) "${current.first} — ${current.second}"
-                else "再生中の曲はここに出るよ（星つけはフェーズ2）",
-                color = HubColors.Text, fontSize = 13.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        }
+        ratingByKey = ratingByKey + (info.track.key to info.prevRating)
+        if (info.isExcludedUndo) {
+            excludedByKey = excludedByKey +
+                (info.track.key to (info.prevExcluded ?: false))
+        }
+        optimisticByKey = optimisticByKey - info.track.key
+        undo = null
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (tracks.isEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(HubColors.Surface)
+                    .border(1.dp, HubColors.Border, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.size(8.dp).clip(CircleShape)
+                        .background(HubColors.LedOff),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "再生中の曲はここに出るよ",
+                    color = HubColors.Muted, fontSize = 13.sp,
+                )
+            }
+        } else {
+            val pagerState = rememberPagerState(pageCount = { tracks.size })
+            LaunchedEffect(nowTrack?.key) {
+                if (nowTrack != null && pagerState.currentPage != 0) {
+                    pagerState.scrollToPage(0)
+                }
+            }
+            val page = pagerState.currentPage.coerceIn(0, tracks.lastIndex)
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(HubColors.Surface)
+                    .border(1.dp, HubColors.Border, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(8.dp).clip(CircleShape)
+                            .background(
+                                if (tracks[page].isNow && tracks[page].isPlaying) {
+                                    HubColors.LedGreen
+                                } else HubColors.LedOff
+                            ),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (tracks[page].isNow) "NOW PLAYING"
+                        else "直近 ${page - if (nowTrack != null) 0 else -1}",
+                        color = HubColors.Muted, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (tracks.size > 1) {
+                        Text(
+                            "‹", color = HubColors.Muted, fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            (page - 1).coerceAtLeast(0)
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 8.dp),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            tracks.indices.forEach { i ->
+                                Box(
+                                    modifier = Modifier.size(5.dp).clip(CircleShape)
+                                        .background(
+                                            if (i == page) HubColors.Text
+                                            else HubColors.LedOff
+                                        ),
+                                )
+                            }
+                        }
+                        Text(
+                            "›", color = HubColors.Muted, fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            (page + 1).coerceAtMost(tracks.lastIndex)
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 8.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                HorizontalPager(state = pagerState) { pageIndex ->
+                    val track = tracks[pageIndex]
+                    Column {
+                        Text(
+                            track.title, color = HubColors.Text, fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOf(track.artist, track.album)
+                                .filter { it.isNotBlank() }.joinToString(" — "),
+                            color = HubColors.Muted, fontSize = 12.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            (1..6).forEach { rating ->
+                                val selected = ratingByKey[track.key] == rating
+                                val flashing = flashKey == "${track.key}:$rating"
+                                Box(
+                                    modifier = Modifier.weight(1f).height(42.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            when {
+                                                flashing -> HubColors.LedOrange
+                                                selected -> HubColors.Surface2
+                                                else -> HubColors.Bg
+                                            }
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (selected || flashing) {
+                                                HubColors.LedGreen
+                                            } else HubColors.Border,
+                                            RoundedCornerShape(8.dp),
+                                        )
+                                        .clickable { tapRating(track, rating) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        rating.toString(),
+                                        color = if (flashing) HubColors.Bg
+                                            else HubColors.Text,
+                                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                }
+                            }
+                            val excludedSelected = excludedByKey[track.key] == true
+                            val intFlashing = flashKey == "${track.key}:INT"
+                            Box(
+                                modifier = Modifier.weight(1.3f).height(42.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        when {
+                                            intFlashing -> HubColors.LedOrange
+                                            excludedSelected -> HubColors.Surface2
+                                            else -> HubColors.Bg
+                                        }
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (excludedSelected || intFlashing) {
+                                            HubColors.LedOrange
+                                        } else HubColors.Border,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable { tapExcluded(track) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "INT",
+                                    color = if (intFlashing) HubColors.Bg
+                                        else HubColors.Text,
+                                    fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    }
+                }
+                AnimatedVisibility(visible = undo != null) {
+                    val info = undo
+                    if (info != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(HubColors.Surface2)
+                                .border(1.dp, HubColors.LedOrange, RoundedCornerShape(8.dp))
+                                .clickable { doUndo(info) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${info.track.title} を ${info.label} にした",
+                                color = HubColors.Text, fontSize = 12.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "UNDO ${undoSecondsLeft}s",
+                                color = HubColors.LedOrange, fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Queue status: always visible while anything is parked/pending,
+        // even after the card itself has folded away.
+        if (queueItems.isNotEmpty()) {
+            val pending = queueItems.count {
+                it.state == RatingState.PENDING || it.state == RatingState.SENDING
+            }
+            val confirm = queueItems.count { it.state == RatingState.NEEDS_CONFIRM }
+            val auth = queueItems.count { it.state == RatingState.AUTH_ERROR }
+            val parts = listOfNotNull(
+                if (pending > 0) "送信待ち $pending" else null,
+                if (confirm > 0) "要確認 $confirm" else null,
+                if (auth > 0) "認証エラー $auth" else null,
             )
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(HubColors.Surface)
+                    .border(
+                        1.dp,
+                        if (confirm > 0 || auth > 0) HubColors.LedOrange
+                        else HubColors.Border,
+                        RoundedCornerShape(8.dp),
+                    )
+                    .clickable { showQueueSheet = true }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.size(8.dp).clip(CircleShape)
+                        .background(
+                            if (confirm > 0 || auth > 0) HubColors.LedOrange
+                            else HubColors.LedOff
+                        ),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "評価キュー: ${parts.joinToString(" · ")}（タップで確認）",
+                    color = HubColors.Muted, fontSize = 12.sp,
+                )
+            }
+        }
+    }
+
+    if (showQueueSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showQueueSheet = false },
+            containerColor = HubColors.Surface,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                Text("評価キュー", color = HubColors.Text, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "要確認は自動で保存できなかった曲。DeepDive側で手動評価して、ここでは破棄してね。",
+                    color = HubColors.Muted, fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                if (queueItems.isEmpty()) {
+                    Text("キューは空だよ", color = HubColors.Muted, fontSize = 13.sp)
+                }
+                queueItems.forEach { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "${item.title} — ${item.artist}",
+                                color = HubColors.Text, fontSize = 13.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            val action = when {
+                                item.undoOf != null -> "UNDO"
+                                item.rating != null -> "★${item.rating}"
+                                item.excluded == true -> "INT除外"
+                                item.excluded == false -> "INT解除"
+                                else -> ""
+                            }
+                            val stateLabel = when (item.state) {
+                                RatingState.PENDING -> "送信待ち"
+                                RatingState.SENDING -> "送信中"
+                                RatingState.NEEDS_CONFIRM -> "要確認"
+                                RatingState.AUTH_ERROR -> "認証エラー"
+                            }
+                            Text(
+                                listOf(action, stateLabel, item.detail)
+                                    .filter { it.isNotBlank() }.joinToString(" · "),
+                                color = HubColors.Muted, fontSize = 11.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (item.state != RatingState.SENDING) {
+                            TextButton(onClick = {
+                                RatingQueue.discard(context, item.requestId)
+                                val info = revertByRequest[item.requestId]
+                                if (info != null &&
+                                    optimisticByKey[info.track.key] == item.requestId
+                                ) {
+                                    ratingByKey = ratingByKey +
+                                        (info.track.key to info.prevRating)
+                                    if (info.isExcludedUndo) {
+                                        excludedByKey = excludedByKey +
+                                            (info.track.key to
+                                                (info.prevExcluded ?: false))
+                                    }
+                                    optimisticByKey = optimisticByKey - info.track.key
+                                }
+                            }) {
+                                Text("破棄", color = HubColors.LedOrange)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
