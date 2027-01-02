@@ -68,7 +68,7 @@ export default function SimilarDigButton({
                     aria-label="Branch"
                     title="Branch"
                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); run('similar'); }}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/40 hover:text-white/95 hover:bg-white/[0.05] transition"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--md-text-sub)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition"
                 >
                     {busy ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <GitBranch size={15} strokeWidth={1.5} />}
                 </span>
@@ -78,7 +78,7 @@ export default function SimilarDigButton({
                     disabled={!!busy}
                     title="Branch"
                     aria-label="Branch"
-                    className="flex h-8 items-center gap-1.5 px-3 rounded-md bg-white/[0.04] border border-white/10 text-white/60 hover:text-white/95 hover:border-white/25 transition disabled:opacity-50"
+                    className="md-key flex h-8 items-center gap-1.5 px-3 !rounded-[8px] disabled:opacity-50"
                 >
                     {busy ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <GitBranch size={14} strokeWidth={1.5} />}
                     <span className="text-[11px] tracking-[0.04em]">Branch</span>
@@ -87,25 +87,25 @@ export default function SimilarDigButton({
             {sheet && (
                 <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-label="Branchモード選択">
                     <button type="button" aria-label="閉じる" onClick={() => !busy && setSheet(false)} className="absolute inset-0 bg-black/55" />
-                    <div className="relative w-full max-w-xl rounded-t-2xl border border-white/10 border-b-0 bg-[#1c1714] shadow-2xl">
-                        <div className="flex items-center gap-2 px-4 h-12 border-b border-white/[0.06]">
-                            <GitBranch size={16} strokeWidth={1.5} className="text-white/55" />
-                            <span className="text-sm font-semibold tracking-[0.04em] text-white/90">Branch</span>
+                    <div className="relative w-full max-w-xl rounded-t-2xl border border-[var(--md-border)] border-b-0 bg-[var(--md-surface)] ">
+                        <div className="flex items-center gap-2 px-4 h-12 border-b border-[var(--md-border)]">
+                            <GitBranch size={16} strokeWidth={1.5} className="text-[var(--md-text-sub)]" />
+                            <span className="text-sm font-semibold tracking-[0.04em] text-[var(--md-text)]">Branch</span>
                             <button type="button" onClick={() => !busy && setSheet(false)} aria-label="閉じる"
-                                className="ml-auto p-2 rounded-md text-white/55 hover:text-white/95 hover:bg-white/[0.05] transition">
+                                className="ml-auto p-2 rounded-md text-[var(--md-text-sub)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition">
                                 <X size={16} strokeWidth={1.5} />
                             </button>
                         </div>
                         <div className="px-2 py-2">
                             {modes.map((m) => (
                                 <button key={m.key} type="button" disabled={!!busy} onClick={() => run(m.key)}
-                                    className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-white/[0.04] transition disabled:opacity-50">
+                                    className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-[var(--md-surface)] transition disabled:opacity-50">
                                     {busy === m.key
-                                        ? <Loader2 size={18} strokeWidth={1.5} className="animate-spin text-white/70 shrink-0" />
-                                        : <m.icon size={18} strokeWidth={1.5} className="text-white/55 shrink-0" />}
+                                        ? <Loader2 size={18} strokeWidth={1.5} className="animate-spin text-[var(--md-text-sub)] shrink-0" />
+                                        : <m.icon size={18} strokeWidth={1.5} className="text-[var(--md-text-sub)] shrink-0" />}
                                     <span className="min-w-0">
-                                        <span className="block text-sm text-white/90">{m.title}</span>
-                                        <span className="block text-[11px] text-white/45">{m.sub}</span>
+                                        <span className="block text-sm text-[var(--md-text)]">{m.title}</span>
+                                        <span className="block text-[11px] text-[var(--md-text-sub)]">{m.sub}</span>
                                     </span>
                                 </button>
                             ))}
@@ -114,7 +114,7 @@ export default function SimilarDigButton({
                 </div>
             )}
             {toast && (
-                <span className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 rounded-full border border-white/15 bg-[#26201b] px-4 py-2 text-sm text-white shadow-lg max-w-[90vw] truncate">
+                <span className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] px-4 py-2 text-sm text-[var(--md-text)]  max-w-[90vw] truncate">
                     {toast}
                 </span>
             )}
