@@ -30,6 +30,10 @@ object LauncherConfig {
     // Placeholder until the 2027 goals dashboard has a real URL.
     const val GOALS_2027_URL = "$DEEPDIVE_BASE/library"
     const val LASTFM_USER = "KazMaru"
+    // NOW PLAYING card stays up this long after pausing (phase 2b).
+    const val NOW_PLAYING_PAUSE_VISIBLE_MS = 15 * 60_000L
+    // UNDO window after tapping a rating key.
+    const val RATING_UNDO_WINDOW_MS = 6_000L
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

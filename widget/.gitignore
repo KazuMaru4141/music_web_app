@@ -1,0 +1,6 @@
+# Local Android build state. local.properties may carry HUB_API_KEY
+# for on-device verification; never commit it.
+local.properties
+.gradle/
+build/
+app/build/

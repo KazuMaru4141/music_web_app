@@ -16,8 +16,25 @@ import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Current track for the HubScreen NOW PLAYING card (phase 2b). */
+data class HubNowPlaying(
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long,
+    val isPlaying: Boolean,
+    /** When playback paused (0 while playing). The card stays visible
+     *  for LauncherConfig.NOW_PLAYING_PAUSE_VISIBLE_MS after this. */
+    val pausedSinceMs: Long,
+    val updatedAtMs: Long,
+) {
+    val trackKey: String get() = "$artist|$title"
+}
 
 // Shadow scrobbler: detect playback via MediaSession, log only (no sending).
 class ScrobblerService : NotificationListenerService() {
@@ -32,6 +49,11 @@ class ScrobblerService : NotificationListenerService() {
         // idle-but-bound listener never rescanned and last_alive stayed
         // stuck at the previous evening).
         @Volatile var instance: ScrobblerService? = null
+        // HubScreen NOW PLAYING source. Published from tick()/detach()
+        // only; the confirm/log/FGS logic is untouched. Null until the
+        // first tick in this process (Hub falls back to sess_* prefs).
+        private val _nowPlaying = MutableStateFlow<HubNowPlaying?>(null)
+        val nowPlaying: StateFlow<HubNowPlaying?> = _nowPlaying
         private const val FGS_NOTIFICATION_ID = 4711
         private const val FGS_CHANNEL_ID = "scrobbler_fgs"
         private const val FGS_GRACE_MS = 90_000L
@@ -50,6 +72,7 @@ class ScrobblerService : NotificationListenerService() {
     private var confirmed = false
     private var maxPosition: Long = 0
     private var isPlaying = false
+    private var pausedSinceMs: Long = 0
     private var fgsActive = false
     private var fgsTrackKey: String? = null
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
@@ -266,6 +289,19 @@ class ScrobblerService : NotificationListenerService() {
         detach()
     }
 
+    private fun publishNowPlaying() {
+        if (currentTitle.isEmpty()) return
+        _nowPlaying.value = HubNowPlaying(
+            title = currentTitle,
+            artist = currentArtist,
+            album = currentAlbum,
+            durationMs = currentDuration,
+            isPlaying = isPlaying,
+            pausedSinceMs = pausedSinceMs,
+            updatedAtMs = System.currentTimeMillis(),
+        )
+    }
+
     private fun detach() {
         // No Spotify session: start the grace countdown to drop the FGS.
         updateForegroundState(false)
@@ -274,6 +310,12 @@ class ScrobblerService : NotificationListenerService() {
         // same track may resume and continue this session. If a different
         // track starts instead, tick() re-evaluates the persisted session.
         persistSession()
+        // Hub card: treat as paused from now (15-minute visibility).
+        if (isPlaying || pausedSinceMs == 0L) {
+            pausedSinceMs = System.currentTimeMillis()
+        }
+        isPlaying = false
+        publishNowPlaying()
         lastTick = 0
         controller?.unregisterCallback(callback)
         controller = null
@@ -498,13 +540,17 @@ class ScrobblerService : NotificationListenerService() {
             maxPosition = if (restore) maxOf(savedMaxPosition, position) else position
             currentTitle = title; currentArtist = artist
             currentAlbum = album; currentDuration = duration
+            pausedSinceMs = if (playing) 0 else now
             lastTick = if (playing) now else 0
             lastPosition = position
             checkConfirm()
             persistSession()
+            publishNowPlaying()
             if (playing) startForegroundService()
             return
         }
+        if (playing) pausedSinceMs = 0
+        else if (pausedSinceMs == 0L) pausedSinceMs = now
         if (playing && lastTick > 0) {
             accumulatedMs += intervalCredit(lastTick, lastPosition, now, position)
             if (currentDuration > 0) {
@@ -517,6 +563,7 @@ class ScrobblerService : NotificationListenerService() {
 
         checkConfirm()
         persistSession()
+        publishNowPlaying()
     }
 
     private fun checkConfirm() {

@@ -154,10 +154,20 @@
   スコア集計では0は未評価扱いで点数にも採点済み数にも入らない）。
   `excluded` のみの送信は現在の評価を保ったまま除外フラグだけ切り替える。
   `now-playing?minimal=true` は `rating` / `excluded` も返す（読み取り専用で
-  自動★3登録はしない。未評価は0）。Android側（フェーズ2b）は評価キュー
-  （SharedPreferences JSON＋WorkManager単一UniqueWorkでFIFO直列送信、
-  未送信UNDOはキューからキャンセル）とNOW PLAYINGカード
-  （一時停止から15分で畳む、定数化）
+  自動★3登録はしない。未評価は0）
+- HubScreen星つけ（フェーズ2b、Android側）: NOW PLAYINGカードはNOW＋直近3曲を
+  スワイプ切替（前後ボタン併設）、再生中と一時停止から15分（定数
+  `NOW_PLAYING_PAUSE_VISIBLE_MS`）だけ表示。評価キー1〜6＋INT、ハプティック＋
+  LEDフラッシュ＋Optimistic表示、6秒カウントダウンUNDO（未送信ならキューから
+  キャンセル、送信済みならサーバ返却のprev値へ戻すUNDOをキューへ）。
+  評価キューはSharedPreferences JSON＋WorkManager単一UniqueWork
+  （APPEND_OR_REPLACE）でFIFO直列送信。409/422は要確認として残しHub内に
+  件数＋一覧＋破棄のみ（候補選択UIなし、評価はDeepDive手動）、401は認証エラーで
+  停止し次回enqueueで再試行。NOW評価は`now-playing?minimal=true`で取れた
+  track_idを添付（曲名照合一致時のみ）、取れなければメタのみ。
+  `HUB_API_KEY`はBuildConfig注入で、CIはGitHub Secret→環境変数、ローカルは
+  `widget/local.properties`からフォールバック読み込み（gitignore済み）。
+  キーが空のAPKではキューが認証エラー表示で止まり、クラッシュしない
 
 ## 運用ルール・注意
 
