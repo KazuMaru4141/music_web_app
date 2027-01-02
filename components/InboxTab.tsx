@@ -168,27 +168,27 @@ export default function InboxTab() {
         <div
             key={r.id}
             onClick={() => openAlbum(r)}
-            className="w-full flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition text-left cursor-pointer"
+            className="w-full flex items-center gap-3 py-2.5 border-b border-[var(--md-border)] last:border-b-0 hover:bg-[var(--md-surface-strong)] transition text-left cursor-pointer"
         >
             {r.type === 'album' && (
-                <button type="button" aria-label="まとめてTankへ" onClick={(e) => { e.stopPropagation(); toggleSelected(r.id); }} className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition ${selected.has(r.id) ? 'border-white/70 bg-white/15 text-white' : 'border-white/25 bg-transparent text-transparent'}`}><Check size={12} strokeWidth={2} /></button>
+                <button type="button" aria-label="まとめてTankへ" onClick={(e) => { e.stopPropagation(); toggleSelected(r.id); }} className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition ${selected.has(r.id) ? 'border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text)]' : 'border-[var(--md-border)] bg-transparent text-transparent'}`}><Check size={12} strokeWidth={2} /></button>
             )}
-            <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/15">
+            <span className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 border border-[var(--md-border)]">
                 {r.image ? <Image src={r.image} alt={r.name} fill className="object-cover rounded-[4px]" /> : null}
             </span>
             <span className="flex-1 min-w-0">
                 <span className="block text-sm font-bold truncate">{r.name}</span>
-                <span className="block text-xs text-gray-400 truncate">{r.artist}{r.release_date ? <span className="text-white/35 tabular-nums"> ・ {r.release_date.slice(5).replace('-', '/')}</span> : null}{r.in_tank ? <span className="ml-2 rounded-full border border-emerald-200/20 bg-emerald-950/60 px-1.5 py-px text-[10px] text-emerald-200/80">Tank済み</span> : null}</span>
+                <span className="block text-xs text-[var(--md-text-sub)] truncate">{r.artist}{r.release_date ? <span className="text-[var(--md-text-sub)] tabular-nums"> ・ {r.release_date.slice(5).replace('-', '/')}</span> : null}{r.in_tank ? <span className="ml-2 rounded-full border border-[var(--md-led)] bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))] px-1.5 py-px text-[10px] text-[var(--md-led)]">Tank済み</span> : null}</span>
             </span>
             {isPreRelease(r) && (
-                <span className="px-2 py-0.5 rounded-full border border-amber-200/25 bg-amber-950/50 text-amber-200/85 text-[11px] shrink-0">発売前</span>
+                <span className="px-2 py-0.5 rounded-full border border-[var(--md-amber)] bg-[color-mix(in_srgb,var(--md-amber)_10%,var(--md-surface))] text-[var(--md-amber)] text-[11px] shrink-0">発売前</span>
             )}
                                     <span className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                 {r.type === 'album' && !r.in_tank && (
                     <button
                         onClick={() => onTank(r)}
                         disabled={tankBusyId !== null}
-                        className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition disabled:opacity-40"
+                        className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition disabled:opacity-40"
                         title="人気上位3曲をCatchTankへ"
                     >
                         {tankBusyId === r.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -196,14 +196,14 @@ export default function InboxTab() {
                 )}
                 <button
                     onClick={() => onDismiss(r)}
-                    className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
+                    className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                     title="興味なし"
                 >
                     <EyeOff size={14} />
                 </button>
                 <button
                     onClick={() => onMute(r)}
-                    className="flex min-h-8 min-w-8 items-center justify-center text-white/45 hover:text-white/85 transition"
+                    className="flex min-h-8 min-w-8 items-center justify-center text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition"
                     title="このアーティストを今後出さない"
                 >
                     <VolumeX size={14} />
@@ -225,38 +225,38 @@ export default function InboxTab() {
                         <button
                             onClick={onBulkTank}
                             disabled={bulkBusy}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.04] text-white/70 text-sm font-bold hover:bg-white/10 transition disabled:opacity-40"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text)] text-sm font-bold hover:bg-[var(--md-surface)] transition disabled:opacity-40"
                         >
                             {bulkBusy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                             <span>選択した{selected.size}枚をTankへ</span>
                         </button>
                     )}
                 </div>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-[var(--md-text-sub)]">
                     監視が見つけた新譜 ／ 行タップで再生
                     {releases.length > 0 ? ` ／ ${releases.length}件` : ''}
                 </p>
 
                 {loading ? (
-                    <div className="flex items-center justify-center py-16 text-gray-400">
+                    <div className="flex items-center justify-center py-16 text-[var(--md-text-sub)]">
                         <Loader2 size={20} className="animate-spin mr-2" />
                         <span className="text-sm">読み込み中…</span>
                     </div>
                 ) : error ? (
-                    <p className="mt-8 text-sm text-red-300">読み込みに失敗しました: {error}</p>
+                    <p className="mt-8 text-sm text-[var(--md-amber)]">読み込みに失敗しました: {error}</p>
                 ) : releases.length === 0 ? (
-                    <p className="mt-8 text-sm text-gray-500">インボックスは空です。</p>
+                    <p className="mt-8 text-sm text-[var(--md-text-sub)]">インボックスは空です。</p>
                 ) : (
                     <>
                         {albums.length > 0 && (
                             <>
-                                <h2 className="mt-6 mb-2 text-sm font-bold text-gray-300">アルバム（{albums.length}）</h2>
+                                <h2 className="mt-6 mb-2 text-sm font-bold text-[var(--md-text)]">アルバム（{albums.length}）</h2>
                                 <div className="space-y-1.5">{albums.map(renderRow)}</div>
                             </>
                         )}
                         {singles.length > 0 && (
                             <>
-                                <h2 className="mt-8 mb-2 text-sm font-bold text-gray-300">シングル・EP（{singles.length}）</h2>
+                                <h2 className="mt-8 mb-2 text-sm font-bold text-[var(--md-text)]">シングル・EP（{singles.length}）</h2>
                                 <div className="space-y-1.5">{singles.map(renderRow)}</div>
                             </>
                         )}
@@ -265,10 +265,10 @@ export default function InboxTab() {
             </div>
 
             {toast && (
-                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#26221e] border border-white/20 shadow-xl">
+                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-[var(--md-surface-strong)] border border-[var(--md-border)] shadow-xl">
                     <span className="text-sm">{toast.message}</span>
                     {toast.undoAlbumId && (
-                        <button onClick={onUndoDismiss} className="text-sm font-bold text-emerald-300 hover:text-emerald-200">
+                        <button onClick={onUndoDismiss} className="text-sm font-bold text-[var(--md-led)] hover:text-[var(--md-led)]">
                             元に戻す
                         </button>
                     )}
