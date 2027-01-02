@@ -32,6 +32,13 @@ import androidx.lifecycle.LifecycleEventObserver
 val LAUNCHER_TABS = listOf("決済", "金融", "エンタメ", "ツール")
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_SECTION = "section"
+        const val SECTION_SCROBBLER = 0
+        const val SECTION_LAUNCHER = 1
+        const val SECTION_STEPS = 2
+    }
+
     override fun onResume() {
         super.onResume()
         // If the process was killed (e.g. swiped from recents), the
@@ -94,7 +101,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    LauncherSettings(this)
+                    LauncherSettings(
+                        this,
+                        initialSection = intent?.getIntExtra(EXTRA_SECTION, SECTION_SCROBBLER)
+                            ?: SECTION_SCROBBLER,
+                    )
                 }
             }
         }
@@ -102,24 +113,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LauncherSettings(context: Context) {
-    val prefs = remember { context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE) }
+fun LauncherSettings(context: Context, initialSection: Int = MainActivity.SECTION_SCROBBLER) {
+    val prefs = remember { LauncherConfig.prefs(context) }
     val scope = rememberCoroutineScope()
 
     fun refreshWidget() {
-        scope.launch {
-            val manager = androidx.glance.appwidget.GlanceAppWidgetManager(context)
-            val ids = manager.getGlanceIds(LauncherWidget::class.java)
-            ids.forEach { LauncherWidget().update(context, it) }
-            val tabletIds = manager.getGlanceIds(TabletLauncherWidget::class.java)
-            tabletIds.forEach { TabletLauncherWidget().update(context, it) }
-        }
+        scope.launch { LauncherConfig.refreshWidgets(context) }
     }
-    var tabs: List<String> by remember {
-        mutableStateOf(
-            prefs.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() } ?: LAUNCHER_TABS
-        )
-    }
+    var tabs: List<String> by remember { mutableStateOf(LauncherConfig.tabs(context)) }
     var tab by remember { mutableStateOf(tabs.first()) }
     var newTabName by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -134,7 +135,7 @@ fun LauncherSettings(context: Context) {
     var tabletSide by remember { mutableStateOf(prefs.getString("tablet_side", "right") ?: "right") }
     var iconSize by remember { mutableStateOf(prefs.getString("icon_size", "medium") ?: "medium") }
     var urlInput by remember { mutableStateOf("") }
-    var section by remember { mutableStateOf(0) } // 0=スクロブル 1=ランチャー 2=歩数
+    var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) } // 0=スクロブル 1=ランチャー 2=歩数
     var backupExpanded by remember { mutableStateOf(false) }
     var debugExpanded by remember { mutableStateOf(false) }
     var stepsResult by remember { mutableStateOf<NobiruStepsResult?>(null) }
@@ -204,25 +205,23 @@ fun LauncherSettings(context: Context) {
     var iconTint by remember { mutableStateOf(prefs.getString("icon_tint", "gray") ?: "gray") }
     fun saveTabs(list: List<String>) {
         tabs = list
-        prefs.edit().putString("tabs", list.joinToString(",")).apply()
+        LauncherConfig.saveTabs(context, list)
         if (tab !in list) tab = list.firstOrNull() ?: ""
         refreshWidget()
     }
 
     fun current(): MutableList<String> {
-        val saved = prefs.getString(tab, null)
-        if (saved == null) {
+        // First edit of a default tab materializes its defaults, as before.
+        if (prefs.getString(tab, null) == null) {
             val defaults = DEFAULT_CATEGORIES[tab]?.map { it.pkg } ?: emptyList()
-            if (defaults.isNotEmpty()) {
-                prefs.edit().putString(tab, defaults.joinToString(",")).apply()
-            }
+            if (defaults.isNotEmpty()) LauncherConfig.saveTabEntries(context, tab, defaults)
             return ArrayList(defaults)
         }
-        return ArrayList(saved.split(",").filter { it.isNotBlank() })
+        return ArrayList(LauncherConfig.tabEntries(context, tab))
     }
 
     fun save(list: List<String>) {
-        prefs.edit().putString(tab, list.joinToString(",")).apply()
+        LauncherConfig.saveTabEntries(context, tab, list)
         version++
         refreshWidget()
     }

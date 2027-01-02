@@ -26,12 +26,18 @@
         </activity>
         <activity android:name=".StepsRefreshActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <activity android:name=".DashboardActivity" android:exported="true" android:label="ダッシュボード">
+        <!-- HubScreen replaces the dashboard launcher icon (phase 1).
+             DashboardActivity stays in the APK for the tablet trial. -->
+        <activity android:name=".HubActivity" android:exported="true" android:label="Hub"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts"
+                android:resource="@xml/hub_shortcuts" />
         </activity>
+        <activity android:name=".DashboardActivity" android:exported="false" android:label="ダッシュボード" />
         <receiver android:name=".MusicWidgetReceiver" android:exported="true" android:label="ベスト／これから">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

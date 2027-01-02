@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="hub_search"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/hub_search_shortcut_short"
+        android:shortcutLongLabel="@string/hub_search_shortcut_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.kazmaru.musicwidget"
+            android:targetClass="com.kazmaru.musicwidget.HubActivity">
+            <extra android:name="auto_focus_search" android:value="true" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>
