@@ -79,29 +79,29 @@ export default function SidePanels() {
     } catch { setQueueState((m) => ({ ...m, [t.id]: '失敗' })); }
   };
   const row = (t: Track, i: number, highlight = false, tankButton = false, queueButton = false) => (
-    <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left glass-row ${highlight ? 'bg-white/10' : ''}`}>
-      {t.image ? <img src={t.image} alt="" className="h-9 w-9 shrink-0 rounded" /> : <span className="h-9 w-9 shrink-0 rounded bg-white/10" />}
+    <button key={`${t.id}-${i}`} onClick={() => void play(t)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left glass-row ${highlight ? 'bg-[var(--md-surface)]' : ''}`}>
+      {t.image ? <img src={t.image} alt="" className="h-9 w-9 shrink-0 rounded" /> : <span className="h-9 w-9 shrink-0 rounded bg-[var(--md-surface)]" />}
       <span className="min-w-0">
-        <span className={`block truncate text-sm font-bold ${highlight ? 'text-green-400' : ''}`}>{t.name}</span>
+        <span className={`block truncate text-sm font-bold ${highlight ? 'text-[var(--md-led)]' : ''}`}>{t.name}</span>
         <span className="block truncate text-xs opacity-60">{t.artist}{t.album ? ` ・ ${t.album}` : ''}</span>
       </span>
-      {queueButton && <span role="button" title="キューへ追加" onClick={(e) => { e.stopPropagation(); void addToQueue(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-green-600">{queueState[t.id] || '+Queue'}</span>}
-      {tankButton && <span role="button" title="PickTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-orange-500">{tankState[t.id] || '+Tank'}</span>}
+      {queueButton && <span role="button" title="キューへ追加" onClick={(e) => { e.stopPropagation(); void addToQueue(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))]">{queueState[t.id] || '+Queue'}</span>}
+      {tankButton && <span role="button" title="PickTankへ追加" onClick={(e) => { e.stopPropagation(); void addToTank(t); }} className="ml-auto shrink-0 rounded-full glass-chip px-2 py-1 text-xs font-bold hover:bg-[color-mix(in_srgb,var(--md-amber)_14%,transparent)]">{tankState[t.id] || '+Tank'}</span>}
     </button>
   );
 
   return (
     <div className="sticky top-2 hidden h-[calc(100vh-5rem)] min-w-0 flex-1 gap-3 xl:flex">
       <style>{`
-        .glass-panel { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.10) !important; box-shadow: none; }
-        .glass-chip { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); box-shadow: none; }
-        .glass-chip:hover { background: rgba(255,255,255,0.09); }
-        .glass-row { border-bottom: 1px solid rgba(255,255,255,0.06); } .glass-row:last-child { border-bottom: none; } .glass-row:hover { background: rgba(255,255,255,0.05); }
+        .glass-panel { background: color-mix(in srgb, var(--md-text) 3%, transparent); border: 1px solid color-mix(in srgb, var(--md-text) 10%, transparent) !important; box-shadow: none; }
+        .glass-chip { background: color-mix(in srgb, var(--md-text) 5%, transparent); border: 1px solid color-mix(in srgb, var(--md-text) 12%, transparent); box-shadow: none; }
+        .glass-chip:hover { background: color-mix(in srgb, var(--md-text) 9%, transparent); }
+        .glass-row { border-bottom: 1px solid color-mix(in srgb, var(--md-text) 6%, transparent); } .glass-row:last-child { border-bottom: none; } .glass-row:hover { background: color-mix(in srgb, var(--md-text) 5%, transparent); }
       `}</style>
       <section className="flex min-w-0 flex-1 flex-col rounded-2xl glass-panel p-3">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {PLAYLISTS.map((p) => (
-            <button key={p.id} onClick={() => setPl(p)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${pl.id === p.id ? 'bg-orange-500 text-white' : 'glass-chip'}`}>{p.name}</button>
+            <button key={p.id} onClick={() => setPl(p)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${pl.id === p.id ? 'bg-[color-mix(in_srgb,var(--md-amber)_14%,transparent)] text-[var(--md-text)]' : 'glass-chip'}`}>{p.name}</button>
           ))}
           <span className="ml-auto text-xs opacity-60">{total}曲</span>
         </div>
