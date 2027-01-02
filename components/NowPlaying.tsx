@@ -133,7 +133,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
     const pastThird = percent >= 100 / 3;
 
     return (
-        <div className="np-progress-inner px-1 py-1">
+        <div className="np-progress-inner px-1 py-0.5">
             <div className="relative np-seek rounded-full"><div className="absolute -inset-y-3 inset-x-0" />
                 <div
                     className="h-full rounded-full transition-[width] duration-300"
@@ -143,7 +143,7 @@ function TrackProgress({ trackId, progressMs, durationMs, isPlaying }: {
                 <div className="absolute top-0 bottom-0 w-px" style={{ left: '33.333%', background: 'var(--md-text-sub)' }} />
                 <div className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${percent}%`, background: 'var(--md-text)', border: '1px solid var(--md-border)' }} />
             </div>
-            <div className="np-progress-times flex justify-between mt-1">
+            <div className="np-progress-times flex justify-between mt-0.5">
                 <span className="text-[11px] font-mono tabular-nums" style={{ color: pastThird ? 'var(--md-led)' : 'var(--md-text-sub)', fontWeight: pastThird ? 700 : 400 }}>{formatTime(displayMs)}</span>
                 <span className="text-[11px] font-mono tabular-nums text-[var(--md-text-sub)]">{durationMs > 0 ? formatTime(durationMs) : '--:--'}</span>
             </div>
@@ -204,7 +204,7 @@ function TankKey({ alb, art, busy, onAlbum, onArtist }: {
             disabled={busy}
             aria-label="Tank（単押し: Album Tank / 長押し・右クリック: Artist Tank）"
             title="TANK: 単押し=Album Tank追加 / 長押し・右クリック=Artist Tank追加"
-            className={`md-key relative overflow-hidden flex-1 h-12 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y select-none disabled:opacity-60 ${art ? 'md-key-amber' : alb ? 'md-key-on' : ''}`}
+            className={`md-key relative overflow-hidden flex-1 h-11 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y select-none disabled:opacity-60 ${art ? 'md-key-amber' : alb ? 'md-key-on' : ''}`}
             style={{ WebkitTouchCallout: 'none' }}
         >
             {busy
@@ -1021,7 +1021,7 @@ export default function NowPlaying() {
         ?? 0;
 
     return (
-        <div className={`flex flex-col min-[560px]:grid gap-0 min-[560px]:gap-4 p-3 min-[560px]:p-6 bg-[var(--md-surface)] text-[var(--md-text)] rounded-[12px] border border-[var(--md-border)] max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}>
+        <div className={`flex flex-col min-[560px]:grid gap-0 min-[560px]:gap-3 p-2.5 min-[560px]:p-5 bg-[var(--md-surface)] text-[var(--md-text)] rounded-[12px] border border-[var(--md-border)] max-w-lg min-[560px]:max-w-5xl min-[901px]:max-w-6xl mx-auto np-root ${gridCols}`}>
             {/* Toast Notification */}
             {showShortcuts && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setShowShortcuts(false)}>
@@ -1093,9 +1093,9 @@ export default function NowPlaying() {
             `}</style>
 
             {/* ===== TOP SECTION: Track Info + Stats ===== */}
-            <div className={`flex items-start space-x-3 np-header ${colView} min-[560px]:row-start-1 min-w-0`}>
+            <div className={`flex items-start space-x-2.5 np-header ${colView} min-[560px]:row-start-1 min-w-0`}>
                 {/* Compact Album Art */}
-                <div className="np-jacket w-20 h-20 min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 rounded-[10px] shrink-0">
+                <div className="np-jacket w-[72px] h-[72px] min-[560px]:w-36 min-[560px]:h-36 min-[901px]:w-44 min-[901px]:h-44 rounded-[10px] shrink-0">
                     <div className="relative w-full h-full rounded-[10px] overflow-hidden">
                         <Image
                             src={track.image}
@@ -1114,12 +1114,12 @@ export default function NowPlaying() {
                     </h2>
                     <Link
                         href={`/artists/${track.artist_id}`}
-                        className="text-sm min-[560px]:text-base text-[var(--md-text)] hover:text-[var(--md-led)] transition truncate block leading-tight mt-1"
+                        className="text-sm min-[560px]:text-base text-[var(--md-text)] hover:text-[var(--md-led)] transition truncate block leading-tight mt-0.5"
                     >
                         {track.artist}
                     </Link>
                     {/* Album row with release year and heart icon */}
-                    <div className="flex items-center space-x-2 leading-tight mt-1">
+                    <div className="flex items-center space-x-2 leading-tight mt-0.5">
                         <div className="flex items-center flex-wrap">
                             <a
                                 href={track.album_url}
@@ -1162,10 +1162,10 @@ export default function NowPlaying() {
                 (flex-1) and its button block is pushed down with mt-auto,
                 so the free space lands between the clusters. In 1-column
                 mode `contents` keeps the children in the single flow. */}
-            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-4 min-[560px]:np-deck-panel min-[560px]:rounded-[12px] min-[560px]:p-4 np-deck ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
+            <div className={`contents min-[560px]:flex min-[560px]:flex-col min-[560px]:gap-3 min-[560px]:np-deck-panel min-[560px]:rounded-[12px] min-[560px]:p-3.5 np-deck ${colDeck} min-[560px]:row-start-1 min-[560px]:row-span-2`}>
             <div className="np-spacer hidden min-[560px]:block min-[560px]:h-40 min-[901px]:h-48" />
             {/* ===== Rating keys (Deck) ===== */}
-            <div className="np-rating flex flex-col items-center mt-4 min-[560px]:mt-0 py-0 min-[560px]:py-2 min-[560px]:order-3 min-[560px]:flex-1 min-[560px]:justify-end">
+            <div className="np-rating flex flex-col items-center mt-2.5 min-[560px]:mt-0 py-0 min-[560px]:py-1.5 min-[560px]:order-3 min-[560px]:flex-1 min-[560px]:justify-end">
                 <div className="flex w-full max-w-md gap-2">
                     {[1, 2, 3, 4, 5].map((star) => {
                         const selected = rating === star || (star === 5 && rating === 6);
@@ -1176,7 +1176,7 @@ export default function NowPlaying() {
                                 onClick={() => handleRate(star === 5 && rating === 5 ? 6 : star === 5 && rating === 6 ? 5 : star)}
                                 aria-pressed={selected}
                                 aria-label={timeless ? 'TIMELESS' : `Rate ${star}`}
-                                className={`md-key np-rate-key flex-1 h-12 min-[560px]:h-14 text-base min-[560px]:text-lg tabular-nums ${timeless ? 'md-key-amber' : selected ? 'md-key-on' : ''} ${ratingFlash && selected ? 'scale-105' : ''}`}
+                                className={`md-key np-rate-key flex-1 h-11 min-[560px]:h-12 text-base min-[560px]:text-lg tabular-nums ${timeless ? 'md-key-amber' : selected ? 'md-key-on' : ''} ${ratingFlash && selected ? 'scale-105' : ''}`}
                             >
                                 {timeless ? '5★' : star}
                             </button>
@@ -1184,19 +1184,19 @@ export default function NowPlaying() {
                     })}
                 </div>
                 {(rating === 5 || rating === 6) && (
-                    <p className="np-rating-hint mt-1.5 text-[10px] tracking-[0.3em]"
+                    <p className="np-rating-hint mt-1 text-[10px] tracking-[0.3em]"
                         style={{ color: rating === 6 ? 'var(--md-amber)' : 'var(--md-text-sub)' }}>
                         {rating === 5 ? 'もう一度 5 をタップで TIMELESS' : 'TIMELESS'}
                     </p>
                 )}
             </div>
             {/* ===== Action keys: LIKE / TANK / INT / MUTE ===== */}
-            <div className="np-deck-btns mt-3 min-[560px]:mt-auto min-[560px]:order-4 flex w-full max-w-md mx-auto gap-2">
+            <div className="np-deck-btns mt-2 min-[560px]:mt-auto min-[560px]:order-4 flex w-full max-w-md mx-auto gap-2">
                 <button
                     onClick={handleSaveAlbum}
                     aria-pressed={!!track.is_album_saved}
                     title={track.is_album_saved ? 'Remove from Library' : 'Add to Library'}
-                    className={`md-key flex-1 h-12 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y ${track.is_album_saved ? 'md-key-on' : ''}`}
+                    className={`md-key flex-1 h-11 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y ${track.is_album_saved ? 'md-key-on' : ''}`}
                 >
                     <span className={`md-led ${track.is_album_saved ? 'md-led-on' : ''}`} />
                     LIKE
@@ -1216,7 +1216,7 @@ export default function NowPlaying() {
                             onClick={() => cur && handleToggleExcluded(cur)}
                             aria-pressed={excluded}
                             title={excluded ? '採点対象に戻す' : 'インタールード等を採点対象外にする'}
-                            className={`md-key flex-1 h-12 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y ${excluded ? 'md-key-amber' : ''}`}
+                            className={`md-key flex-1 h-11 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y ${excluded ? 'md-key-amber' : ''}`}
                         >
                             <span className={`md-led ${excluded ? 'md-led-amber' : ''}`} />
                             INT
@@ -1228,7 +1228,7 @@ export default function NowPlaying() {
                     disabled={muteBusy}
                     aria-pressed={muted}
                     title={muted ? 'このアルバムのブロックを解除' : 'このアルバムをブロック（DailyBlendに出さない）'}
-                    className={`md-key flex-1 h-12 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y disabled:opacity-50 ${muted ? 'md-key-amber' : ''}`}
+                    className={`md-key flex-1 h-11 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.12em] tap-y disabled:opacity-50 ${muted ? 'md-key-amber' : ''}`}
                 >
                     {muteBusy
                         ? <Loader2 size={10} className="animate-spin" />
@@ -1241,7 +1241,7 @@ export default function NowPlaying() {
             </p>
 
             {/* ===== PROGRESS SECTION: Elapsed Time (Deck) ===== */}
-            <div className="np-progress mt-4 min-[560px]:mt-0 min-[560px]:order-1">
+            <div className="np-progress mt-2.5 min-[560px]:mt-0 min-[560px]:order-1">
                 <TrackProgress
                     trackId={track.id}
                     progressMs={track.progress_ms || 0}
@@ -1251,24 +1251,24 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== Transport keys (Deck) ===== */}
-            <div className="np-controls mt-3 min-[560px]:mt-0 min-[560px]:order-2">
+            <div className="np-controls mt-2 min-[560px]:mt-0 min-[560px]:order-2">
                 <div className="flex w-full max-w-md mx-auto gap-2">
                     <button onClick={() => handleControl('previous')} disabled={controlLoading}
-                        className="md-key flex-1 h-11 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.12em] disabled:opacity-40"
+                        className="md-key flex-1 h-10 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.12em] disabled:opacity-40"
                         aria-label="previous">
                         <SkipBack size={14} fill="currentColor" /> PREV
                     </button>
                     <button
                         onClick={() => handleControl(track.is_playing ? 'pause' : 'play')}
                         aria-label={track.is_playing ? 'pause' : 'play'}
-                        className={`md-key flex-[1.4] h-11 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.12em] ${track.is_playing ? 'md-key-on' : ''}`}
+                        className={`md-key flex-[1.4] h-10 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.12em] ${track.is_playing ? 'md-key-on' : ''}`}
                     >
                         <span className={`md-led ${track.is_playing ? 'md-led-on' : ''}`} />
                         {track.is_playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
                         {track.is_playing ? 'PAUSE' : 'PLAY'}
                     </button>
                     <button onClick={() => handleControl('next')} disabled={controlLoading}
-                        className="md-key flex-1 h-11 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.12em] disabled:opacity-40"
+                        className="md-key flex-1 h-10 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.12em] disabled:opacity-40"
                         aria-label="next">
                         NEXT <SkipForward size={14} fill="currentColor" />
                     </button>
@@ -1278,7 +1278,7 @@ export default function NowPlaying() {
             </div>
 
             {/* ===== ALBUM TRACKS: name tap = play, badge tap = inline rating ===== */}
-            <div className={`mt-3 min-[560px]:mt-0 pt-3 border-t border-[var(--md-border)] min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
+            <div className={`mt-2 min-[560px]:mt-0 pt-2 border-t border-[var(--md-border)] min-[560px]:border-t-0 min-[560px]:pt-0 np-list ${colView} min-[560px]:row-start-2 min-w-0`}>
                 {track.album_tracks && track.album_tracks.length > 0 && (
                     <div className="np-list-scroll max-h-[15.5rem] min-[560px]:max-h-[32rem] overflow-y-auto pr-2 custom-scrollbar">
                         {track.album_tracks.map((t: any, index: number) => {
@@ -1292,7 +1292,7 @@ export default function NowPlaying() {
                             })();
                             return (
                             <div key={t.id} ref={isCurrent ? currentRowRef : undefined} className={`np-list-row ${isCurrent ? 'is-playing' : ''}`}>
-                                <div className="flex items-center justify-between h-11 pl-3 pr-1">
+                                <div className="flex items-center justify-between h-10 pl-3 pr-1">
                                     <button
                                         onClick={() => handlePlayTrack(t)}
                                         className="flex items-center space-x-2 truncate mr-2 text-left min-w-0 flex-1 touch-manipulation"
@@ -1303,7 +1303,7 @@ export default function NowPlaying() {
                                             {t.name}
                                         </span>
                                         {popRank >= 0 && popRank < 3 && (
-                                            <span className="shrink-0 text-[10px] tabular-nums" style={{ color: 'var(--md-led)', opacity: popRank === 0 ? 1 : 0.6 }}
+                                            <span className="shrink-0 text-[10px] tabular-nums" style={{ color: 'var(--md-text-sub)', opacity: popRank === 0 ? 1 : 0.65 }}
                                                 title={`人気 ${t.popularity}（アルバム内${popRank + 1}位）`}>
                                                 ●{t.popularity}
                                             </span>
@@ -1313,7 +1313,7 @@ export default function NowPlaying() {
                                         <button
                                             onClick={() => handleAddToQueue(t.uri)}
                                             className="track-action-btn touch-manipulation"
-                                            style={queuedTracks.has(t.uri) ? { color: 'var(--md-led)', borderColor: 'var(--md-led)' } : undefined}
+                                            style={queuedTracks.has(t.uri) ? { color: 'var(--md-text)', borderColor: 'color-mix(in srgb, var(--md-text) 35%, var(--md-border))' } : undefined}
                                             title={queuedTracks.has(t.uri) ? 'Added!' : 'Add to Queue'}
                                             aria-label="Add to Queue"
                                             disabled={queuedTracks.has(t.uri)}
@@ -1330,14 +1330,14 @@ export default function NowPlaying() {
                                             aria-expanded={open}
                                             aria-label={`${t.name} を評価`}
                                             title="タップで評価"
-                                            className={`md-key h-[30px] min-w-[38px] px-1.5 text-[11px] tabular-nums touch-manipulation ${t.excluded ? 'md-key-amber' : t.rating >= 6 ? 'md-key-amber' : t.rating > 0 ? 'md-key-on' : ''}`}
+                                            className={`md-key h-[30px] min-w-[38px] px-1.5 text-[11px] tabular-nums touch-manipulation ${t.excluded ? 'md-badge-rated' : t.rating >= 6 ? 'md-key-amber' : t.rating === 5 ? 'md-key-on' : t.rating > 0 ? 'md-badge-rated' : ''}`}
                                         >
                                             {badge}
                                         </button>
                                     </div>
                                 </div>
                                 {open && (
-                                    <div className="flex gap-1.5 px-3 pb-2.5 pt-0.5">
+                                    <div className="flex gap-1.5 px-3 pb-2 pt-0.5">
                                         {[1, 2, 3, 4, 5].map((star) => {
                                             const selected = t.rating === star || (star === 5 && t.rating === 6);
                                             const timeless = star === 5 && t.rating === 6;
@@ -1346,7 +1346,7 @@ export default function NowPlaying() {
                                                     key={star}
                                                     onClick={() => handleRateTrack(t, star === 5 && t.rating === 5 ? 6 : star === 5 && t.rating === 6 ? 5 : star)}
                                                     aria-pressed={selected}
-                                                    className={`md-key flex-1 h-9 text-sm tabular-nums ${timeless ? 'md-key-amber' : selected ? 'md-key-on' : ''}`}
+                                                    className={`md-key flex-1 h-9 text-sm tabular-nums ${timeless ? 'md-key-amber' : selected && star === 5 ? 'md-key-on' : selected ? 'md-badge-rated' : ''}`}
                                                 >
                                                     {timeless ? '5★' : star}
                                                 </button>
@@ -1355,7 +1355,7 @@ export default function NowPlaying() {
                                         <button
                                             onClick={() => handleToggleExcluded(t)}
                                             aria-pressed={!!t.excluded}
-                                            className={`md-key flex-1 h-9 text-[11px] tracking-[0.08em] ${t.excluded ? 'md-key-amber' : ''}`}
+                                            className={`md-key flex-1 h-9 text-[11px] tracking-[0.08em] ${t.excluded ? 'md-badge-rated' : ''}`}
                                         >
                                             INT
                                         </button>
@@ -1388,7 +1388,7 @@ export default function NowPlaying() {
             </div>, statsSlot)}
 
             {/* ===== STATS SECTION: instrument bar ===== */}
-            <div className="flex items-center justify-between gap-3 border border-[var(--md-border)] bg-[var(--md-bg)] rounded-[10px] px-3 py-2.5 mt-3 min-[560px]:mt-0 np-stats min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0 tabular-nums">
+            <div className="flex items-center justify-between gap-3 border border-[var(--md-border)] bg-[var(--md-bg)] rounded-[10px] px-3 py-2 mt-2 min-[560px]:mt-0 np-stats min-[560px]:col-span-2 min-[560px]:row-start-3 min-w-0 tabular-nums">
                 <div className="flex items-center gap-3 text-[11px] text-[var(--md-text-sub)]">
                     <span className="flex items-center gap-1.5" title="アーティスト再生数">
                         ART <span className="font-bold text-[var(--md-text)] text-sm">{track.stats?.artist || 0}</span>
@@ -1406,7 +1406,7 @@ export default function NowPlaying() {
                     </span>
                     <button
                         onClick={() => { const v = period === 'today' ? 'month' : 'today'; setPeriod(v); localStorage.setItem('np-period', v); }}
-                        className="md-key md-key-on flex items-center gap-1.5 px-2 py-1 !rounded-[8px] whitespace-nowrap shrink-0"
+                        className="md-key flex items-center gap-1.5 px-2 py-1 !rounded-[8px] whitespace-nowrap shrink-0"
                         title="表示期間を切り替え（今日 / 今月）"
                     >
                         <span className="text-[10px] tracking-[0.08em]">{period === 'today' ? 'TODAY' : 'MONTH'}</span>
