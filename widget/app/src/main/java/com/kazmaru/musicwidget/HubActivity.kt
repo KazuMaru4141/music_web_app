@@ -1201,6 +1201,23 @@ private fun AlbumTracksSheet(
         }
     }
 
+    fun enqueueSheetRating(t: AlbumSheetTrack, rating: Int?, excluded: Boolean?) {
+        RatingQueue.enqueue(
+            context,
+            RatingRequest(
+                requestId = UUID.randomUUID().toString(),
+                artist = track.artist,
+                title = t.name,
+                album = albumName,
+                durationMs = t.durationMs,
+                rating = rating,
+                excluded = excluded,
+                trackId = t.id,
+            ),
+        )
+    }
+
+
     // Direct rating from the sheet: optimistic stars + score estimate,
     // sent through RatingQueue with the Spotify track id attached.
     fun applySheetRating(t: AlbumSheetTrack, next: Int) {
@@ -1226,22 +1243,6 @@ private fun AlbumTracksSheet(
             }
         }
         enqueueSheetRating(t, next, null)
-    }
-
-    fun enqueueSheetRating(t: AlbumSheetTrack, rating: Int?, excluded: Boolean?) {
-        RatingQueue.enqueue(
-            context,
-            RatingRequest(
-                requestId = UUID.randomUUID().toString(),
-                artist = track.artist,
-                title = t.name,
-                album = albumName,
-                durationMs = t.durationMs,
-                rating = rating,
-                excluded = excluded,
-                trackId = t.id,
-            ),
-        )
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = HubColors.Surface) {
