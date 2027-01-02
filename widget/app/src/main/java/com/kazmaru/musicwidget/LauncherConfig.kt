@@ -311,7 +311,7 @@ object PadSlots {
     /** Execute a pad action. URL opens in the browser for now;
      *  Custom Tabs (dark toolbar) arrives with phase 3. */
     fun execute(context: Context, action: PadAction) {
-        val intent: Intent? = when (action.type) {
+        val intent: Intent = when (action.type) {
             PadActionType.APP -> context.packageManager.getLaunchIntentForPackage(action.value)
             PadActionType.URL -> Intent(Intent.ACTION_VIEW, Uri.parse(action.value))
             PadActionType.SHORTCUT -> shortcutIntent(context, action.value)
