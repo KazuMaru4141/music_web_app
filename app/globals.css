@@ -49,7 +49,9 @@
   --duration-slow: 320ms;
 }
 
-/* Matte Deck shared parts: square hardware keys, 1px borders, tiny LED. */
+/* Matte Deck shared parts: square hardware keys, 1px borders, tiny LED.
+   ON state is signalled mainly by the LED dot + thin accent border;
+   the fill tint stays very faint so green/amber never dominate. */
 .md-key {
   background: var(--md-surface);
   border: 1px solid var(--md-border);
@@ -62,13 +64,20 @@
 .md-key:hover { color: var(--md-text); background: var(--md-surface-strong); }
 .md-key:active { transform: scale(0.97); }
 .md-key-on {
-  background: color-mix(in srgb, var(--md-led) 14%, var(--md-surface));
-  border-color: var(--md-led);
+  background: color-mix(in srgb, var(--md-led) 5%, var(--md-surface));
+  border-color: color-mix(in srgb, var(--md-led) 65%, var(--md-border));
   color: var(--md-text);
 }
 .md-key-amber {
-  background: color-mix(in srgb, var(--md-amber) 14%, var(--md-surface));
-  border-color: var(--md-amber);
+  background: color-mix(in srgb, var(--md-amber) 5%, var(--md-surface));
+  border-color: color-mix(in srgb, var(--md-amber) 65%, var(--md-border));
+  color: var(--md-text);
+}
+/* Rated 1-4 / INT badge: achromatic emphasis only (accent reserved
+   for the playing row, 5 = green, 5-star TIMELESS = amber). */
+.md-badge-rated {
+  background: var(--md-surface);
+  border-color: color-mix(in srgb, var(--md-text) 26%, var(--md-border));
   color: var(--md-text);
 }
 .md-led {
@@ -140,7 +149,7 @@ body {
 @media (orientation: landscape) and (max-height: 500px) {
   html, body { background: var(--md-bg); height: 100%; overflow: hidden; overscroll-behavior: none; }
   .home-root { height: 100dvh; min-height: 0 !important; position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column; padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important; }
-  .home-nav { height: 36px; flex-shrink: 0; position: relative; margin-bottom: 4px !important; align-items: center; overflow: visible !important; }
+  .home-nav { display: flex; height: 36px; flex-shrink: 0; position: relative; margin-bottom: 4px !important; align-items: center; overflow: visible !important; }
   .home-nav a { padding: 6px !important; }
   .home-nav a span { display: none !important; }
   .home-brand-logo { display: none !important; }
