@@ -177,6 +177,16 @@
   （KeepへのACTION_SEND共有インテント）。右端ジャンプバーは高さに合わせて
   英字セクションを等間隔アンカーに間引く（かな・#は全表示）。
   スクロブラードットはresume時＋15秒ごとに再読み込み
+- HubScreenフェーズ4（曲一覧シート）: NOW PLAYINGカードにジャケ（56dp）と
+  スコアリング（保存済み`albums.score`、80以上金・60以上緑）を常時表示。
+  星キーは1〜5で、5再タップで6（TIMELESS・金）、もう一度で5に戻る。
+  「曲一覧」ボタンでボトムシート（`GET /api/player/hub-album`、
+  `X-Api-Key`必須・読み取り専用で自動★3登録なし）を開き、各曲の★付け
+  （同ルール）・INT除外・キュー追加（`/api/player/queue`）・Tank追加
+  （`/api/album-tank` track_ids、PickTank行き）をアイコンで行う。
+  シート上部に「人気3曲をTankへ」（album_idsモード）。★とINTは
+  track_id付きで評価キュー経由。`now-playing?minimal=true`は
+  `artist_id`と`album_score`も返す
 
 ## 運用ルール・注意
 
@@ -184,7 +194,7 @@
   制限時はリトライを重ねず休ませる。公式プレイリストはアプリ認証で404のため
   spotify-api CLIかImport Mirror経由で読む
 - APIルートは現状無認証（既知の課題。認証導入は設計が必要で未着手）。
-  例外はHubScreen用 `rate-by-meta` の `X-Api-Key`（`HUB_API_KEY`、未設定時503）
+  例外はHubScreen用 `rate-by-meta` と `hub-album` の `X-Api-Key`（`HUB_API_KEY`、未設定時503）
 - Vercel自動デプロイ（main）。画像最適化は無効化済み（クォータ対策）
 - コード変更は範囲とdiffを見せて承認を得てからコミット。実機確認で完了とする
 - 定期実行はGitHub Actionsよりcron（APIを叩く形）を優先する

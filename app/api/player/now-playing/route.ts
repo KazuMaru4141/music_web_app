@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import spotifyApi, { getValidAccessToken } from '@/lib/spotify';
 import { getUserPlayCounts, getArtistGenre } from '@/lib/lastfm';
-import { getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved, findSongForTrack } from '@/lib/supabase';
+import { supabase, getTrackRating, getAlbumDisplayRatings, checkIfAlbumSaved, findSongForTrack } from '@/lib/supabase';
 
 // Perf measurement build (2026-12-07): pass ?timing=1 to get a `_timing`
 // object in the JSON response (and a Server-Timing header) with the
@@ -86,10 +86,23 @@ export async function GET(req: NextRequest) {
                 console.error('Failed to look up stored song for minimal now-playing:', e);
                 return null;
             }));
+            // Stored album score for the HubScreen score ring. Read-only;
+            // a missing row or DB failure degrades to null.
+            const scoreAlbumId = stored?.canonicalAlbumId || item.album.id;
+            const albumScore = await timed('album_score', (async () => {
+                const { data } = await supabase
+                    .from('albums')
+                    .select('score')
+                    .eq('id', scoreAlbumId)
+                    .maybeSingle();
+                return (data as any)?.score ?? null;
+            })().catch(() => null));
             return withTiming({
                 id: item.id,
                 name: item.name,
                 artist: item.artists[0].name,
+                artist_id: item.artists[0].id,
+                album_score: albumScore,
                 album: item.album.name,
                 album_id: item.album.id,
                 image: item.album.images[0]?.url,
