@@ -127,8 +127,7 @@ private val iconCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 internal val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
 internal fun monoIcon(context: Context, pkg: String): Bitmap? {
-    val tintKey = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-        .getString("icon_tint", "gray") ?: "gray"
+    val tintKey = LauncherConfig.iconTint(context)
     val key = "$pkg|$tintKey"
     iconCache[key]?.let { return it }
     val cacheFile = java.io.File(context.cacheDir, "launcher_icon_" + key.hashCode() + ".png")
@@ -185,10 +184,7 @@ class LauncherWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val prefs = currentState<Preferences>()
-            val tabs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-                .getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
-                ?.takeIf { it.isNotEmpty() }
-                ?: DEFAULT_CATEGORIES.keys.toList()
+            val tabs = LauncherConfig.tabs(context)
             val allTabs = if ("🐾" in tabs) tabs else tabs + "🐾"
             val tab = prefs[TAB_KEY]?.takeIf { it in allTabs } ?: allTabs.first()
             LauncherBody(context, tab, allTabs, prefs)
@@ -250,9 +246,8 @@ class SetLauncherTabAction : ActionCallback {
 
 @Composable
 private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEFAULT_CATEGORIES.keys.toList(), prefs: Preferences? = null) {
-    val skinPrefs = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-    val alpha = skinPrefs.getFloat("skin_alpha", 0.8f).coerceIn(0f, 1f)
-    val corner = skinPrefs.getFloat("skin_corner", 24f).coerceIn(0f, 48f)
+    val alpha = LauncherConfig.skinAlpha(context)
+    val corner = LauncherConfig.skinCorner(context)
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(BG.copy(alpha = alpha)))
@@ -263,25 +258,8 @@ private fun LauncherBody(context: Context, tab: String, tabs: List<String> = DEF
             NobiruTab(prefs)
         } else {
         // App grid: 4 per row
-        val columns = skinPrefs.getInt("grid_columns", 5).coerceIn(3, 7)
-        val saved = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-            .getString(tab, null)
-        val apps = if (saved.isNullOrBlank()) DEFAULT_CATEGORIES[tab] ?: emptyList()
-            else saved.split(",").filter { it.isNotBlank() }.map { pkg ->
-                val label = when {
-                    pkg.startsWith("url:") -> pkg.removePrefix("url:")
-                        .removePrefix("https://").removePrefix("http://").take(12)
-                    pkg.startsWith("shortcut:") ->
-                        SHORTCUTS.firstOrNull { it.first == pkg }?.second ?: pkg
-                    else -> labelCache.getOrPut(pkg) {
-                        try {
-                            context.packageManager.getApplicationLabel(
-                                context.packageManager.getApplicationInfo(pkg, 0)).toString()
-                        } catch (e: Exception) { pkg }
-                    }
-                }
-                AppEntry(label, pkg)
-            }
+        val columns = LauncherConfig.gridColumns(context)
+        val apps = LauncherConfig.tabApps(context, tab)
         apps.chunked(columns).forEach { rowApps ->
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 rowApps.forEach { app ->
@@ -348,8 +326,7 @@ internal fun AppCell(context: Context, app: AppEntry, modifier: GlanceModifier) 
                 provider = ImageProvider(icon),
                 contentDescription = app.label,
                 modifier = GlanceModifier.size(
-                    when (context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-                        .getString("icon_size", "medium")) {
+                    when (LauncherConfig.iconSize(context)) {
                         "small" -> 36.dp; "large" -> 52.dp; else -> 44.dp
                     }).cornerRadius(12.dp),
             )

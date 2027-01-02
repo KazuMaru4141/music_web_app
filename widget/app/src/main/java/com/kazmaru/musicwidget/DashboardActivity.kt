@@ -111,21 +111,13 @@ fun DashboardBody(context: Context, tab: String) {
 fun HomeTab(context: Context) {
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) { while (true) { now = Date(); delay(10_000) } }
-    val prefs = remember { context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE) }
-    val categories = remember {
-        prefs.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
-            ?: DEFAULT_CATEGORIES.keys.toList()
-    }
+    val categories = remember { LauncherConfig.tabs(context) }
     var category by remember { mutableStateOf(categories.first()) }
     var schedule by remember { mutableStateOf("読み込み中…") }
     LaunchedEffect(Unit) {
         schedule = withContext(Dispatchers.IO) { loadTodaySchedule(context) }
     }
-    val apps = remember(category) {
-        val saved = prefs.getString("apps_$category", null)
-        if (saved.isNullOrBlank()) DEFAULT_CATEGORIES[category] ?: emptyList()
-        else saved.split(",").filter { it.isNotBlank() }.map { AppEntry(it, it) }
-    }
+    val apps = remember(category) { LauncherConfig.tabApps(context, category) }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text(SimpleDateFormat("HH:mm", Locale.JAPAN).format(now), fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, color = D_FG)
         Text(SimpleDateFormat("M月d日(E)", Locale.JAPAN).format(now), color = D_FG.copy(alpha = 0.8f))

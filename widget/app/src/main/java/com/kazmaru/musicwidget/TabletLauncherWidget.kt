@@ -57,10 +57,7 @@ class TabletLauncherWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val prefs = currentState<Preferences>()
-            val sp = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-            val tabs = sp.getString("tabs", null)?.split(",")?.filter { it.isNotBlank() }
-                ?.takeIf { it.isNotEmpty() }
-                ?: DEFAULT_CATEGORIES.keys.toList()
+            val tabs = LauncherConfig.tabs(context)
             val tab = prefs[TABLET_TAB_KEY]?.takeIf { it in tabs } ?: tabs.first()
             TabletBody(context, tab, tabs)
         }
@@ -81,26 +78,8 @@ class SetTabletTabAction : ActionCallback {
     }
 }
 
-private fun tabletApps(context: Context, tab: String): List<AppEntry> {
-    val saved = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-        .getString(tab, null)
-    if (saved.isNullOrBlank()) return DEFAULT_CATEGORIES[tab] ?: emptyList()
-    return saved.split(",").filter { it.isNotBlank() }.map { pkg ->
-        val label = when {
-            pkg.startsWith("url:") -> pkg.removePrefix("url:")
-                .removePrefix("https://").removePrefix("http://").take(12)
-            pkg.startsWith("shortcut:") ->
-                SHORTCUTS.firstOrNull { it.first == pkg }?.second ?: pkg
-            else -> labelCache.getOrPut(pkg) {
-                try {
-                    context.packageManager.getApplicationLabel(
-                        context.packageManager.getApplicationInfo(pkg, 0)).toString()
-                } catch (e: Exception) { pkg }
-            }
-        }
-        AppEntry(label, pkg)
-    }
-}
+private fun tabletApps(context: Context, tab: String): List<AppEntry> =
+    LauncherConfig.tabApps(context, tab)
 
 @Composable
 private fun TabletGrid(context: Context, tab: String, columns: Int, sideRight: Boolean) {
@@ -144,11 +123,10 @@ private fun TabletTabChip(name: String, selected: Boolean, modifier: GlanceModif
 
 @Composable
 private fun TabletBody(context: Context, tab: String, tabs: List<String>) {
-    val sp = context.getSharedPreferences("launcher_config", Context.MODE_PRIVATE)
-    val alpha = sp.getFloat("skin_alpha", 0.8f).coerceIn(0f, 1f)
-    val corner = sp.getFloat("skin_corner", 24f).coerceIn(0f, 48f)
-    val columns = sp.getInt("tablet_columns", 8).coerceIn(4, 12)
-    val sideRight = sp.getString("tablet_side", "right") != "left"
+    val alpha = LauncherConfig.skinAlpha(context)
+    val corner = LauncherConfig.skinCorner(context)
+    val columns = LauncherConfig.tabletColumns(context)
+    val sideRight = LauncherConfig.tabletSide(context) != "left"
     val size = LocalSize.current
     val landscape = size.width > size.height
     val clock = SimpleDateFormat("HH:mm", Locale.JAPAN).format(Date())
