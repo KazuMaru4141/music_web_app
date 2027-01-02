@@ -68,36 +68,36 @@ function ShareInner() {
     }, [params]);
 
     return (
-        <main className="min-h-screen bg-[#171310] text-white flex flex-col items-center justify-center gap-4 p-6">
+        <main className="min-h-screen bg-[var(--md-bg)] text-[var(--md-text)] flex flex-col items-center justify-center gap-4 p-6">
             {message ? (
                 <>
-                    {!failed && <Check size={28} strokeWidth={1.5} className="text-emerald-300" />}
+                    {!failed && <Check size={28} strokeWidth={1.5} className="text-[var(--md-led)]" />}
                     <p className="text-base font-bold text-center">{message}</p>
                 </>
             ) : (
                 <>
-                    <Loader2 size={24} className="animate-spin text-white/60" />
-                    <p className="text-sm text-white/60">保存中…</p>
+                    <Loader2 size={24} className="animate-spin text-[var(--md-text-sub)]" />
+                    <p className="text-sm text-[var(--md-text-sub)]">保存中…</p>
                 </>
             )}
             <div className="flex gap-2 mt-2">
                 {importUrl && (
                     <Link
                         href={`/discover?tab=inbox&import=${encodeURIComponent(importUrl)}`}
-                        className="px-3 py-1.5 rounded-full border border-emerald-200/25 bg-emerald-950/60 text-xs text-emerald-100/90 hover:bg-emerald-950/80 transition"
+                        className="px-3 py-1.5 rounded-full border border-[var(--md-led)] bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))] text-xs text-[var(--md-led)] hover:bg-[color-mix(in_srgb,var(--md-led)_10%,var(--md-surface))] transition"
                     >
                         取り込みプレビューを開く
                     </Link>
                 )}
                 <Link
                     href="/discover?tab=inbox"
-                    className="px-3 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition"
+                    className="px-3 py-1.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-xs text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition"
                 >
                     Inboxを見る
                 </Link>
                 <Link
                     href="/"
-                    className="px-3 py-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs text-white/70 hover:bg-white/[0.08] transition"
+                    className="px-3 py-1.5 rounded-full border border-[var(--md-border)] bg-[var(--md-surface-strong)] text-xs text-[var(--md-text)] hover:bg-[var(--md-surface-strong)] transition"
                 >
                     ホームへ
                 </Link>
