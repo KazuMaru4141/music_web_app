@@ -950,16 +950,13 @@ export async function getAlbumDisplayRatings(
         }
         for (const t of tracks) {
             if (excludedTitles.has(normalizeTrackTitle(t.name))) excluded[t.id] = true;
-            const byIdRating = byId.get(t.id);
-            if (byIdRating !== undefined) {
-                ratings[t.id] = byIdRating;
-                continue;
-            }
+            // A duplicate row for the playing edition can sit at
+            // rating 0 while the canonical twin carries the real
+            // rating; the id hit must not shadow the title hit.
+            const byIdRating = byId.get(t.id) ?? 0;
             const titleKey = normalizeTrackTitle(t.name);
-            const byTitleRating = titleKey ? byTitle.get(titleKey) : undefined;
-            if (byTitleRating !== undefined) {
-                ratings[t.id] = byTitleRating;
-            }
+            const byTitleRating = titleKey ? (byTitle.get(titleKey) ?? 0) : 0;
+            ratings[t.id] = Math.max(byIdRating, byTitleRating);
         }
     }
 
