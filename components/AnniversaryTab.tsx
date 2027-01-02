@@ -31,12 +31,12 @@ type Album = {
 
 function AlbumRow({ a }: { a: Album }) {
     return (
-        <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0">
+        <div className="flex items-center gap-3 py-2.5 border-b border-[var(--md-border)] last:border-b-0">
             {a.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={a.image} alt={a.title} className="shrink-0 w-12 h-12 rounded-md border border-white/15 object-cover" />
+                <img src={a.image} alt={a.title} className="shrink-0 w-12 h-12 rounded-md border border-[var(--md-border)] object-cover" />
             ) : (
-                <div className="shrink-0 w-12 h-12 rounded-md border border-white/15 bg-white/10" />
+                <div className="shrink-0 w-12 h-12 rounded-md border border-[var(--md-border)] bg-[var(--md-surface)]" />
             )}
             <div className="min-w-0 flex-1">
                 <a
@@ -47,7 +47,7 @@ function AlbumRow({ a }: { a: Album }) {
                 >
                     {a.title}
                 </a>
-                <div className="text-sm text-gray-300 truncate">
+                <div className="text-sm text-[var(--md-text)] truncate">
                     {a.artist_id ? (
                         <Link href={`/artists/${a.artist_id}`} className="hover:underline">
                             {a.artist}
@@ -55,20 +55,20 @@ function AlbumRow({ a }: { a: Album }) {
                     ) : (
                         a.artist
                     )}
-                    {a.release_date && <span className="text-gray-500"> ・ {a.release_date}</span>}
+                    {a.release_date && <span className="text-[var(--md-text-sub)]"> ・ {a.release_date}</span>}
                 </div>
                 <div className="flex flex-wrap gap-1 mt-1">
-                    <span className="text-[11px] text-white/55 tabular-nums">
-                        ★ {a.score == null ? '未評価' : a.score.toFixed(1)}
+                    <span className="text-[11px] text-[var(--md-text-sub)] tabular-nums">
+                        {a.score == null ? '未評価' : a.score.toFixed(1)}
                     </span>
                     {a.is_featured && (
-                        <span className="inline-flex items-center gap-0.5 text-[11px] text-white/55 tabular-nums">
+                        <span className="inline-flex items-center gap-0.5 text-[11px] text-[var(--md-text-sub)] tabular-nums">
                             <Heart size={10} className="fill-current" /> ハート付き
                         </span>
                     )}
                     {a.title_mismatch && (
                         <span
-                            className="px-2 py-0.5 rounded-full bg-yellow-400/10 border border-yellow-400/40 text-yellow-200 text-[10px] font-bold"
+                            className="px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--md-amber)_14%,transparent)] border border-[var(--md-amber)] text-[var(--md-amber)] text-[10px] font-bold"
                             title={`DBタイトル: ${a.db_title}`}
                         >
                             DBタイトル化け
@@ -78,7 +78,7 @@ function AlbumRow({ a }: { a: Album }) {
             </div>
             <AlbumTankButton
                 albumId={a.id}
-                className="shrink-0 flex items-center justify-center min-w-8 min-h-8 text-white/45 hover:text-white/85 transition touch-manipulation active:scale-90"
+                className="shrink-0 flex items-center justify-center min-w-8 min-h-8 text-[var(--md-text-sub)] hover:text-[var(--md-text)] transition touch-manipulation active:scale-90"
             />
         </div>
     );
@@ -124,8 +124,8 @@ export default function AnniversaryTab() {
                             onClick={() => setYear(y)}
                             className={`px-3 py-1.5 rounded-xl border text-xs font-bold leading-tight transition ${
                                 year === y
-                                    ? 'bg-white/10 text-white/95 border-white/50'
-                                    : 'border-white/10 bg-white/[0.04] text-white/55 hover:bg-white/[0.08]'
+                                    ? 'bg-[var(--md-surface)] text-[var(--md-text)] border-[var(--md-border)]'
+                                    : 'border-[var(--md-border)] bg-[var(--md-surface-strong)] text-[var(--md-text-sub)] hover:bg-[var(--md-surface-strong)]'
                             }`}
                         >
                             <span className="block">{y}年</span><span className="block text-[10px] opacity-70">{2027 - y}周年</span>
@@ -135,22 +135,22 @@ export default function AnniversaryTab() {
             </div>
 
             {loading && (
-                <div className="flex items-center gap-2 text-gray-300 py-8 justify-center">
+                <div className="flex items-center gap-2 text-[var(--md-text)] py-8 justify-center">
                     <Loader2 size={18} className="animate-spin" /> 読み込み中…
                 </div>
             )}
-            {error && <p className="text-red-300 py-8 text-center">読み込み失敗: {error}</p>}
+            {error && <p className="text-[var(--md-amber)] py-8 text-center">読み込み失敗: {error}</p>}
 
             {!loading && !error && data && (
                 <>
-                    <p className="flex items-center gap-1 text-xs text-gray-400 mb-4 tabular-nums whitespace-nowrap"><Heart size={12} className="fill-current shrink-0" />ありアーティストの{year}年盤・全{data.total}枚</p>
+                    <p className="flex items-center gap-1 text-xs text-[var(--md-text-sub)] mb-4 tabular-nums whitespace-nowrap"><Heart size={12} className="fill-current shrink-0" />ありアーティストの{year}年盤・全{data.total}枚</p>
 
                     <h2 className="font-black mb-2">掘る対象（{data.dig.length}枚）</h2>
                     <div className="mb-6">
                         {data.dig.map((a) => (
                             <AlbumRow key={a.id} a={a} />
                         ))}
-                        {data.dig.length === 0 && <p className="text-gray-500 text-sm">なし</p>}
+                        {data.dig.length === 0 && <p className="text-[var(--md-text-sub)] text-sm">なし</p>}
                     </div>
 
                     <h2 className="font-black mb-2">聴き込み済み・60点以上（{data.listened.length}枚）</h2>
@@ -158,7 +158,7 @@ export default function AnniversaryTab() {
                         {data.listened.map((a) => (
                             <AlbumRow key={a.id} a={a} />
                         ))}
-                        {data.listened.length === 0 && <p className="text-gray-500 text-sm">なし</p>}
+                        {data.listened.length === 0 && <p className="text-[var(--md-text-sub)] text-sm">なし</p>}
                     </div>
                 </>
             )}
