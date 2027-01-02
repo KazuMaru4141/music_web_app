@@ -15,7 +15,7 @@ type QueueTrack = {
 function Stars({ rating }: { rating: number | null }) {
     if (!rating) return null;
     return (
-        <span className="inline-flex items-center gap-0.5 text-[var(--md-amber)] shrink-0">
+        <span className={`inline-flex items-center gap-0.5 shrink-0 ${rating >= 6 ? 'text-[var(--md-amber)]' : rating === 5 ? 'text-[var(--md-led)]' : 'text-[var(--md-text-sub)]'}`}>
             <Star size={11} fill="currentColor" strokeWidth={0} />
             <span className="text-[11px] tabular-nums">{rating >= 6 ? '5★' : rating}</span>
         </span>
